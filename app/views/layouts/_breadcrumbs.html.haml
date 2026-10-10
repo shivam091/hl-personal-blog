@@ -1,0 +1,18 @@
+-# Wide screens only, as the narrow header already names the current page.
+-# Menus are plain text since they aren't pages.
+- crumbs = breadcrumb_trail
+- if crumbs.any?
+  %nav{aria: {label: "Breadcrumb"}, class: "mb-4 hidden min-[75rem]:block"}
+    %ol{class: "flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-slate-500"}
+      %li
+        = link_to "Dashboard", root_path, class: "hover:text-slate-900 hover:underline"
+      - crumbs.each_with_index do |(label, path), index|
+        %li{class: "flex min-w-0 items-center gap-1.5"}
+          = icon("chevron-right", size: 14, class: "text-slate-300")
+          - if index == crumbs.size - 1
+            %span{class: "truncate font-medium text-slate-900", aria: {current: "page"}}
+              = label
+          - elsif path
+            = link_to label, path, class: "hover:text-slate-900 hover:underline"
+          - else
+            %span= label
