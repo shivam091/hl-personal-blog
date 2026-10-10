@@ -1,0 +1,13 @@
+- content_for :title, "Enter recovery code"
+
+%div{class: "mx-auto mt-8 max-w-md sm:mt-16"}
+  %h1{class: "mb-2 text-center text-2xl font-semibold tracking-tight"} Enter recovery code
+  %p{class: "mb-6 text-center text-sm text-slate-600"}
+    Enter one of the recovery codes you saved. Each one signs in only once.
+
+  = render "session_codes/form", url: session_recovery_code_path, groups: AdminCredentials::RECOVERY_CODE_GROUPS,
+    pattern: "[a-zA-Z0-9]", label: "Recovery code"
+
+  %div{class: "mt-6 space-y-2 text-center text-sm"}
+    %p= link_to "Use your authenticator app instead", new_session_code_path, class: "text-slate-600 underline hover:text-slate-900"
+    %p= link_to "Start over", new_session_path, class: "text-slate-600 underline hover:text-slate-900"
