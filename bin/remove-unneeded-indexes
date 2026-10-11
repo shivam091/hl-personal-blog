@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Indexes a model no longer defines are never removed by create_indexes, yet
+# still cost storage and slow writes, so they're cleared from each database
+# here, after a look at what would go.
+#
+#   bin/remove-unneeded-indexes                 development, then production
+#   bin/remove-unneeded-indexes production      one of them
+#   bin/remove-unneeded-indexes -y              drop without asking
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+envs=()
+yes=""
+for arg in "$@"; do
+  case "$arg" in
+    -y|--yes) yes=1 ;;
+    development|production) envs+=("$arg") ;;
+    *) echo "Usage: bin/remove-unneeded-indexes [development|production ...] [-y]" >&2; exit 1 ;;
+  esac
+done
+[[ ${#envs[@]} -eq 0 ]] && envs=(development production)
+
+for env in "${envs[@]}"; do
+  # A dummy secret key base, since production's isn't on this machine and
+  # isn't needed to reach the database.
+  RAILS_ENV="$env" SECRET_KEY_BASE_DUMMY=1 YES="$yes" bin/rails db:remove_unneeded_indexes
+  echo
+done
