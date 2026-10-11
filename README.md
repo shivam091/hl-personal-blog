@@ -52,10 +52,26 @@ indexes models declare; the Docker entrypoint runs it on every deploy.
 
 ## Login
 
-Every page except `/up` requires signing in at `/session/new` with the
-`admin.username` and `admin.password` from the Rails credentials (nobody can
-sign in while either is blank). Sessions last 12 hours, changing either one signs
-everyone out, and login attempts are limited to 10 per 3 minutes. See
+Every page except `/up` requires signing in at `/session/new` in two steps:
+
+1. The `admin.username` and `admin.password` from the Rails credentials.
+   Limited to 10 attempts per 3 minutes.
+2. Within 5 minutes, the 6-digit code from an authenticator app
+   (`admin.totp_secret`) at `/session/code`, or, when the phone is lost, one
+   of the one-time `admin.recovery_codes` at `/session/recovery-code`. Each
+   page has a box per character and sends itself once the last is filled;
+   a pasted code is spread across the boxes. Each code is accepted once.
+   Limited to 5 attempts per 3 minutes per IP across both pages, and to 10
+   wrong codes per 15 minutes overall, after which
+   no code is accepted until the 15 minutes pass
+   ([`AdminSecondFactor`](app/models/admin_second_factor.rb)).
+
+Nobody can sign in while the username, password or TOTP secret is blank.
+`bin/rails admin:totp_setup` generates a secret and recovery codes to paste in;
+`bin/rails admin:recovery_codes` generates only new recovery codes, so the
+authenticator app keeps working.
+Sessions last 12 hours, and changing the username, password or TOTP secret
+signs everyone out. See
 [app/controllers/concerns/authentication.rb](app/controllers/concerns/authentication.rb).
 
 ## Dates and times
@@ -95,6 +111,10 @@ mongodb:
 admin:
   username: ...
   password: ...
+  # From bin/rails admin:totp_setup.
+  totp_secret: ...
+  recovery_codes:
+    - ...
 
 cors:
   origins:
