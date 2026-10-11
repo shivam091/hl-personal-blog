@@ -1,7 +1,8 @@
 # encoding: UTF-8
 
-# The only way into the admin, so it's the one controller reachable while
-# signed out, and is rate limited against password guessing.
+# The only way into the admin, so it's reachable signed out and rate limited
+# against password guessing. A right password doesn't sign in on its own, so
+# a leaked one isn't enough.
 class SessionsController < ApplicationController
   allow_unauthenticated_access only: %i[new create]
 
@@ -18,12 +19,13 @@ class SessionsController < ApplicationController
     password_correct = AdminCredentials.valid?(params[:username], params[:password])
 
     if password_correct
-      redirect_to start_authenticated_session || root_path
+      record_password_passed
+      redirect_to new_session_code_path
     else
       flash.now[:alert] = if AdminCredentials.configured?
         "Incorrect username or password."
       else
-        "Login isn't set up: set ADMIN_USERNAME and ADMIN_PASSWORD."
+        "Login isn't set up: set admin.username, admin.password and admin.totp_secret in the credentials."
       end
       render :new, status: :unprocessable_content
     end
