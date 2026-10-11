@@ -1,0 +1,27 @@
+-# locals: (url:, groups:, pattern:, label:)
+- total = groups.sum
+- numeric = pattern == "[0-9]"
+= form_with url: url, data: {controller: "code-boxes", code_boxes_pattern_value: pattern},
+  class: "space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-sm" do |form|
+  %fieldset
+    %legend{class: "mb-3 block text-sm font-medium text-slate-700"}= label
+    %div{class: "flex items-center justify-center gap-1.5 sm:gap-2"}
+      - index = 0
+      - groups.each_with_index do |size, group|
+        - if group.positive?
+          %span{class: "text-slate-400", aria: {hidden: true}} –
+        - size.times do
+          -# So the browser or phone can fill in a code it knows of.
+          %input{type: "text", name: "otp[]", maxlength: 1, required: true,
+            autofocus: index.zero?, autocomplete: index.zero? ? "one-time-code" : "off",
+            inputmode: numeric ? "numeric" : "text", pattern: pattern,
+            autocapitalize: "none", autocorrect: "off", spellcheck: false,
+            aria: {label: "Character #{index + 1} of #{total}"},
+            data: {code_boxes_target: "box",
+              action: "input->code-boxes#input paste->code-boxes#paste keydown->code-boxes#keydown focus->code-boxes#select"},
+            class: "h-12 w-full max-w-11 min-w-0 flex-1 rounded-md border border-slate-300 text-center font-mono text-lg font-semibold shadow-sm focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none"}
+          - index += 1
+  = form.button type: "submit", name: nil,
+    class: "inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-slate-900 text-sm font-medium text-white shadow-sm hover:bg-slate-700" do
+    = icon("log-in")
+    Verify

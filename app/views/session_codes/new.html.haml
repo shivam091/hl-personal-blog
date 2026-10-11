@@ -1,0 +1,15 @@
+- content_for :title, "Enter code"
+
+%div{class: "mx-auto mt-8 max-w-sm sm:mt-16"}
+  %h1{class: "mb-2 text-center text-2xl font-semibold tracking-tight"} Enter code
+  %p{class: "mb-6 text-center text-sm text-slate-600"}
+    Enter the #{AdminSecondFactor::CODE_LENGTH}-digit code from your authenticator app.
+
+  = render "session_codes/form", url: session_code_path, groups: [AdminSecondFactor::CODE_LENGTH],
+    pattern: "[0-9]", label: "Authentication code"
+
+  %div{class: "mt-6 space-y-2 text-center text-sm"}
+    %p
+      Lost your phone?
+      = link_to "Use a recovery code", new_session_recovery_code_path, class: "text-slate-600 underline hover:text-slate-900"
+    %p= link_to "Start over", new_session_path, class: "text-slate-600 underline hover:text-slate-900"
