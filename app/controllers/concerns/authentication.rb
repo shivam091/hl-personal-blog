@@ -8,6 +8,9 @@ module Authentication
   # Caps how long a stolen or forgotten session stays useful, however
   # active it is.
   SESSION_TTL = 12.hours
+  # Long enough to open the authenticator app, short enough that a password
+  # left on an unattended screen doesn't stay half a login for long.
+  PASSWORD_PASSED_TTL = 5.minutes
 
   included do
     before_action :require_authentication
@@ -48,6 +51,26 @@ module Authentication
     # submission would not be. HEAD counts because Rails routes it like GET.
     session[:return_to] = request.fullpath if request.get? || request.head?
     redirect_to new_session_path
+  end
+
+  # Apart from the signed-in marker, so a password alone opens no page; the
+  # fingerprint so a credential change mid-login starts it over.
+  def record_password_passed
+    session[:password_passed_at] = Time.current.to_i
+    session[:password_passed_fingerprint] = AdminCredentials.fingerprint
+  end
+
+  def password_passed?
+    fingerprint = session[:password_passed_fingerprint]
+    AdminCredentials.configured? &&
+      session[:password_passed_at].to_i > PASSWORD_PASSED_TTL.ago.to_i &&
+      fingerprint.is_a?(String) &&
+      ActiveSupport::SecurityUtils.secure_compare(fingerprint, AdminCredentials.fingerprint)
+  end
+
+  def forget_password_passed
+    session.delete(:password_passed_at)
+    session.delete(:password_passed_fingerprint)
   end
 
   # A fresh session id so a planted one can't be fixated; the saved path so
