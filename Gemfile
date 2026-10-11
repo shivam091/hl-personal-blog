@@ -26,6 +26,9 @@ gem "mongoid", "~> 9.1"
 
 gem "haml-rails", "~> 3.1"
 
+# So a leaked password alone doesn't open the admin.
+gem "rotp", "~> 6.4"
+
 group :development, :test do
   gem "rspec-rails", "~> 8.0"
   gem "database_cleaner-mongoid", "~> 2.0"
