@@ -5,8 +5,8 @@
 # frontend owns its collections' schema and indexes, so models for them
 # declare no `index`es and must not write where it alone should.
 #
-# Development uses a local mongod, so changes can be tried without touching
-# what the frontend serves.
+# Development uses a local mongod filled by bin/copy-db-to-dev, so changes
+# can be tried against real data without touching what the frontend serves.
 # Tests use a throwaway local mongod too, since DatabaseCleaner wipes every
 # collection between examples.
 
