@@ -56,6 +56,23 @@ RSpec.describe "Sessions", type: :request, signed_out: true do
     expect(response.body).to include("Login isn&#39;t set up")
   end
 
+  it "lets nobody in while the TOTP secret isn't set, even with the right password" do
+    stub_admin_credentials(totp_secret: "")
+
+    sign_in
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include("Login isn&#39;t set up")
+  end
+
+  it "asks for the code after the password rather than signing in" do
+    sign_in_password
+
+    expect(response).to redirect_to(new_session_code_path)
+    get root_path
+    expect(response).to redirect_to(new_session_path)
+  end
+
   it "signs out" do
     sign_in
     delete session_path
@@ -68,6 +85,14 @@ RSpec.describe "Sessions", type: :request, signed_out: true do
   it "ends sessions when the password changes" do
     sign_in
     stub_admin_credentials(password: "a new password")
+
+    get root_path
+    expect(response).to redirect_to(new_session_path)
+  end
+
+  it "ends sessions when the TOTP secret changes" do
+    sign_in
+    stub_admin_credentials(totp_secret: "KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU")
 
     get root_path
     expect(response).to redirect_to(new_session_path)
