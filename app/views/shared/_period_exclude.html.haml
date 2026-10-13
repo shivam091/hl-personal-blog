@@ -1,0 +1,39 @@
+-# Cuts the period's end back from an unfinished stretch, so its partial
+-# figures don't read as a drop. Each choice names the days it would leave,
+-# and one that would leave none, as for the current week from this week,
+-# can't be picked. A list's all time counts every day and has no end to cut.
+- unless period.respond_to?(:all_time?) && period.all_time?
+  - button_class = "group inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm text-slate-700 shadow-sm hover:bg-slate-50 aria-expanded:bg-slate-50"
+  - link_class = "flex items-center justify-between gap-3 rounded-md px-3 py-2"
+  - base = period.query.merge(exclude: nil, page: nil)
+
+  %div{class: "relative inline-flex", data: {controller: "dropdown", action: "keydown->dropdown#closeWithKeyboard turbo:before-cache@document->dropdown#close"}}
+    %button{type: "button", class: button_class, aria: {expanded: "false", controls: "period-exclude", haspopup: "true"},
+      data: {action: "dropdown#toggle", dropdown_target: "button"}}
+      = icon("hourglass", size: 14, class: "text-slate-400")
+      - if period.exclude
+        %span{class: "sr-only"} Excluding:
+        = Period::EXCLUDES.fetch(period.exclude)
+      - else
+        Exclude
+      = icon("chevron-down", size: 14, class: "text-slate-400 transition-transform duration-150 group-aria-expanded:rotate-180")
+    %div{id: "period-exclude", hidden: true, data: {dropdown_target: "menu"},
+      class: "absolute top-full z-20 mt-2 w-64 rounded-lg border border-slate-200 bg-white p-1.5 text-sm shadow-lg"}
+      %nav{aria: {label: "Exclude"}}
+        %ul
+          - [nil, *Period::EXCLUDES.keys].each do |key|
+            - current = period.exclude == key
+            - empty = key && period.leaves_nothing?(key)
+            %li
+              - if empty
+                %span{class: "#{link_class} cursor-not-allowed text-slate-400", aria: {disabled: "true"}}
+                  %span
+                    %span{class: "block"}= Period::EXCLUDES.fetch(key)
+                    %span{class: "block text-xs"} Would leave no days
+              - else
+                = link_to list_url(*keep, **base, exclude: key), aria: {current: (current ? "true" : nil)},
+                  class: [link_class, "hover:bg-slate-100", current ? "font-medium text-slate-900" : "text-slate-700"] do
+                  %span
+                    %span{class: "block"}= key ? Period::EXCLUDES.fetch(key) : "Nothing"
+                    %span{class: "block text-xs font-normal tabular-nums text-slate-500"}= period.excluding(key).to_s
+                  = icon("check", size: 14, class: "text-slate-500") if current

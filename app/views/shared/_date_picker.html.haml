@@ -1,0 +1,60 @@
+-# Six weeks of day cells whatever the month, and the month and year grids
+-# stacked in the same box, so the calendar doesn't change height as months are
+-# paged or views switched, and cells are only ever refilled: a click on a
+-# removed one would read to the dropdown as outside it, and close it.
+-#
+-# The id names its month for the grid, so it must be unique on the page.
+-# A popover, in the top layer, so a dialog's scroll box can't clip it.
+- week_start = Date.current.beginning_of_week.wday
+- nav_class = "inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40"
+- day_class = ["flex h-8 w-full items-center justify-center rounded-md text-sm tabular-nums text-slate-700 hover:bg-slate-100",
+  "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-slate-500",
+  "not-disabled:data-outside:text-slate-400 data-today:font-semibold data-today:underline data-today:underline-offset-4",
+  "data-selected:bg-slate-900 data-selected:text-white",
+  "disabled:pointer-events-none disabled:text-slate-300"].join(" ")
+- day_names, short_names = I18n.t("date.day_names").rotate(week_start), I18n.t("date.abbr_day_names").rotate(week_start)
+- cell_class = day_class.sub("h-8", "h-full")
+- popup_class = "inset-auto m-0 w-72 rounded-lg border border-slate-200 bg-white p-3 text-slate-900 shadow-lg"
+
+%div{id: id, popover: "manual", class: popup_class, role: "dialog", aria: {label: "Choose a date"}, data: {date_picker_target: "calendar"}}
+  %div{class: "flex items-center justify-between"}
+    %button{type: "button", class: nav_class, aria: {label: "Previous month"}, data: {action: "date-picker#previousPage", date_picker_target: "previous"}}
+      = icon("chevron-left", size: 16)
+    -# Months and years a view up page through a long history faster than a
+    -# month at a time; a pick there zooms back in.
+    %button{type: "button", class: "group inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-slate-900 hover:bg-slate-100",
+      data: {action: "date-picker#zoomOut"}}
+      %span{id: "#{id}-month", aria: {live: "polite"}, data: {date_picker_target: "month"}}
+      %span{class: "sr-only", data: {date_picker_target: "zoom"}}>
+      = icon("chevron-down", size: 14, class: "text-slate-400")
+    %button{type: "button", class: nav_class, aria: {label: "Next month"}, data: {action: "date-picker#nextPage", date_picker_target: "next"}}
+      = icon("chevron-right", size: 16)
+  -# Not a table, so pages that read their report's rows as every row on the page don't count these.
+  %div{class: "mt-1 grid"}
+    -# Kept in the layout while another view shows, so its six weeks still set the height.
+    %div{role: "grid", class: "[grid-area:1/1]", aria: {labelledby: "#{id}-month"},
+      data: {date_picker_target: "dayGrid", action: "keydown->date-picker#navigate"}}
+      %div{role: "row", class: "grid grid-cols-7"}
+        - day_names.zip(short_names).each do |name, short|
+          %span{role: "columnheader", aria: {label: name}, class: "pb-1 text-center text-xs text-slate-400"}= short.first(2)
+      - 6.times do
+        %div{role: "row", class: "grid grid-cols-7"}
+          - 7.times do
+            %span{role: "gridcell"}
+              %button{type: "button", tabindex: "-1", class: day_class,
+                data: {date_picker_target: "day", action: "date-picker#pick"}}
+    -# Three a row, so twelve months or years fill the box six weeks of days set.
+    - %w[month year].each do |unit|
+      %div{role: "grid", hidden: true, class: "[grid-area:1/1] flex flex-col gap-1", aria: {labelledby: "#{id}-month"},
+        data: {date_picker_target: "#{unit}Grid", action: "keydown->date-picker#navigate"}}
+        - 4.times do
+          %div{role: "row", class: "grid flex-1 grid-cols-3 gap-1"}
+            - 3.times do
+              %span{role: "gridcell"}
+                %button{type: "button", tabindex: "-1", class: cell_class,
+                  data: {date_picker_target: "#{unit}Cell", action: "date-picker#pick"}}
+  %div{class: "mt-1 flex items-center justify-between gap-2"}
+    %p{class: "text-xs text-slate-500", aria: {live: "polite"}, data: {date_picker_target: "status"}}
+    -# A search can leave either end open, so the calendar can empty its field.
+    %button{type: "button", class: "rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+      data: {action: "date-picker#clear"}} Clear
