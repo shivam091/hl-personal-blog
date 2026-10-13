@@ -3,3 +3,13 @@ shared:
     - label: Dashboard
       icon: home
       route: root
+
+    - label: Settings
+      icon: settings
+      items:
+        - label: List layouts
+          icon: columns
+          route: list_layouts
+        - label: Saved searches
+          icon: bookmark
+          route: saved_searches
