@@ -73,6 +73,27 @@ Sessions last 12 hours, and changing the username, password or TOTP secret
 signs everyone out. See
 [app/controllers/concerns/authentication.rb](app/controllers/concerns/authentication.rb).
 
+## Feed entries
+
+`/feed-entries` lists everything the blog's Atom feed publishes
+(`FeedEntry`, keyed on the entry's URL), with its type, tags, and
+categories. Tags (`Tag`) and categories (`Category`) are collections of
+their own; entries refer to them by id. The list can be filtered by type,
+title, URL, tag, category, and published/updated dates, sorted, paged, and
+exported. Entries can't be added, edited, or deleted here: the feed owns
+them.
+
+Exports put tags and categories comma-separated in one cell:
+
+```csv
+#,URL,Title,Description,Type,Published,Updated,Tags,Categories
+1,https://harshal-ladhe.in/post/css/css-z-index-and-stacking-contexts,Mastering CSS z-index,Learn how…,post,2026-10-08T05:10:25.000Z,2026-10-08T05:10:25.000Z,"css, z-index",CSS
+```
+
+```bash
+bin/rails 'feed_entries:export[path/to/out.csv]'   # or no path for stdout
+```
+
 ## Request logs
 
 Every request (except `/up` and assets) is saved as a
@@ -152,6 +173,9 @@ current page), linked as **Export CSV** via
 `list_url(@filtering, @sorting, format: :csv)` and built by the model's
 `to_csv`.
 
+See [app/controllers/feed_entries_controller.rb](app/controllers/feed_entries_controller.rb)
+for a full example.
+
 ## Configuration
 
 Secrets live in encrypted Rails credentials, one file per environment:
@@ -215,6 +239,15 @@ bundle exec rspec
 ## Conventions
 
 - Every `.rb` file starts with `# encoding: UTF-8`.
+- Collections come in two kinds, both in the one live database:
+  - **Frontend-shared** (ones the blog frontend also reads or writes, e.g.
+    `page_views`): the frontend owns their schema, so models alias its
+    camelCase field names and declare **no indexes** (each model's spec
+    checks this). A model the backend never writes to is read-only
+    (`include ReadOnly`).
+  - **Backend-owned** (anything new that only the backend reads and writes):
+    ordinary Mongoid models with snake_case fields, `Mongoid::Timestamps`,
+    and whatever `index`es they need.
 - Models are Mongoid documents (`include Mongoid::Document`). Active Record
   isn't loaded at all — there's no `ApplicationRecord`, `database.yml`, or
   migrations.
@@ -224,4 +257,5 @@ bundle exec rspec
   with just its paths (the helper sets the stroke). Buttons and links
   elsewhere pair an icon with text; inside tables, controls and yes/no
   indicators are icon-only and get `label:` (or an `aria-label` on the
-  link) so screen readers still name them.
+  link) so screen readers still name them. `spec/requests/icons_spec.rb`
+  fails if a page uses an icon the sprite lacks.

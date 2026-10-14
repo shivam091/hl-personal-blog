@@ -1,0 +1,60 @@
+- content_for :title, "Page likes"
+
+%div{class: "mb-6 flex flex-wrap items-center justify-between gap-3"}
+  %h1{class: page_title_class} Page likes
+  = link_to list_url(@period, @filtering, @sorting, format: :csv),
+    class: outline_button_class do
+    = icon("download", size: 14)
+    Export CSV
+
+%div{class: "mb-4 flex flex-wrap items-center gap-3"}
+  = render "shared/period_presets", period: @period, keep: [@filtering, @sorting]
+  = render "shared/period_compare", period: @period, keep: [@filtering, @sorting] unless @period.all_time?
+  = list_period_note @period, "Likes in #{@period}."
+
+= search_panel @filtering, keep: [@period, @sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = render "shared/empty_state", message: (@filtering.filtered? ? "No page likes match." : "No page likes yet."),
+    icon: (@filtering.filtered? ? "search" : "inbox")
+- else
+  %div{class: table_card_class}
+    %table{class: "w-full border-collapse text-left text-sm"}
+      %thead{class: table_head_class}
+        %tr
+          %th{scope: "col", class: "w-10 px-3 py-2.5"}
+            %span{class: "sr-only"} Expand
+          %th{scope: "col", class: list_heading_right_class, aria: {label: "Row number"}} #
+          - sort_keep = [@period, @filtering, @pagination]
+          = sort_header @sorting, PageLike.human_attribute_name(:url), "url", keep: sort_keep, class: list_heading_class
+          = sort_header @sorting, PageLike.human_attribute_name(:like_count), "like_count", keep: sort_keep, class: list_heading_right_class
+          = sort_header @sorting, PageLike.human_attribute_name(:created_at), "created_at", keep: sort_keep, class: list_heading_class
+          = sort_header @sorting, PageLike.human_attribute_name(:updated_at), "updated_at", keep: sort_keep, class: list_heading_class
+        = list_total_row [@total_likes], previous: (@previous_likes && [@previous_likes]), after: 2
+
+      - @page_likes.each.with_index(@pagination.first_item) do |page_like, number|
+        - details_id = dom_id(page_like, :details)
+        %tbody{class: "border-b border-slate-100 last:border-b-0", data: {controller: "disclosure"}}
+          %tr{class: "hover:bg-slate-50"}
+            %td{class: "px-3 py-2"}
+              %button{type: "button",
+                class: "group inline-flex rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400",
+                aria: {expanded: "false", controls: details_id, label: "Show countries for #{page_like.url}"},
+                data: {action: "disclosure#toggle", disclosure_target: "button"}}
+                = icon("chevron-down", class: "transition-transform duration-150 group-aria-expanded:rotate-180")
+            %td{class: muted_number_cell_class}= number_with_delimiter(number)
+            %td{class: "px-3 py-2 font-medium whitespace-nowrap"}
+              = render "shared/page_link", record: page_like, path: page_like_path(page_like)
+            = like_count_cell page_like, @period, previous: (@period.previous if @previous_likes)
+            - [page_like.created_at, page_like.updated_at].each do |time|
+              %td{class: muted_cell_class}= time_or_dash(time)
+          %tr{id: details_id, hidden: true, class: "bg-slate-50", data: {disclosure_target: "panel"}}
+            %td{colspan: 6, class: "px-3 pt-1 pb-4 whitespace-normal"}
+              = render "shared/breakdown", counts: period_countries(page_like, @period), heading: "Country", count_heading: "Likes",
+                empty: "No country data for this page.", limit: 5
+              %p{class: "mt-2 flex flex-wrap gap-4 text-xs"}
+                = link_to page_like_path(page_like), class: export_class do
+                  All details
+                  = icon("chevron-right", size: 12)
+
+= pagination_nav @pagination, keep: [@period, @filtering, @sorting]
