@@ -1,0 +1,25 @@
+- entry = @feed_entry
+- content_for :title, "#{entry.name} – Feed entries"
+
+= link_to feed_entries_path, class: "mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900" do
+  = icon("arrow-left")
+  Feed entries
+
+%div{class: page_header_class}
+  %div{class: "min-w-0"}
+    %h1{class: "text-xl font-semibold tracking-tight break-words"}= entry.name
+    %p{class: "mt-1"}
+      = blog_page_link(entry.url, nil, truncate: true)
+
+%div{class: "grid gap-6 lg:grid-cols-3"}
+  %div{class: "lg:col-span-2"}
+    - if (thumbnail = feed_entry_thumbnail_url(entry))
+      = render layout: "shared/card", locals: {id: "thumbnail", title: "Thumbnail", icon: "image", class: "mb-6"} do
+        = link_to thumbnail, target: "_blank", rel: "noopener", class: "block p-4" do
+          = image_tag thumbnail, alt: "Thumbnail for #{entry.name}", loading: "lazy", class: "max-h-80 w-full rounded-md border border-slate-200 object-contain bg-slate-50"
+    = render layout: "shared/card", locals: {id: "description", title: "Description", icon: "file"} do
+      - if entry.description.present?
+        %p{class: "px-4 py-3 text-sm whitespace-pre-line break-words text-slate-800"}= entry.description
+      - else
+        %p{class: empty_note_class} No description.
+  = render "shared/details", id: "entry", title: "Entry", icon: "rss", rows: feed_entry_rows(entry)

@@ -13,6 +13,16 @@ Rails.application.routes.draw do
   resource :session_code, path: "session/verify", path_names: {new: ""}, only: %i[new create]
   resource :session_recovery_code, path: "session/recovery", path_names: {new: ""}, only: %i[new create]
 
+  # Their ids are page slugs like "/post/x" (and "/" for the home page), so
+  # the slashes are escaped into one segment and dots don't start a format.
+  resources :page_views, only: %i[index show], path: "page-views", constraints: {id: /.+/}
+  resources :page_likes, only: %i[index show], path: "page-likes", constraints: {id: /.+/}
+  resources :newsletter_subscribers, only: %i[index show destroy], path: "newsletter-subscribers"
+  resources :messages, only: %i[index show]
+
+  # Ids are entry URLs, so dots mustn't start a format.
+  resources :feed_entries, only: %i[index show], path: "feed-entries", constraints: {id: /.+/}
+
   resources :request_logs, only: %i[index show destroy], path: "request-logs" do
     collection do
       post :clear
