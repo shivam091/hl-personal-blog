@@ -83,6 +83,19 @@ title, URL, tag, category, and published/updated dates, sorted, paged, and
 exported. Entries can't be added, edited, or deleted here: the feed owns
 them.
 
+Each feed `<entry>` maps to:
+
+| Feed | Field |
+|---|---|
+| `<id>` | `_id` (the URL, also `url`) |
+| `<title>` | `name` |
+| `<content>` (or `<summary>`) | `description` |
+| `<category scheme="urn:taxonomy:type">` | `type`: `post`, `tutorial`, or `snippet` |
+| `<category scheme="urn:taxonomy:tag">` | `tags` |
+| `<category scheme="urn:taxonomy:category">` | `categories` |
+| `<published>` | `published_at` |
+| `<updated>` | `last_modified_at` |
+
 Exports put tags and categories comma-separated in one cell:
 
 ```csv
@@ -90,9 +103,28 @@ Exports put tags and categories comma-separated in one cell:
 1,https://harshal-ladhe.in/post/css/css-z-index-and-stacking-contexts,Mastering CSS z-index,Learn how…,post,2026-10-08T05:10:25.000Z,2026-10-08T05:10:25.000Z,"css, z-index",CSS
 ```
 
+Syncing matches on URL: new URLs are added, changed entries
+updated, and any tag or category not seen before is created. Entries that
+drop out of the feed are kept.
+
 ```bash
 bin/rails 'feed_entries:export[path/to/out.csv]'   # or no path for stdout
+bin/rails feed_entries:sync_feed
 ```
+
+### Feed sync
+
+[`FeedSyncService`](app/services/feed_sync_service.rb) reads the feed at
+`/atom.xml` on credentials `blog.url` (`https://harshal-ladhe.in`
+in both development and production). An `ATOM_FEED_URL` environment
+variable overrides it, to point at another feed without re-encrypting
+credentials. **Sync feed** on the list queues
+[`SyncFeedJob`](app/jobs/sync_feed_job.rb).
+
+`bin/rails feed_entries:sync_feed` runs the sync in its own process rather than through
+Active Job, because the process exits when it's done. A run with no entries
+synced and errors exits non-zero, so it shows as failed; the logs list each
+skipped entry.
 
 ## Request logs
 
@@ -215,8 +247,9 @@ ipinfo:
     - https://ipinfo.io/%{ip}/json
     - https://api.ipinfo.io/lite/%{ip}
 
-# The blog's address. Its logo, and the links to it
-# in mail, are all taken from it.
+# The blog's address. Its Atom feed and logo, and the links to it
+# in mail and on pages here, are all taken from it. ATOM_FEED_URL still
+# overrides the feed.
 blog:
   url: https://harshal-ladhe.in
 ```
