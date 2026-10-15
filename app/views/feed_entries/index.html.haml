@@ -3,17 +3,22 @@
 %div{class: page_header_class}
   %div
     %h1{class: page_title_class} Feed entries
+    = last_sync_status("feed")
   %div{class: toolbar_class}
     = link_to list_url(@filtering, @sorting, format: :csv), class: outline_button_class do
       = icon("download", size: 14)
       Export CSV
+    = button_to sync_feed_entries_path, form_class: "inline-flex",
+      class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync feed
 
 = search_panel @filtering, keep: [@sorting, @pagination]
 = filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
 
 - if @pagination.total_count.zero?
   = render "shared/empty_state", icon: (@filtering.filtered? ? "search" : "inbox"),
-    message: (@filtering.filtered? ? "No feed entries match." : "No feed entries yet.")
+    message: (@filtering.filtered? ? "No feed entries match." : "No feed entries yet. Sync the feed.")
 - else
   - chip_class = "inline-flex rounded-full px-2 py-0.5 text-xs font-medium"
   %div{class: table_card_class}
