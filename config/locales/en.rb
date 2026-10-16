@@ -64,6 +64,7 @@
           url: "URL",
           visitor_count: "Visitors",
           unique_visitor_count: "Unique visitors",
+          bot_count: "Bot hits",
           updated_at: "Last updated"
         },
         page_like: {
