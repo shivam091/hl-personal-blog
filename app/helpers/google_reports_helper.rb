@@ -60,12 +60,25 @@ module GoogleReportsHelper
     ]
   end
 
-  # Shares as percentages, so a line reads as one; each in its own hue,
-  # since three lines are more than two shades can tell apart.
+  STICKINESS_SHARES = [[:wau_per_mau, "Week / month"], [:dau_per_wau, "Day / week"], [:dau_per_mau, "Day / month"]].freeze
+
+  # Shares as percentages, so a line reads as one; each in its own hue and
+  # shape, since three lines are more than two shades can tell apart.
   def stickiness_series(result)
-    [[:wau_per_mau, "Week / month"], [:dau_per_wau, "Day / week"], [:dau_per_mau, "Day / month"]].each_with_index.map do |(metric, name), index|
+    STICKINESS_SHARES.each_with_index.map do |(metric, name), index|
       ChartsHelper::Series.new(name: name, values: result.days.map { |day| day[metric] && (day[metric] * 100).round(1) },
-        color: ChartsHelper::SHARE_COLORS[index])
+        color: ChartsHelper::SHARE_COLORS[index], marker: ChartsHelper::ROW_MARKERS[index + 1])
+    end
+  end
+
+  def stickiness_latest(result, previous = nil)
+    series = stickiness_series(result)
+    STICKINESS_SHARES.each_with_index.map do |(metric, name), index|
+      current = result.latest(metric)
+      before = previous&.latest(metric)
+      {name: name, marker: series[index].marker, color: series[index].color,
+       value: (number_to_percentage(current * 100, precision: 1) if current),
+       change: (row_change(current, before, DashboardHelper::HIGHER_IS_BETTER, stacked: false) if current)}
     end
   end
 
@@ -308,6 +321,13 @@ module GoogleReportsHelper
     end
   end
 
+  # A page's inspection says why it is or isn't indexed; one never
+  # inspected is listed for inspecting on URL inspection.
+  def crawled_page_target(page)
+    inspection = page.url_inspection
+    inspection ? google_search_console_url_inspection_path(inspection) : google_search_console_url_inspections_path(anchor: "not-inspected")
+  end
+
   def request_indexing_action(url)
     known = @inspections&.[](url)
     return if known.nil? || known[:indexed]
@@ -380,8 +400,18 @@ module GoogleReportsHelper
       ["Page fetch", humanize_state(inspection.page_fetch_state)],
       ["Crawled as", humanize_state(inspection.crawled_as)],
       ["Last crawled", time_or_dash(inspection.last_crawled_at)],
+      ["First indexed", indexed_detail(inspection)],
+      *([["Reindexed", time_or_dash(inspection.reindexed_at)]] if inspection.reindexed_at),
       ["Inspected", time_or_dash(inspection.inspected_at)]
     ]
+  end
+
+  # Shown with the check before it, since Google doesn't say when it got in.
+  def indexed_detail(inspection)
+    return time_or_dash(nil) unless inspection.first_indexed_at
+
+    detail = inspection.indexed_after ? safe_join([" (not indexed at ", time_tag(inspection.indexed_after), ")"]) : " (indexed when first inspected)"
+    safe_join([time_tag(inspection.first_indexed_at), tag.span(detail, class: "text-slate-500")])
   end
 
   def url_inspection_canonical_rows(inspection)
