@@ -30,6 +30,15 @@ class NewsletterSubscriber
     Message.with_email(email).order(created_at: :desc)
   end
 
+  # Signed rather than the bare id, so one subscriber's link can't be turned
+  # into another's. A plain HMAC with a secret of its own rather than Rails'
+  # message verifier, so the blog's unsubscribe page can check it without
+  # being given secret_key_base. No expiry, since a link in an old email
+  # must still work.
+  def unsubscribe_token
+    "#{id}.#{self.class.unsubscribe_signature(id.to_s)}"
+  end
+
   class << self
     # A form the blog adds later still shows, by its id, before it's named here.
     def source_label(source)
@@ -55,6 +64,20 @@ class NewsletterSubscriber
       (days.first.beginning_of_week..today).step(7).to_h do |week|
         [week, total += by_week.fetch(week, 0)]
       end
+    end
+
+    # Prefixed, so a signature made for this can't be passed off as one for
+    # anything else signed with the same secret. Kept identical to the
+    # frontend's src/lib/mail/unsubscribe.ts, which refuses any link whose
+    # signature differs.
+    def unsubscribe_signature(id)
+      OpenSSL::HMAC.hexdigest("SHA256", unsubscribe_secret, "unsubscribe:#{id}")
+    end
+
+    # Fails loudly, since without it every link would be refused.
+    def unsubscribe_secret
+      Rails.application.credentials.dig(:mailer, :unsubscribe_secret).presence ||
+        raise(KeyError, "No unsubscribe secret configured (credentials mailer.unsubscribe_secret)")
     end
 
     def to_csv(subscribers = order(subscribed_at: :desc))
