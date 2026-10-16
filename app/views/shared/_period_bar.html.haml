@@ -1,0 +1,38 @@
+- filtering = local_assigns[:filtering]
+- compare = local_assigns.fetch(:compare, true)
+- previous = period.previous if compare && period.compare? && !period.compare_countries?
+
+-# The period leads, as every figure below follows it, and what narrows it
+-# or sets it against another sits in a quieter row of chips after it. Its
+-# dates go under it on a phone and beside it on a tablet; on a wide screen
+-# the chips take that place, and the dates a line of their own underneath.
+%div{class: "mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm"}
+  %div{class: "w-full sm:w-auto"}
+    = render "shared/period_presets", period: period, keep: [filtering, *keep]
+
+  %p{class: "w-full text-sm tabular-nums text-slate-700 sm:ml-auto sm:w-auto sm:text-right lg:order-last lg:ml-0 lg:w-full lg:text-left"}
+    %span{class: "font-medium whitespace-nowrap sm:hidden"}= period_dates(period, compact: true)
+    %span{class: "hidden font-medium sm:block lg:inline"}= period_dates(period)
+    -# A phone leaves out the year the period already gives, so its
+    -# comparison fits on the same line.
+    - if previous
+      %span{class: "text-xs whitespace-nowrap text-slate-400 sm:hidden"}
+        vs
+        = period_dates(previous, compact: true, year: previous.to.year != period.to.year)
+      %span{class: "hidden text-xs text-slate-400 sm:block lg:ml-1 lg:inline"}
+        vs
+        = period_dates(previous)
+    -# Labelled as the comparison is, so the days cut off the end read as left out.
+    - if (excluded = period.excluded_days)
+      %span{class: "text-xs whitespace-nowrap text-slate-400 sm:hidden"}
+        excl.
+        = period_dates(excluded, compact: true, year: excluded.to.year != period.to.year)
+      %span{class: "hidden text-xs text-slate-400 sm:block lg:ml-1 lg:inline"}
+        excl.
+        = period_dates(excluded)
+
+  -# Positioned, so a phone's menus can span it.
+  %div{class: "relative flex w-full flex-wrap items-center gap-2 border-t border-slate-100 pt-3 lg:w-auto lg:border-t-0 lg:border-l lg:border-slate-200 lg:pt-0 lg:pl-4"}
+    = render "shared/period_exclude", period: period, keep: [filtering, *keep], fit: true
+    - if compare || filtering
+      = render "shared/period_compare", period: period, keep: keep, filtering: filtering, compare: compare, fit: true
