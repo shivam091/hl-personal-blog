@@ -2,4 +2,6 @@
 
 --
 <%= blog_name %>
-<%= blog_url %>
+<%= @home_url || blog_url %>
+<% if @unsubscribe_url %>Don't want these any more? Unsubscribe: <%= @unsubscribe_url %>
+<% end %>

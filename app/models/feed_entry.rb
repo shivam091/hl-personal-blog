@@ -15,6 +15,7 @@ class FeedEntry
   # contains one.
   NAME_SEPARATOR = ","
   MAX_URL_LENGTH = 2048
+  NOTIFY_DAYS = 3
   # Keyed on the entry's Atom id, which is its URL, so a sync can never
   # store the same entry twice.
   field :_id, type: String, overwrite: true, default: nil
@@ -25,6 +26,14 @@ class FeedEntry
   field :thumbnail_url, type: String
   field :published_at, type: Time
   field :last_modified_at, type: Time
+  # Kept, so no one is told about the same entry twice. The count stays
+  # empty until sending finishes, so the list can say it's still going out
+  # rather than show a count that's still growing.
+  field :notified_at, type: Time
+  field :notified_count, type: Integer
+  # So a bounced address or a broken mail setup can be seen without the logs,
+  # which Render keeps only briefly.
+  field :notification_failures, type: Array, default: -> { [] }
 
   # One-sided, so syncing an entry never has to rewrite every tag it uses.
   has_and_belongs_to_many :tags, inverse_of: nil, index: true
@@ -110,6 +119,13 @@ class FeedEntry
       end
     end
 
+    # Oldest first. Only sends that finished, since a count still going out
+    # isn't one yet.
+    def recently_notified(scope, limit: 12)
+      scope.where(:notified_at.ne => nil, :notified_count.ne => nil).order(notified_at: :desc).limit(limit)
+        .only(:_id, :name, :notified_at, :notified_count, :notification_failures).to_a.reverse
+    end
+
     private
 
     def save_entry(entry, label, result)
@@ -124,7 +140,74 @@ class FeedEntry
     end
   end
 
+  # Only in the first few days after it was published, counted in the blog's
+  # time zone, so subscribers hear about a post while it's news, and an old
+  # one is never announced as new.
+  def notifiable?
+    notified_at.nil? && published_at.present? && published_at.in_time_zone.to_date > NOTIFY_DAYS.days.ago.to_date
+  end
+
+  # Claimed in one atomic update, so two clicks can't both mail everyone.
+  def claim_notification!
+    return false unless notifiable?
+
+    claimed = self.class.where(_id: url, notified_at: nil).find_one_and_update({"$set" => {notified_at: Time.current}}, return_document: :after)
+    claimed ? (self.notified_at = claimed.notified_at) && true : false
+  end
+
+  # One bad address mustn't keep the rest from hearing about the entry.
+  # When none got through, the fault is likely the mail setup, so the entry
+  # is left to be sent again once that's fixed.
+  def notify_subscribers
+    sent, failures = deliver_new_entry(NewsletterSubscriber.order(subscribed_at: :asc))
+    set(notification_failures: failures)
+    sent.zero? && NewsletterSubscriber.exists? ? unset(:notified_at) : set(notified_count: sent)
+    sent
+  end
+
+  # Once a send has finished, and not while the entry can still be sent to
+  # everyone, which would reach these addresses anyway. Unlike the first
+  # send, any day, since the others have already heard about it.
+  def resendable?
+    notification_failures.present? && !notifiable? && (notified_at.nil? || notified_count.present?)
+  end
+
+  # Taken in one atomic update, like the first send, so two clicks can't
+  # mail the same people twice.
+  def claim_resend!
+    return [] unless resendable?
+
+    claimed = self.class.where(:_id => url, "notification_failures.0" => {"$exists" => true})
+      .find_one_and_update({"$set" => {notification_failures: []}}, return_document: :before)
+    self.notification_failures = []
+    claimed ? claimed.notification_failures.map { |failure| failure["email"] } : []
+  end
+
+  # Only to those still subscribed, so no one who has left since is mailed.
+  # Whoever fails again is kept, ready for another try.
+  def resend_to(emails)
+    sent, failures = deliver_new_entry(NewsletterSubscriber.where(:email.in => emails).order(subscribed_at: :asc))
+    set(notification_failures: failures)
+    set(notified_at: notified_at || Time.current, notified_count: notified_count.to_i + sent) if sent.positive?
+    sent
+  end
+
   private
+
+  # One bad address mustn't keep the rest from hearing about the entry, so
+  # each failure is kept with its reason instead of stopping the send.
+  def deliver_new_entry(subscribers)
+    failures = []
+    sent = subscribers.count do |subscriber|
+      NewsletterMailer.new_entry(self, subscriber).message
+      true
+    rescue => e
+      Rails.logger.warn("New entry mail to #{subscriber.email}: #{e.message}")
+      failures << {"email" => subscriber.email, "error" => "#{e.class}: #{e.message}", "failed_at" => Time.current}
+      false
+    end
+    [sent, failures]
+  end
 
   def names_in_order(records, ids)
     records.index_by(&:id).values_at(*ids).compact.map(&:name)
