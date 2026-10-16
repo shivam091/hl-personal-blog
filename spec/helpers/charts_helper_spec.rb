@@ -50,6 +50,15 @@ RSpec.describe ChartsHelper, type: :helper do
     end
   end
 
+  describe "#world_map coverage" do
+    it "draws every country the app knows, Antarctica included" do
+      known = YAML.load_file(Rails.root.join("config/countries.yml")).keys
+
+      expect(known - WorldMap.codes.to_a).to be_empty
+      expect(WorldMap.height).to be >= WorldMap.countries.find { |country| country.code == "AQ" }.path.scan(/ (\d+\.?\d*)/).flatten.map(&:to_f).max
+    end
+  end
+
   describe "#world_map islands" do
     it "draws the outlying islands of a country as part of its shape" do
       india = WorldMap.countries.find { |country| country.code == "IN" }

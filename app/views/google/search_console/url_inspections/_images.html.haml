@@ -1,0 +1,18 @@
+-# The not-inspected count is shown so a mostly empty card right after
+-# a sitemap sync isn't read as images Google has rejected.
+- inspected = image_verdicts.values.sum
+= render layout: "shared/card", locals: {id: "images", title: "Images", icon: "image"} do
+  %p{class: lead_note_class}
+    Images in the blog's sitemap and Google's verdict on each:
+    #{number_with_delimiter(image_verdicts.fetch("PASS", 0))} of #{pluralize(number_with_delimiter(image_count), "image")} indexed,
+    #{number_with_delimiter(image_count - inspected)} not inspected yet.
+    Up to #{Google::SearchConsole::UrlInspectionSyncService::IMAGE_LIMIT} are inspected after each batch's pages.
+  - if images_not_indexed.any?
+    = report_table([report_th("Image"), report_th("Verdict"), report_th("Coverage"), report_th("Inspected", :right)]) do
+      - images_not_indexed.each do |inspection|
+        %tr{class: table_row_class}
+          %td{class: title_cell_class}
+            = blog_page_link(IndexCoverage.path_of(inspection.to_s) || inspection.to_s, inspection.inspection_link, live: inspection.to_s)
+          %td{class: "px-3 py-1.5 whitespace-nowrap"}= verdict_badge(inspection.verdict)
+          %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-500"}= inspection.coverage_state.presence || "—"
+          %td{class: "px-3 py-1.5 text-right whitespace-nowrap text-slate-500"}= time_or_dash(inspection.inspected_at)

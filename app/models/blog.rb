@@ -9,6 +9,10 @@ class Blog
       Rails.application.credentials.blog&.[](:url).to_s.chomp("/").presence
     end
 
+    def sitemap_url
+      "#{url}/sitemap.xml" if url
+    end
+
     def atom_feed_url
       "#{url}/atom.xml" if url
     end

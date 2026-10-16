@@ -5,6 +5,28 @@ module GoogleReportsHelper
   # covers both.
   UNKNOWN_COUNTRY = "ZZ"
 
+  VERDICT_BADGE_CLASSES = {
+    "PASS" => "bg-emerald-100 text-emerald-800",
+    "PARTIAL" => "bg-amber-100 text-amber-800",
+    "FAIL" => "bg-red-100 text-red-800",
+    "NEUTRAL" => "bg-slate-100 text-slate-700"
+  }.freeze
+  VERDICT_LABELS = {"PASS" => "Indexed", "PARTIAL" => "Partial", "FAIL" => "Error", "NEUTRAL" => "Excluded"}.freeze
+  VERDICT_CHART_COLORS = {
+    "PASS" => ["bg-[#1baf7a]", "#1baf7a"], "PARTIAL" => ["bg-[#eda100]", "#eda100"],
+    "FAIL" => ["bg-[#eb6834]", "#eb6834"], "NEUTRAL" => ["bg-[#a8a7a1]", "#a8a7a1"]
+  }.freeze
+
+  def report_exports
+    query = [@period, @filtering, @sorting].compact.map(&:query).reduce(:merge)
+    [
+      ["#{@breakdown.label} totals", url_for(action: :index, format: :csv, **query),
+        "One row per #{@breakdown.headings.join(" and ").downcase}, added up over the period, as listed here"],
+      ["Daily rows", url_for(action: :index, format: :csv, export: "daily", **query),
+        "Every stored row in the period, a day at a time"]
+    ]
+  end
+
   def metric_value(value, format)
     case format
     when :count then number_with_delimiter(value.to_i)
@@ -17,10 +39,81 @@ module GoogleReportsHelper
     end
   end
 
+  # The unsplit tab comes first so a split can be undone where it was picked.
+  def breakdown_splits
+    breakdowns = report_breakdowns
+    tab = breakdowns.find { |breakdown| breakdown.key == @breakdown.parent } || @breakdown
+    splits = breakdowns.select { |breakdown| breakdown.parent == tab.key }
+    [tab, *splits] if splits.any?
+  end
+
+  def split_select(splits)
+    options = splits.map { |breakdown| [breakdown.split_label || "No split", url_for(action: :index, breakdown: breakdown.key, **breakdown_query)] }
+    current = options[splits.index(@breakdown)].last
+    tag.div(class: "mt-1") do
+      safe_join([
+        label_tag("breakdown-split", "Split #{splits.first.label.downcase} by", class: "sr-only"),
+        picker_select_tag(nil, options_for_select(options, current),
+          id: "breakdown-split", class: "h-7 max-w-48 rounded-md border border-slate-300 bg-white px-2 py-0 text-xs font-normal text-slate-900 shadow-sm " \
+            "focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none",
+          data: {controller: "visit-select", action: "visit-select#change"})
+      ])
+    end
+  end
+
+  # Rates and averages are dashed and counts solid, so a count is told from
+  # a rate by more than colour.
+  def trend_measures(trend, metrics)
+    metrics.select { |metric| trend.selection.fields.include?(metric.field) }.map do |metric|
+      ChartsHelper::Measure.new(name: metric.label, values: trend.values.fetch(metric.field), color: metric.color,
+        dashed: metric.format != :count, inverted: metric.lower_is_better, whole: metric.format == :count,
+        tick: ->(value) { axis_value(value, metric.format) }, reading: ->(value) { metric_value(value, metric.format) },
+        previous: trend.previous&.fetch(metric.field), previous_name: (@period.previous.to_s if trend.previous))
+    end
+  end
+
+  def page_search_measures(daily)
+    google_search_metrics.select { |metric| daily.key?(metric.field) }.map do |metric|
+      ChartsHelper::Measure.new(
+        name: metric.label,
+        values: daily.fetch(metric.field),
+        color: metric.color,
+        dashed: metric.format != :count,
+        inverted: metric.lower_is_better,
+        whole: metric.format == :count,
+        tick: ->(value) { axis_value(value, metric.format) },
+        reading: ->(value) { metric_value(value, metric.format) }
+      )
+    end
+  end
+
+  # Shorter than a figure in full, since an axis label has a narrow column.
+  def axis_value(value, format)
+    case format
+    when :count then compact_number(value)
+    when :percent, :rate then number_to_percentage(value * 100, precision: 2, strip_insignificant_zeros: true)
+    else number_with_precision(value, precision: 1, strip_insignificant_zeros: true)
+    end
+  end
+
   def share_of_total(value, total)
     return if total.to_f.zero?
 
     number_to_percentage(value.to_f / total * 100, precision: 2, strip_insignificant_zeros: true)
+  end
+
+  # Decided in one place, so a column shows a change or a share, never both;
+  # a picked comparison is what the whole table is read against.
+  def report_cell_aside(row, metric)
+    value = row.value(metric.field)
+    if comparing? && @previous_rows
+      row_change(value, @previous_rows[@breakdown.keys.map { |key| row[key] }]&.value(metric.field), metric)
+    elsif metric.row_change
+      nil
+    elsif report_shares? && metric.format == :count
+      share = share_of_total(value, @totals.value(metric.field))
+      tag.span("(#{share})", class: "block basis-full text-xs text-slate-500") if share
+    end
   end
 
   # Stacked under the figure so a column's figures stay aligned. Forced for a
@@ -85,6 +178,110 @@ module GoogleReportsHelper
     value.to_f == value.to_f.round ? number_with_delimiter(value.to_i) : number_with_precision(value, precision: 2)
   end
 
+  def breakdown_value(row, key)
+    value = row.value(key)
+    if key == :date
+      return link_to(url_for(action: :index, **breakdown_query, from: value.iso8601, to: value.iso8601),
+        title: "Show #{l(value)} only", class: "font-medium text-slate-900 hover:underline") { tag.time(l(value), datetime: value.iso8601) }
+    end
+
+    shown = key == :country ? country_label(value) : Google::DailyReport.value_label(key, value.presence)
+    return tag.span("—", class: "text-slate-400") unless shown
+
+    filter = breakdown_filter(key, value)
+    return shown unless filter
+
+    link_to shown, url_for(action: :index, **breakdown_query, **filter), title: "Show #{shown} only", class: "text-slate-900 hover:underline"
+  end
+
+  # A page is searched by its path, since that's how every report names it.
+  def breakdown_filter(key, value)
+    return if value.blank?
+
+    field_name, value = key == :page ? [:page_path, url_path(value)] : [key, value]
+    field = @filtering.fields.find { |candidate| candidate.field == field_name && candidate.respond_to?(:exact_query) }
+    field.exact_query(value) if field && value
+  end
+
+  def breakdown_actions(row, key)
+    value = row.value(key)
+    return if value.blank?
+
+    case key
+    when :page
+      return unless (live_url = http_url(value))
+
+      safe_join([
+        copy_button(value, "Copy URL to clipboard"),
+        row_action(live_url, "Open in new tab", "external-link", external: true),
+        inspect_action(value),
+        request_indexing_action(value)
+      ].compact)
+    when :page_path
+      return unless (live_url = blog_live_url(value))
+
+      safe_join([
+        copy_button(live_url, "Copy URL to clipboard"),
+        row_action(live_url, "Open in new tab", "external-link", external: true)
+      ])
+    when :query
+      safe_join([
+        copy_button(value, "Copy query to clipboard"),
+        row_action("https://www.google.com/search?#{{q: value}.to_query}", "Search Google for it", "search", external: true)
+      ])
+    end
+  end
+
+  # Prefers the verdict already held, so opening it spends none of the day's
+  # inspection quota. Only crawled pages, since that's what an inspection is
+  # kept against.
+  def inspect_action(url)
+    known = @inspections&.[](url)
+    if known&.[](:inspection)
+      row_action(google_search_console_url_inspection_path(known[:inspection]), "Inspect URL", "file-search")
+    elsif known
+      button_to inspect_url_crawled_page_path(known[:page]), form_class: "inline-flex", class: ROW_ACTION_CLASS, aria: {label: "Inspect URL"} do
+        icon("file-search", size: 15)
+      end
+    end
+  end
+
+  def request_indexing_action(url)
+    known = @inspections&.[](url)
+    return if known.nil? || known[:indexed]
+
+    button_to request_indexing_crawled_page_path(known[:page]), method: :patch, form_class: "inline-flex", class: ROW_ACTION_CLASS,
+      aria: {label: "Mark as requested"} do
+      icon("clock", size: 15)
+    end
+  end
+
+  def url_path(url)
+    URI.parse(url).path.presence || "/"
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  # Named by a tooltip drawn from the label, so the name a screen reader
+  # hears and the one shown can't drift apart.
+  ROW_ACTION_CLASS = "relative inline-flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200 hover:text-slate-900 " \
+    "focus-visible:outline-2 focus-visible:outline-slate-500 after:pointer-events-none after:absolute after:bottom-full after:left-1/2 after:z-20 " \
+    "after:mb-1 after:-translate-x-1/2 after:rounded after:bg-slate-800 after:px-2 after:py-1 after:text-xs after:whitespace-nowrap after:text-white " \
+    "after:opacity-0 after:content-[attr(aria-label)] hover:after:opacity-100 focus-visible:after:opacity-100 " \
+    "before:pointer-events-none before:absolute before:bottom-full before:left-1/2 before:z-20 before:-translate-x-1/2 before:border-x-4 " \
+    "before:border-t-4 before:border-b-0 before:border-x-transparent before:border-t-slate-800 before:opacity-0 before:content-[''] " \
+    "hover:before:opacity-100 focus-visible:before:opacity-100"
+
+  def copy_button(text, label)
+    icons = safe_join([icon("copy", size: 15, class: "group-data-copied:hidden"), icon("check", size: 15, class: "hidden text-emerald-600 group-data-copied:block")])
+    tag.button(icons, type: "button", class: "group #{ROW_ACTION_CLASS}", aria: {label: label},
+      data: {controller: "clipboard", clipboard_text_value: text, action: "clipboard#copy"})
+  end
+
+  def row_action(url, label, icon_name, external: false)
+    link_to icon(icon_name, size: 15), url, class: ROW_ACTION_CLASS, aria: {label: label}, **(external ? {target: "_blank", rel: "noopener"} : {})
+  end
+
   def country_label(code)
     return "Unknown" if code.blank? || code == UNKNOWN_COUNTRY
 
@@ -93,5 +290,57 @@ module GoogleReportsHelper
 
   def country_flag(code)
     code.to_s.upcase.chars.map { |char| (char.ord + 127_397).chr(Encoding::UTF_8) }.join
+  end
+
+  def verdict_chart_color(verdict)
+    VERDICT_CHART_COLORS.fetch(verdict, [ChartsHelper::SHARE_OTHER_SWATCH, ChartsHelper::SHARE_OTHER_COLOR])
+  end
+
+  def verdict_label(verdict)
+    VERDICT_LABELS.fetch(verdict, verdict.presence || "—")
+  end
+
+  def verdict_badge(verdict)
+    tag.span(verdict_label(verdict),
+      class: ["rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", VERDICT_BADGE_CLASSES.fetch(verdict, "bg-slate-100 text-slate-600")])
+  end
+
+  def humanize_state(state)
+    state.present? ? state.to_s.downcase.humanize : "—"
+  end
+
+  def yes_no(value)
+    value ? "Yes" : "No"
+  end
+
+  def url_inspection_rows(inspection)
+    [
+      ["Verdict", verdict_badge(inspection.verdict)],
+      ["Coverage", inspection.coverage_state],
+      ["Indexing allowed", humanize_state(inspection.indexing_state)],
+      ["Robots.txt", humanize_state(inspection.robots_txt_state)],
+      ["Page fetch", humanize_state(inspection.page_fetch_state)],
+      ["Crawled as", humanize_state(inspection.crawled_as)],
+      ["Last crawled", time_or_dash(inspection.last_crawled_at)],
+      ["First indexed", indexed_detail(inspection)],
+      *([["Reindexed", time_or_dash(inspection.reindexed_at)]] if inspection.reindexed_at),
+      ["Inspected", time_or_dash(inspection.inspected_at)]
+    ]
+  end
+
+  # Shown with the check before it, since Google doesn't say when it got in.
+  def indexed_detail(inspection)
+    return time_or_dash(nil) unless inspection.first_indexed_at
+
+    detail = inspection.indexed_after ? safe_join([" (not indexed at ", time_tag(inspection.indexed_after), ")"]) : " (indexed when first inspected)"
+    safe_join([time_tag(inspection.first_indexed_at), tag.span(detail, class: "text-slate-500")])
+  end
+
+  def url_inspection_canonical_rows(inspection)
+    [
+      ["Declared canonical", inspection.user_canonical],
+      ["Google's canonical", inspection.google_canonical],
+      ["Match", inspection.canonical_mismatch? ? tag.span("Google chose a different URL", class: "font-medium text-amber-700") : "Yes"]
+    ]
   end
 end

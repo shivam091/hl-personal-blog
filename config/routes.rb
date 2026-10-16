@@ -27,6 +27,33 @@ Rails.application.routes.draw do
     post :resend, on: :member
   end
 
+  resources :crawled_pages, only: [], path: "crawled-pages" do
+    post :sync, on: :collection
+
+    member do
+      patch :request_indexing, path: "request-indexing"
+      post :inspect_url, path: "inspect"
+    end
+  end
+
+  # A report's breakdown is a required segment because url_for only carries
+  # required ones into sort and page links.
+  namespace :google do
+    namespace :search_console, path: "search-console" do
+      get "performance", to: "performance#index", defaults: {breakdown: "pages"}, as: :performance
+      get "performance/:breakdown", to: "performance#index", as: :performance_breakdown
+      post "performance/:breakdown/sync", to: "performance#sync", as: :performance_sync
+      post "performance/hours/clear", to: "performance#clear_hours", defaults: {breakdown: "hours"}, as: :performance_clear_hours
+      resources :sitemaps, only: :index do
+        post :sync, on: :collection
+        post :submit, on: :collection
+      end
+      resources :url_inspections, only: %i[index show], path: "url-inspections" do
+        post :sync, on: :collection
+      end
+    end
+  end
+
   resources :request_logs, only: %i[index show destroy], path: "request-logs" do
     collection do
       post :clear

@@ -3,40 +3,60 @@
 # changes.
 set -euo pipefail
 
-SOURCE_DB="${SOURCE_DB:-personal-blog}"
-
 command -v mongodump >/dev/null || { echo "mongodump is not installed (MongoDB Database Tools)." >&2; exit 1; }
 
 cd "$(dirname "$0")/.."
 
-# Under tmp/, so dumps of real data are gitignored and never committed.
-out="${1:-tmp/dumps/$SOURCE_DB-$(date +%Y%m%d-%H%M%S).archive.gz}"
-mkdir -p "$(dirname "$out")"
+# The blog's and Google's live databases each from their own client, as
+# production's config/mongoid.yml resolves them, so a dump goes by the same
+# credentials and defaults as the app. Production's whatever the shell's
+# RAILS_ENV, since that is where the live data is; "-" for an unset part.
+read -r blog_uri blog_db google_uri google_db < <(RAILS_ENV=production bin/rails runner '
+  puts %i[default google].flat_map { |name| [Mongoid.clients[name][:uri], Mongoid.clients[name].dig(:options, :database)] }.map { it.presence || "-" }.join(" ")
+')
+# Given ones win, so the password stays out of this file and the shell history.
+blog_uri="${BLOG_URI:-${MONGODB_URI:-$blog_uri}}"
+google_uri="${GOOGLE_URI:-$google_uri}"
 
-# From the app's credentials unless given, so the password stays out of this
-# file and the shell history.
-uri="${MONGODB_URI:-$(bin/rails runner 'print Rails.application.credentials.dig(:mongodb, :blog, :uri)')}"
-if [[ -z "$uri" ]]; then
-  echo "No MongoDB URI: set MONGODB_URI or credentials mongodb.blog.uri." >&2
-  exit 1
-fi
 # mongodump rejects a query string without a "/" after the hosts, which a
-# bare "mongodb://host:port" would get below.
-if [[ ! "$uri" =~ ^[^:]+://[^/?]*/ ]]; then
-  base="${uri%%\?*}"
-  uri="$base/${uri#"$base"}"
-fi
-# Atlas users authenticate against admin; see config/mongoid.yml for why the
-# DNS default can't be relied on. Only with credentials: mongodump attempts
-# auth whenever authSource is set, which fails against a local mongod.
-if [[ "$uri" == *@* && "$uri" != *authSource=* ]]; then
-  [[ "$uri" == *\?* ]] && uri="$uri&authSource=admin" || uri="$uri?authSource=admin"
-fi
+# bare "mongodb://host:port" would get. Atlas users authenticate against
+# admin (see config/mongoid.yml for why the DNS default can't be relied on),
+# but only with credentials: mongodump attempts auth whenever authSource is
+# set, which fails against a local mongod.
+dump_uri() {
+  local uri="$1" base
+  if [[ ! "$uri" =~ ^[^:]+://[^/?]*/ ]]; then
+    base="${uri%%\?*}"
+    uri="$base/${uri#"$base"}"
+  fi
+  if [[ "$uri" == *@* && "$uri" != *authSource=* ]]; then
+    [[ "$uri" == *\?* ]] && uri="$uri&authSource=admin" || uri="$uri?authSource=admin"
+  fi
+  printf '%s' "$uri"
+}
 
 # Read from a secondary where possible, so the dump doesn't load the live
 # primary.
-echo "== Dumping $SOURCE_DB to $out =="
-mongodump --uri="$uri" --db="$SOURCE_DB" --readPreference=secondaryPreferred --archive="$out" --gzip
+dump() {
+  local label="$1" uri="$2" db="$3" out="$4"
+  if [[ "$uri" == "-" ]]; then
+    echo "No MongoDB URI for $label: set credentials mongodb.$label.uri." >&2
+    exit 1
+  fi
+  echo "== Dumping $label $db to $out =="
+  mongodump --uri="$(dump_uri "$uri")" --db="$db" --readPreference=secondaryPreferred --archive="$out" --gzip
+  echo "== Done: $(du -h "$out" | cut -f1) =="
+}
 
-echo "== Done: $(du -h "$out" | cut -f1) =="
-echo "Restore with: mongorestore --uri=\"\$MONGODB_URI\" --archive=$out --gzip --nsInclude='$SOURCE_DB.*'"
+# Under tmp/, so dumps of real data are gitignored and never committed. The
+# Google archive's suffix is what bin/restore-db goes by to put it back in
+# Google's database.
+stamp="$(date +%Y%m%d-%H%M%S)"
+out="${1:-tmp/dumps/$blog_db-$stamp.archive.gz}"
+google_out="${out%.archive.gz}-google.archive.gz"
+mkdir -p "$(dirname "$out")"
+
+dump blog "$blog_uri" "$blog_db" "$out"
+dump google "$google_uri" "$google_db" "$google_out"
+
+echo "Restore with: bin/restore-db $out and bin/restore-db $google_out"

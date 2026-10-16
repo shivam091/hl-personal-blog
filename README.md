@@ -1,7 +1,7 @@
 # Personal Blog
 
 Rails 8 backend for the blog: serves the blog's content API and pulls in
-external data for an admin dashboard. Full-stack app
+external data from Google's APIs for an admin dashboard. Full-stack app
 (HAML views, Hotwire/Turbo + Stimulus, Tailwind CSS).
 
 ## Stack
@@ -72,6 +72,31 @@ authenticator app keeps working.
 Sessions last 12 hours, and changing the username, password or TOTP secret
 signs everyone out. See
 [app/controllers/concerns/authentication.rb](app/controllers/concerns/authentication.rb).
+
+## Crawled pages
+
+The blog's pages and whether Google has indexed them (`CrawledPage`, a
+backend-only collection keyed on URL). Pages come from the sitemap and
+can't be added or edited; their indexed status follows each URL inspection.
+There's no list of its own: URL inspection shows every page with Google's
+verdict, and lists the pages not inspected yet with an **Inspect URL now**
+button.
+
+### Sitemap sync
+
+[`SitemapSyncService`](app/services/sitemap_sync_service.rb) reads the blog's
+sitemap (`/sitemap.xml` at credentials `blog.url`, following a sitemap
+index if there is one), creates a crawled page for each new URL, and updates last modified on
+known ones. It never changes indexed status (only Google's crawl report
+knows that) and never deletes pages that dropped out of the sitemap.
+
+`bin/rails crawled_pages:sync_sitemap` runs the sync in its own process,
+not through Active Job, because the process exits when it's done. **Sync
+sitemap** on URL inspection queues
+[`SyncSitemapJob`](app/jobs/sync_sitemap_job.rb) in the web process.
+
+A run with no pages synced and errors exits non-zero, so it shows as failed;
+the logs list each skipped URL.
 
 ## Feed entries
 
@@ -247,7 +272,7 @@ ipinfo:
     - https://ipinfo.io/%{ip}/json
     - https://api.ipinfo.io/lite/%{ip}
 
-# The blog's address. Its Atom feed and logo, and the links to it
+# The blog's address. Its sitemap, Atom feed and logo, and the links to it
 # in mail and on pages here, are all taken from it. ATOM_FEED_URL still
 # overrides the feed.
 blog:
@@ -262,6 +287,9 @@ and the blog's address.
 | Concern | Where it's configured |
 |---|---|
 | MongoDB Atlas | [config/mongoid.yml](config/mongoid.yml) |
+
+Each service class has setup instructions (what credential to generate,
+where to grant access) in its file header.
 
 ## Tests
 
