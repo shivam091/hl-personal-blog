@@ -3,9 +3,6 @@
 # mongorestore flags against the live database.
 set -euo pipefail
 
-SOURCE_DB="${SOURCE_DB:-personal-blog}"
-LIVE_DB="personal-blog"
-target_db="${TARGET_DB:-personal-blog-dev}"
 archive="" live="" yes="" dry_run=""
 
 for arg in "$@"; do
@@ -18,15 +15,6 @@ for arg in "$@"; do
   esac
 done
 
-# The live database only on an explicit flag, so a stray TARGET_DB can't
-# overwrite what the frontend serves.
-if [[ -n "$live" ]]; then
-  target_db="$LIVE_DB"
-elif [[ "$target_db" == "$LIVE_DB" ]]; then
-  echo "Refusing to restore into '$LIVE_DB' without --live." >&2
-  exit 1
-fi
-
 command -v mongorestore >/dev/null || { echo "mongorestore is not installed (MongoDB Database Tools)." >&2; exit 1; }
 
 cd "$(dirname "$0")/.."
@@ -37,35 +25,67 @@ if [[ -z "$archive" ]]; then
 fi
 [[ -f "$archive" ]] || { echo "No such archive: $archive" >&2; exit 1; }
 
-# From the app's credentials unless given, so the password stays out of this
-# file and the shell history.
-uri="${MONGODB_URI:-$(bin/rails runner 'print Rails.application.credentials.dig(:mongodb, :blog, :uri)')}"
-if [[ -z "$uri" ]]; then
-  echo "No MongoDB URI: set MONGODB_URI or credentials mongodb.blog.uri." >&2
-  exit 1
+# By the archive's own client in config/mongoid.yml, so each database goes
+# back where it came from; production's only for --live, so without the
+# flag a restore can only reach the local mongod.
+if [[ "$(basename "$archive")" == *-google.archive.gz ]]; then
+  label=google client=google uri_override="${GOOGLE_URI:-}"
+else
+  label=blog client=default uri_override="${BLOG_URI:-${MONGODB_URI:-}}"
 fi
-# Atlas users authenticate against admin; see config/mongoid.yml for why the
-# DNS default can't be relied on.
-if [[ "$uri" != *authSource=* ]]; then
+rails_env=development
+[[ -n "$live" ]] && rails_env=production
+read -r uri database < <(RAILS_ENV="$rails_env" bin/rails runner "
+  client = Mongoid.clients[:$client]
+  puts [client[:uri], client.dig(:options, :database)].map { it.presence || '-' }.join(' ')
+")
+# Given ones win, so the password stays out of this file and the shell history.
+uri="${uri_override:-$uri}"
+[[ "$uri" != "-" ]] || { echo "No MongoDB URI for $label: set $rails_env credentials mongodb.$label.uri." >&2; exit 1; }
+
+if [[ -n "$live" ]]; then
+  target_db="$database"
+else
+  target_db="${TARGET_DB:-$database}"
+  # Only --live may write anywhere but a local mongod, so a stray URI can't
+  # overwrite what the frontend serves.
+  if [[ ! "$uri" =~ ^mongodb://(localhost|127\.0\.0\.1)(:[0-9]+)?(/|\?|$) ]]; then
+    echo "Refusing to restore into '$uri' without --live: it is not a local mongod." >&2
+    exit 1
+  fi
+fi
+
+# mongorestore rejects a query string without a "/" after the hosts, which a
+# bare "mongodb+srv://host" would get below. Atlas users authenticate
+# against admin; see config/mongoid.yml for why the DNS default can't be
+# relied on. Only with credentials: mongorestore attempts auth whenever
+# authSource is set, which fails against a local mongod.
+if [[ ! "$uri" =~ ^[^:]+://[^/?]*/ ]]; then
+  base="${uri%%\?*}"
+  uri="$base/${uri#"$base"}"
+fi
+if [[ "$uri" == *@* && "$uri" != *authSource=* ]]; then
   [[ "$uri" == *\?* ]] && uri="$uri&authSource=admin" || uri="$uri?authSource=admin"
 fi
 
 if [[ -z "$dry_run" ]]; then
   if [[ -n "$live" ]]; then
     # Typing the name, not just y, so muscle memory can't overwrite live data.
-    read -r -p "Replace collections in the LIVE database '$LIVE_DB' with $archive? Type '$LIVE_DB' to confirm: " answer
-    [[ "$answer" == "$LIVE_DB" ]] || { echo "Nothing restored."; exit 0; }
+    read -r -p "Replace collections in the LIVE $label database '$target_db' with $archive? Type '$target_db' to confirm: " answer
+    [[ "$answer" == "$target_db" ]] || { echo "Nothing restored."; exit 0; }
   elif [[ -z "$yes" ]]; then
-    read -r -p "Replace collections in '$target_db' with $archive? [y/N] " answer
+    read -r -p "Replace collections in local $label '$target_db' with $archive? [y/N] " answer
     [[ "$answer" =~ ^[Yy]$ ]] || { echo "Nothing restored."; exit 0; }
   fi
 fi
 
-# --drop replaces only the collections in the dump, so a restore never wipes
-# collections the dump doesn't know about.
-echo "== Restoring $archive into $target_db${dry_run:+ (dry run)} =="
+# An archive holds the one database it was dumped from, whatever its name,
+# so every namespace in it is renamed into the target. --drop replaces only
+# the collections in the dump, so a restore never wipes collections the dump
+# doesn't know about.
+echo "== Restoring $archive into $label $target_db${dry_run:+ (dry run)} =="
 mongorestore --uri="$uri" --archive="$archive" --gzip --drop \
-  --nsInclude="$SOURCE_DB.*" --nsFrom="$SOURCE_DB.*" --nsTo="$target_db.*" \
+  --nsFrom='$db$.$coll$' --nsTo="$target_db."'$coll$' \
   ${dry_run:+--dryRun} --quiet
 
 echo "== Done =="

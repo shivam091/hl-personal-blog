@@ -29,11 +29,24 @@
           from: "Start date",
           to: "End date",
           local_only: "Only local request logs"
+        },
+        "google/sync_range": {
+          from: "Start date",
+          to: "End date"
+        },
+        "google/search_console/hour_clearance": {
+          from: "Start date",
+          to: "End date"
         }
       }
     },
     mongoid: {
       attributes: {
+        crawled_page: {
+          url: "URL",
+          last_modified_at: "Last modified",
+          indexed: "Indexed"
+        },
         feed_entry: {
           url: "URL",
           _id: "URL",

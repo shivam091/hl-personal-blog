@@ -212,6 +212,25 @@ RSpec.describe "Page views", type: :request do
       expect(response.body).not_to include("Not dated for this page yet")
     end
 
+    it "scores the page with its search, feed and index status over the period" do
+      travel_to(Time.zone.parse("2026-10-12 12:00")) do
+        PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a",
+          "countriesByDay" => {"2026-10-10" => {"IN" => 3}})
+        FeedEntry.create!(url: "https://blog.example.com/post/a", name: "A post", type: "tutorial",
+          published_at: Time.zone.parse("2026-09-01"), last_modified_at: Time.zone.parse("2026-09-02"))
+        CrawledPage.create!(url: "https://blog.example.com/post/a/", last_modified_at: Time.zone.parse("2026-09-02"), indexed: true)
+        Google::SearchConsole::Stat.create!(search_type: "web", date: Date.new(2026, 10, 10), page: "https://blog.example.com/post/a",
+          page_path: "/post/a", query: "a query", clicks: 2, impressions: 20, position: 3.0)
+
+        get page_view_path("/post/a")
+
+        page = Nokogiri::HTML5(response.body)
+        expect(page.at_css("#page-queries ~ div table tbody td").text).to eq("a query")
+        expect(page.at_css("#page-analytics")).to be_nil
+        expect(page.at_css("#page-status ~ ul").text.squish).to include("Tutorial: A post", "In the sitemap Yes", "Indexed Yes")
+      end
+    end
+
     it "sets the period's views, likes and search figures against the period before, in buckets once picked" do
       travel_to(Time.zone.parse("2026-10-12 12:00")) do
         PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a",
@@ -228,6 +247,37 @@ RSpec.describe "Page views", type: :request do
 
         expect(Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=period-views] p").text.squish).to eq("Views per day 30 in the period")
       end
+    end
+
+    it "charts the page's clicks, impressions and position from its first synced day, with no data on days not synced" do
+      PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a")
+      [Date.new(2026, 10, 10), Date.new(2026, 10, 11)].each do |date|
+        Google::SearchConsole::Stat.create!(
+          search_type: "web",
+          date: date,
+          clicks: 9,
+          impressions: 90,
+          position: 5.0
+        )
+      end
+      Google::SearchConsole::Stat.create!(
+        search_type: "web",
+        date: Date.new(2026, 10, 10),
+        page: "https://blog.example.com/post/a",
+        page_path: "/post/a",
+        clicks: 2,
+        impressions: 20,
+        position: 3.0
+      )
+
+      get page_view_path("/post/a", from: "2026-10-09", to: "2026-10-11")
+
+      tips = Nokogiri::HTML5(response.body).css("#page-search-trend ~ div rect[data-tip]").map do |hit|
+        JSON.parse(hit["data-tip"])
+      end
+      expect(tips.map { |tip| tip["rows"].map { |row| row["value"] } }).to eq([
+        %w[2 20 3.0], ["0", "0", "No data"]
+      ])
     end
 
     it "sets the page's likes per 100 views beside the site's, once it has views enough for a rate" do
