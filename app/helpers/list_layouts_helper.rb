@@ -17,7 +17,7 @@ module ListLayoutsHelper
   # A fixed header needs the list to scroll inside its own box, since
   # sticky stops at the nearest scrolling ancestor.
   def list_container_class(layout)
-    ["relative overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm", ("max-h-[75vh] overflow-y-auto" if layout&.sticky_header?)]
+    [ViewClassesHelper::TABLE_CARD_CLASS, ("max-h-[75vh] overflow-y-auto" if layout&.sticky_header?)]
   end
 
   # Set on the table rather than each cell, so every list gets the density
@@ -27,7 +27,7 @@ module ListLayoutsHelper
   end
 
   def list_head_class(layout)
-    ["border-b border-slate-200 bg-slate-50 text-slate-600", ("sticky top-0 z-10 shadow-[0_1px_0_var(--color-slate-200)]" if layout&.sticky_header?)]
+    [ViewClassesHelper::TABLE_HEAD_CLASS, ("sticky top-0 z-10 shadow-[0_1px_0_var(--color-slate-200)]" if layout&.sticky_header?)]
   end
 
   def columns_button(layout)
