@@ -1,0 +1,28 @@
+- shift_class = Google::SearchConsole::AiPageShift
+- per_day = ->(value) { number_with_precision(value, precision: 1) }
+= render layout: "shared/card", locals: {id: "generative-ai-changes", title: "Changes in AI answers", icon: "arrow-up-down", class: "mb-6"} do
+  - if shift.any?
+    - now, earlier = shift.upload, shift.earlier
+    %p{class: lead_note_class}
+      Pages in the upload for #{l(now.from)} – #{l(now.to)} against the one for #{l(earlier.from)} – #{l(earlier.to)}, which ends #{pluralize(shift.days_apart, "day")} before it.
+      By impressions a day, since the two cover different numbers of days; a page counts once it has #{shift_class::MIN_IMPRESSIONS}+ impressions in either.
+    %div{class: "grid gap-x-6 gap-y-4 px-4 py-3 sm:grid-cols-2"}
+      - [["generative-ai-entered", "New in AI answers", shift.entered, "No page came into AI answers."],
+        ["generative-ai-dropped", "Dropped out", shift.dropped, "No page dropped out of AI answers."],
+        ["generative-ai-risers", "Rising", shift.risers, "No page in both is seen more often."],
+        ["generative-ai-fallers", "Falling", shift.fallers, "No page in both is seen less often."]].each do |id, heading, rows, empty|
+        %div{id: id, class: "min-w-0"}
+          %h3{class: "mb-1 text-xs font-medium text-slate-500"}= heading
+          - if rows.empty?
+            %p{class: "text-sm text-slate-500"}= empty
+          - else
+            %ul{class: "divide-y divide-slate-100 text-sm"}
+              - rows.each do |row|
+                %li{class: "flex items-center justify-between gap-3 py-1.5"}
+                  = blog_page_link(row.path, nil, truncate: true)
+                  %span{class: "shrink-0 text-slate-600 tabular-nums",
+                    title: "#{number_with_delimiter(row.before)} over #{pluralize(earlier.days, "day")}, then #{number_with_delimiter(row.now)} over #{pluralize(now.days, "day")}"}
+                    #{per_day.(row.before_per_day)} → #{per_day.(row.now_per_day)} a day
+  - else
+    %p{class: empty_note_class}
+      Shown once an upload ending before this one is kept, so the two can be compared. Uploading an older export you still have fills it in sooner.

@@ -1,0 +1,28 @@
+- row_class = Google::SearchConsole::GenerativeAiRow
+= render layout: "shared/card", locals: {id: "generative-ai-uploads", title: "Uploads kept", icon: "history", class: "mb-6"} do
+  %p{class: lead_note_class}
+    The newest upload of each of the #{row_class::KEEP_UPLOADS} latest months, so changes can reach a month or more back; older ones are removed as new ones come in.
+  %div{class: "overflow-x-auto"}
+    %table{class: "w-full text-left text-sm"}
+      %thead{class: "border-b border-slate-200 text-slate-600"}
+        %tr
+          %th{scope: "col", class: "px-4 py-2 font-semibold"} Covers
+          %th{scope: "col", class: "px-4 py-2 font-semibold"} Uploaded
+          %th{scope: "col", class: "px-4 py-2 text-right font-semibold"} Rows
+          %th{scope: "col", class: "px-4 py-2"}
+            %span{class: "sr-only"} Show
+      %tbody
+        - uploads.each do |upload|
+          - choice = Google::SearchConsole::GenerativeAiController::UploadChoice.new(upload, uploads.first)
+          %tr{class: "border-b border-slate-100 last:border-b-0"}
+            %td{class: "px-4 py-2 whitespace-nowrap"}
+              #{l(upload.from)} – #{l(upload.to)}
+              - if choice.latest?
+                %span{class: "ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600"} Latest
+            %td{class: "px-4 py-2 whitespace-nowrap"}= time_tag(upload.uploaded_at)
+            %td{class: "px-4 py-2 text-right tabular-nums"}= number_with_delimiter(upload.rows)
+            %td{class: "px-4 py-2 text-right whitespace-nowrap"}
+              - if upload == current
+                %span{class: "text-xs font-medium text-slate-500"} Showing
+              - else
+                = link_to "Show", list_url(@period, @search_type, @sorting, choice), class: "text-xs font-medium text-slate-700 hover:underline"
