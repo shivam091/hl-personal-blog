@@ -1,0 +1,242 @@
+- content_for :title, "Generative AI performance"
+- controller_class = Google::SearchConsole::GenerativeAiController
+- covered = @covered
+- type = @search_type.value
+- dates = @breakdown == "dates"
+- which = "the last upload"
+- tab_label, heading = controller_class::BREAKDOWNS.fetch(@breakdown)
+- clicks_metric, metric, ctr_metric = controller_class::METRICS
+-# So a figure in the table matches its tile and chart line, as on Search performance.
+- colored = ->(figure, value) { tag.span(value, style: "color: #{figure.color}") }
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Generative AI performance
+    %p{class: "mt-1 max-w-3xl text-sm text-slate-500"}
+      How often the blog appeared in Google's AI Overviews and AI Mode, and was clicked there, which Search Console counts together.
+      Google offers no API for it, so its figures come from the Generative AI report's Export, uploaded here.
+    - if covered
+      %p{class: "mt-1 text-xs text-slate-500"}
+        The last upload of #{type} covers #{l(covered.begin)} – #{l(covered.end)}.
+  %div{class: toolbar_class}
+    = columns_button(@layout)
+    - if (search_console_url = search_console_generative_ai_url(type))
+      = link_to search_console_url, target: "_blank", rel: "noopener",
+        class: outline_button_class do
+        Open in Search Console
+        = icon("external-link", size: 14)
+
+= form_with url: google_search_console_generative_ai_path, multipart: true,
+  class: "mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm" do |form|
+  = form.label :file, "Upload export", class: "text-sm font-medium text-slate-700"
+  = form.file_field :file, accept: ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", required: true,
+    class: "text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+  = form.button type: "submit", name: nil,
+    class: "inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-slate-700" do
+    = icon("upload", size: 14)
+    Upload
+  %p{class: "w-full text-xs text-slate-500"}
+    The .xlsx file from Search Console › Performance › Generative AI › Export › Download Excel, exported without filters other than date and search type.
+    Export Web (text-based) and Web (multimodal) separately; each is kept under the type its Filters tab names, and switched between above the figures.
+    Each upload replaces everything kept of its search type, so only the last file uploaded is shown; export the whole range you want to see.
+
+- if type.nil?
+  = render "shared/empty_state", icon: "sparkles", message: "No figures yet. Upload an export of Search Console's Generative AI report to see them here."
+- else
+  - add_breadcrumb(tab_label, google_search_console_generative_ai_breakdown_path(@breakdown, **@search_type.query))
+  %nav{class: "mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 text-sm [scrollbar-width:none]", aria: {label: "Breakdown"}}
+    - controller_class::BREAKDOWNS.each do |key, (label, _)|
+      - current = key == @breakdown
+      = link_to label, google_search_console_generative_ai_breakdown_path(key, **@search_type.query, **@period.query),
+        class: ["-mb-px border-b-2 px-3 py-2 whitespace-nowrap", current ? "border-slate-900 font-medium text-slate-900" : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"],
+        aria: {current: (current ? "page" : nil)}
+
+  - if @search_types.size > 1
+    %nav{class: "mb-4 flex flex-wrap gap-2", aria: {label: "Search type"}}
+      - @search_types.each do |search_type|
+        - current = search_type == type
+        = link_to search_type, list_url(@period, @sorting, controller_class::SearchType.new(search_type, @search_types.first)),
+          aria: {current: (current ? "page" : nil)},
+          class: "rounded-full border px-3 py-1 text-sm font-medium #{current ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}"
+
+  - unless dates
+    -# Google totals these over the export's whole range and gives no days,
+    -# so they can't follow the period picked below.
+    %p{class: "mb-4 flex items-start gap-2 text-sm text-slate-500"}
+      = icon("info", size: 16, class: "mt-0.5 shrink-0 text-slate-400")
+      %span
+        - if covered
+          #{tab_label} are Google's totals for #{which}, #{l(covered.begin)} – #{l(covered.end)}, whatever period is picked, so they're not compared either; only the figures and chart follow the period and its comparison.
+          - if @breakdown == "pages"
+            Google counts each page on its own, so pages can add up to more than the site's impressions when one answer links several of them.
+        - else
+          No upload of #{type} has #{tab_label.downcase}.
+
+  = render "google/shared/period", period: @period, keep: [@search_type, @sorting, @trend.selection]
+
+  = render "google/shared/trend", trend: @trend, metrics: controller_class::METRICS.select { |figure| @trend.selection.available.include?(figure.field) }, totals: @total, previous_totals: @previous_total,
+    previous_period: @period.previous
+
+  - days = (@period.from..@period.to).to_a
+  -# Over the days both reports hold, since a day only one was uploaded or
+  -# synced for would read as a share of nothing.
+  - shared_days = days.select { |day| @daily[day] && @organic_daily[day].to_i.positive? }
+  - if shared_days.any?
+    = render layout: "shared/card", locals: {id: "generative-ai-share", title: "AI impressions as a share of all impressions", icon: "trending-up", class: "mb-6"} do
+      %div{class: "px-4 py-3"}
+        = line_chart(shared_days, [ChartsHelper::Series.new(name: "AI share", values: shared_days.map { |day| @daily[day] * 100.0 / @organic_daily[day] })],
+          y_title: "Share of impressions", unit: "%", precision: 1, label: "AI Overviews and AI Mode impressions as a share of the day's search impressions")
+      %p{class: footnote_class}
+        Against the day's search impressions synced from Search Console, which count the blog's AI appearances too, as Search insights reads the share.
+
+  - if @top_pages&.any?
+    = render layout: "shared/card", locals: {id: "generative-ai-top-pages", title: "Pages most seen in AI answers", icon: "bar-chart", class: "mb-6"} do
+      %div{class: "px-4 py-3"}
+        = ranking_chart(@top_pages.map { |row| [row.label.sub(%r{\Ahttps?://[^/]+}i, "").presence || "/", row.impressions, "bg-slate-600", ChartsHelper::BAR_COLOR] },
+          total: @row_total.to_i, x_title: "Impressions", y_title: "Page", label: "The ten pages with the most AI impressions in #{which}")
+
+  - if @country_impressions&.any?
+    = render layout: "shared/card", locals: {id: "generative-ai-countries", title: "Impressions by country", icon: "globe", class: "mb-6"} do
+      %div{class: "px-4 py-3"}
+        -# Shaded by impressions, as on Search performance, since clicks would
+        -# leave most of it blank.
+        = world_map(@country_impressions, label: "AI Overviews and AI Mode #{@country_clicks ? "impressions and clicks" : "impressions"} by country", unit: "impression",
+          also: (@country_clicks ? [["Clicks", @country_clicks]] : []))
+
+  - if @device_shares&.any?
+    = render layout: "shared/card", locals: {id: "generative-ai-devices", title: "Devices share", icon: "bar-chart", class: "mb-6"} do
+      %div{class: "grid gap-6 px-4 py-3 md:grid-cols-2"}
+        - @device_shares.each do |figure, counts|
+          %div
+            %h3{class: "mb-3 text-sm font-medium text-slate-700"}= figure.label
+            = donut_chart(counts, label: "#{figure.label} by device in #{which}", unit: figure.label.downcase.delete_prefix("ai ").singularize,
+              empty: "No #{figure.label.downcase} in #{which}.")
+
+  - if @pagination.total_count.zero?
+    = render "shared/empty_state", icon: "inbox",
+      message: (dates ? "No days uploaded in #{@period}." : (covered ? "No #{tab_label.downcase} in #{which}." : "No #{tab_label.downcase} uploaded yet."))
+  - else
+    - sort_keep = [@period, @search_type, @pagination, @trend.selection]
+    - offset = @period.from - @period.previous.from
+    - total = @row_total.to_i
+    - search = @search_impressions
+    - search_key = ->(row) { @breakdown == "pages" ? (row.label.sub(%r{\Ahttps?://[^/]+}i, "").presence || "/") : row.country }
+    - search_total = search&.values&.sum.to_i
+    - share_of = ->(shown, seen) { seen.to_i.positive? ? number_to_percentage(shown.to_f * 100 / seen, precision: 1) : tag.span("—", class: "text-slate-400") }
+    - rate = ->(part, whole) { part.fdiv(whole) if part && whole.to_i.positive? }
+    -# Only once some row has clicks, since an export made before Google
+    -# counted them has none to show.
+    - clicks = @row_clicks
+    - none = tag.span("—", class: "text-slate-400")
+    -# Only a day can be set against the period before, since Google totals
+    -# the other breakdowns over the whole upload.
+    - compared = dates && @previous_total
+    - available = ["breakdown", "impressions", "share", *(%w[clicks ctr] if clicks), *(%w[search_impressions ai_share] if search)]
+    - columns = @layout.visible_columns.map(&:key) & available
+    - row_numbers = @layout.row_numbers?
+    - heading_class = "px-3 py-2.5 text-right align-top font-semibold whitespace-nowrap"
+    - figure_class = "px-3 py-2 text-right whitespace-nowrap tabular-nums"
+    %div{class: list_container_class(@layout)}
+      %table{class: list_table_class(@layout)}
+        %thead{class: list_head_class(@layout)}
+          %tr
+            - if row_numbers
+              %th{scope: "col", class: list_heading_right_class, aria: {label: "Row number"}} #
+            - columns.each do |column|
+              - case column
+              - when "breakdown"
+                = sort_header @sorting, heading, {"dates" => "date", "countries" => "country"}.fetch(@breakdown, "label"), keep: sort_keep, class: "px-3 py-2.5 align-top font-semibold"
+              - when "clicks"
+                = sort_header @sorting, "Clicks", "clicks", keep: sort_keep, title: clicks_metric.hint, class: heading_class
+              - when "impressions"
+                = sort_header @sorting, "Impressions", "impressions", keep: sort_keep, title: metric.hint, class: heading_class
+              - when "ctr"
+                %th{scope: "col", class: heading_class, title: "AI clicks ÷ AI impressions"} CTR
+              - when "share"
+                %th{scope: "col", class: heading_class, title: "This row's part of all AI impressions"} Share of AI
+              - when "search_impressions"
+                %th{scope: "col", class: heading_class,
+                  title: "Search Console's impressions over the same days, #{l(covered.begin)} – #{l(covered.end)}, synced from its API"} Search impressions
+              - when "ai_share"
+                %th{scope: "col", class: heading_class, title: "AI impressions as a share of search impressions over the same days"} AI share
+          -# No border of its own: a collapsed one stays behind when the head
+          -# sticks, leaving a gap rows show through.
+          %tr{class: "bg-white text-slate-900"}
+            - if row_numbers
+              %td
+            - columns.each do |column|
+              - case column
+              - when "breakdown"
+                %th{scope: "row", class: "px-3 py-2 font-semibold"} Total
+              - when "clicks"
+                %td{class: figure_class}
+                  %div{class: "font-semibold"}= colored.(clicks_metric, number_with_delimiter(clicks.to_i))
+                  - if compared
+                    %div{class: "text-xs font-normal"}= row_change(clicks, @previous_total.value(:clicks), clicks_metric)
+              - when "impressions"
+                %td{class: figure_class}
+                  %div{class: "font-semibold"}= colored.(metric, number_with_delimiter(total))
+                  - if compared
+                    %div{class: "text-xs font-normal"}= row_change(total, @previous_total.value(:impressions), metric)
+              - when "ctr"
+                %td{class: figure_class}
+                  %div{class: "font-semibold"}= colored.(ctr_metric, share_of.(clicks, @row_clicks_shown))
+                  - if compared && @previous_total.value(:ctr)
+                    %div{class: "text-xs font-normal"}= row_change(rate.(clicks, @row_clicks_shown), @previous_total.value(:ctr), ctr_metric)
+              - when "share"
+                %td{class: "#{figure_class} font-semibold"}= "100%" if total.positive?
+              - when "search_impressions"
+                %td{class: "#{figure_class} font-semibold"}= number_with_delimiter(search_total)
+              - when "ai_share"
+                %td{class: "#{figure_class} font-semibold"}= share_of.(total, search_total)
+        %tbody
+          - @rows.each.with_index(@pagination.first_item) do |row, number|
+            - before = row.date - offset if dates
+            %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+              - if row_numbers
+                %td{class: muted_number_cell_class}= number_with_delimiter(number)
+              - columns.each do |column|
+                - case column
+                - when "breakdown"
+                  %td{class: "px-3 py-2"}
+                    - if dates
+                      = time_tag row.date, l(row.date)
+                    - elsif @breakdown == "pages"
+                      = blog_page_link(row.label.sub(%r{\Ahttps?://[^/]+}i, "").presence || "/", nil, live: row.label)
+                    - elsif @breakdown == "countries"
+                      %span{title: row.label}= row.country ? country_label(row.country) : row.label
+                    - else
+                      = row.label
+                - when "clicks"
+                  %td{class: figure_class}
+                    - if row.clicks.nil?
+                      = none
+                    - else
+                      = colored.(clicks_metric, number_with_delimiter(row.clicks))
+                      - if dates && @previous_clicks
+                        = row_change(row.clicks, @previous_clicks[before], clicks_metric)
+                - when "impressions"
+                  %td{class: figure_class}
+                    = colored.(metric, number_with_delimiter(row.impressions))
+                    - if dates && @previous_daily
+                      = row_change(row.impressions, @previous_daily[before], metric)
+                - when "ctr"
+                  %td{class: figure_class}
+                    - if row.clicks.nil?
+                      = none
+                    - else
+                      = colored.(ctr_metric, share_of.(row.clicks, row.impressions))
+                      - earlier = rate.(@previous_clicks[before], @previous_daily[before]) if dates && @previous_clicks
+                      - if earlier
+                        = row_change(rate.(row.clicks, row.impressions), earlier, ctr_metric)
+                - when "share"
+                  %td{class: figure_class}= number_to_percentage(total.positive? ? row.impressions.to_f * 100 / total : 0, precision: 1)
+                - when "search_impressions"
+                  - seen = search[search_key.(row)]
+                  %td{class: figure_class}= seen ? number_with_delimiter(seen) : none
+                - when "ai_share"
+                  %td{class: figure_class}= share_of.(row.impressions, search[search_key.(row)])
+
+  = pagination_nav @pagination, keep: [@period, @search_type, @sorting, @trend.selection]
+
+= turbo_frame_tag "modal"
