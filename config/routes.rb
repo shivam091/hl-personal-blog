@@ -51,6 +51,10 @@ Rails.application.routes.draw do
       resources :url_inspections, only: %i[index show], path: "url-inspections" do
         post :sync, on: :collection
       end
+      get "generative-ai", to: "generative_ai#index", defaults: {breakdown: "pages"}, as: :generative_ai
+      get "generative-ai/:breakdown", to: "generative_ai#index", as: :generative_ai_breakdown,
+        constraints: {breakdown: /pages|countries|devices|dates/}
+      post "generative-ai", to: "generative_ai#create"
     end
   end
 

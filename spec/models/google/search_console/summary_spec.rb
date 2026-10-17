@@ -27,6 +27,10 @@ RSpec.describe Google::SearchConsole::Summary do
 
   subject(:summary) { described_class.new(period) }
 
+  it "fills every day of the period, leaving unsynced ones blank" do
+    expect(summary.daily(:clicks)).to eq([nil, 109, 30, nil, nil, nil, nil])
+  end
+
   it "lists a page's own queries and totals" do
     expect(summary.page_queries("/post/a").map { |row| row[:query] }).to eq(["css grid"])
     expect(summary.page_totals("/post/a").impressions).to eq(300)

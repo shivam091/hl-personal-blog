@@ -1,0 +1,225 @@
+# encoding: UTF-8
+
+module Google
+  module SearchConsole
+    # Uploaded rather than synced, since Google offers the Generative AI
+    # report through no API.
+    class GenerativeAiController < ApplicationController
+      helper_method :unsettled_from
+      BREAKDOWNS = {
+        "pages" => ["Pages", "Page"],
+        "countries" => ["Countries", "Country"],
+        "devices" => ["Devices", "Device"],
+        "dates" => ["Dates", "Date"]
+      }.freeze
+      SORT_COLUMNS = {"impressions" => "desc", "clicks" => "desc", "label" => "asc"}.freeze
+      COUNTRY_SORT_COLUMNS = {"impressions" => "desc", "clicks" => "desc", "country" => "asc"}.freeze
+      DATE_SORT_COLUMNS = {"date" => "desc", "impressions" => "desc", "clicks" => "desc"}.freeze
+
+      TOP_PAGES = 10
+      # Coloured as Search performance's, so a figure reads the same on both.
+      METRICS = [
+        DailyReport::Metric.new(field: :clicks, color: "#1d4ed8", label: "AI clicks", format: :count, icon: "mouse-pointer",
+          hint: "How often someone clicked through to the blog from an AI Overview or AI Mode answer, over the days uploaded with clicks."),
+        DailyReport::Metric.new(field: :impressions, color: "#86198f", label: "AI impressions", format: :count, icon: "sparkles",
+          hint: "How often the blog appeared in an AI Overview or AI Mode answer, as Search Console's Generative AI report counts it for the whole site."),
+        DailyReport::Metric.new(field: :ctr, color: "#0e8aa6", label: "AI CTR", format: :percent, icon: "trending-up",
+          hint: "Click-through rate: AI clicks ÷ AI impressions, over the days uploaded with clicks.")
+      ].freeze
+      # Those Search Console's own reports split the same way.
+      SEARCH_BREAKDOWNS = %w[pages countries].freeze
+      LIST_LAYOUT = "search_console_generative_ai"
+
+      # Every column any breakdown shows, once, so one layout covers the
+      # whole report. The breakdown's own column stands as one, since it
+      # differs from tab to tab and names each row.
+      def self.layout_columns
+        {"breakdown" => {label: "Breakdown", required: true},
+         "clicks" => {label: "Clicks", sort: "desc", align: "right"}, "impressions" => {label: "Impressions", sort: "desc", align: "right"},
+         "ctr" => {label: "CTR", align: "right"}, "share" => {label: "Share of AI", align: "right"},
+         "search_impressions" => {label: "Search impressions", align: "right"}, "ai_share" => {label: "AI share", align: "right"}}
+      end
+
+      SearchType = Struct.new(:value, :default) do
+        def query
+          value == default ? {} : {type: value}
+        end
+      end
+
+      def index
+        @layout = ListLayout.find(LIST_LAYOUT)
+        types = GenerativeAiStat.search_types
+        @search_types = types
+        @search_type = SearchType.new(params[:type].presence_in(types) || types.first, types.first)
+        @breakdown = params[:breakdown].presence_in(BREAKDOWNS.keys) || BREAKDOWNS.keys.first
+        @period = Period.new(params)
+        stats = GenerativeAiStat.where(search_type: @search_type.value)
+
+        days = @period.apply(stats).pluck(:date, :impressions, :clicks)
+        @daily = days.to_h { |date, impressions, _| [date, impressions] }
+        @total = totals(days)
+        # Only with days from before the period compared with, since a period
+        # before the upload's first day would read as a jump from nothing.
+        if @period.compare? && stats.where(:date.lte => @period.previous.from).exists?
+          previous_days = @period.previous.apply(stats).pluck(:date, :impressions, :clicks)
+          @previous_daily = previous_days.to_h { |date, impressions, _| [date, impressions] }
+          @previous_clicks = previous_days.to_h { |date, _, clicks| [date, clicks] }
+          @previous_total = totals(previous_days)
+        end
+        @trend = trend(days, previous_days)
+        upload = (GenerativeAiRow.latest(@search_type.value) if @search_type.value)
+        @breakdowns = GenerativeAiRow.of(upload)
+        @covered = upload&.range
+
+        rows = dates? ? date_rows(stats) : breakdown_rows
+        @pagination = @layout.pagination(rows, params)
+        @rows = @pagination.records.to_a
+        @country_impressions, @country_clicks = country_figures if @breakdown == "countries"
+        @device_shares = device_shares if @breakdown == "devices"
+        # Every search type's site-wide impressions, as Search Insights reads
+        # its share, so the two agree. Not the upload's own type, which is
+        # Google's label for it ("Web (text-based)") rather than the API's.
+        @organic_daily = (@period.from..@period.to).zip(Summary.new(@period).daily(:impressions)).to_h
+        @top_pages = top_pages if @breakdown == "pages"
+        @search_impressions = search_impressions if @covered && SEARCH_BREAKDOWNS.include?(@breakdown)
+      end
+
+      def create
+        file = params[:file]
+        unless file.respond_to?(:path)
+          return redirect_to google_search_console_generative_ai_path, alert: "Choose the spreadsheet Search Console's Export button made, then upload it."
+        end
+
+        workbook = GenerativeAiWorkbook.new(file.path)
+        if (other = GenerativeAiStat.duplicate_of(workbook))
+          return redirect_to google_search_console_generative_ai_path, alert: "This export's figures match the #{other} ones already uploaded for " \
+            "#{l(workbook.from)} – #{l(workbook.to)} day for day, though it says it's #{workbook.search_type}. Check the search type picked in Search Console, then export it again."
+        end
+
+        result = GenerativeAiStat.record(workbook)
+        GenerativeAiRow.replace(workbook)
+        redirect_to google_search_console_generative_ai_path(SearchType.new(workbook.search_type, GenerativeAiStat.search_types.first).query),
+          notice: "Uploaded #{workbook.search_type} figures for #{l(workbook.from)} – #{l(workbook.to)}: " \
+            "#{helpers.pluralize(result.created, "new day")}, #{helpers.pluralize(result.updated, "day")} updated" \
+            "#{", #{helpers.pluralize(result.removed, "day")} the earlier upload covered removed" if result.removed.positive?}. " \
+            "It replaces the earlier #{workbook.search_type} upload's pages, countries and devices."
+      rescue GenerativeAiWorkbook::Error => error
+        redirect_to google_search_console_generative_ai_path, alert: error.message
+      # Only an upload sent twice at once gets here, and its first copy is
+      # already whole, so nothing is lost.
+      rescue Mongo::Error::BulkWriteError
+        redirect_to google_search_console_generative_ai_path(SearchType.new(workbook.search_type, GenerativeAiStat.search_types.first).query),
+          alert: "This export was already being uploaded, so it was kept once."
+      end
+
+      private
+
+      def dates?
+        @breakdown == "dates"
+      end
+
+      # Only a saved sort, so a breakdown keeps its own default otherwise.
+      def saved_sort
+        @layout.default_sort if @layout.setting&.sort
+      end
+
+      # No sync runs here, so there's no settling day to mark.
+      def unsettled_from
+        nil
+      end
+
+      # Started as Search performance starts, so the two pages read alike.
+      # Clicks and CTR only while the period or the one compared with has
+      # some, since days from an export made before Google counted them would
+      # chart as no one clicking.
+      def trend(days, previous_days)
+        clicked = [@total, @previous_total].compact.any? { |total| total.value(:clicks) }
+        available = METRICS.map(&:field).select { |field| clicked || field == :impressions }
+        selection = DailyReport::TrendSelection.read(params, available: available, period: @period)
+        current = trend_buckets(@period, days, selection.by)
+        previous = trend_buckets(@period.previous, previous_days, selection.by).values.first(current.size) if previous_days
+        DailyReport::Trend.new(
+          dates: current.keys, selection: selection,
+          values: available.index_with { |field| current.values.map { |row| row.value(field) } },
+          previous: (available.index_with { |field| previous.map { |row| row.value(field) } } if previous)
+        )
+      end
+
+      # Every bucket of the period, so one no day was uploaded for is a gap
+      # rather than missing from the dates.
+      def trend_buckets(period, days, by)
+        bucket = ChartGranularity::BUCKETS.fetch(by)
+        stored = days.group_by { |date, _, _| bucket.(date.to_date) }
+        (period.from..period.to).map(&bucket).uniq.index_with { |start| totals(stored[start] || []) }
+      end
+
+      # Clicks and CTR over only the days uploaded with clicks, since days
+      # from an export made before Google counted them would read as no one
+      # clicking and pull CTR down.
+      def totals(days)
+        clicked = days.reject { |_, _, clicks| clicks.nil? }
+        clicks = clicked.sum(&:third) if clicked.any?
+        shown = clicked.sum(&:second)
+        GroupedScope::Row.new("impressions" => (days.sum(&:second) if days.any?), "clicks" => clicks,
+          "ctr" => (clicks.fdiv(shown) if clicks && shown.positive?))
+      end
+
+      # Search Console's own impressions over the upload's range, by the same
+      # key the table's rows are read by, so a row's AI share is of the days
+      # its AI impressions were counted over.
+      def search_impressions
+        search = Summary.new(Period.new({from: @covered.begin.iso8601, to: @covered.end.iso8601}))
+        rows = @breakdown == "pages" ? search.pages : search.countries
+        rows.transform_values(&:impressions).select { |_, impressions| impressions.positive? }.presence
+      end
+
+      def date_rows(stats)
+        @sorting = Sorting.new(params, columns: DATE_SORT_COLUMNS, tiebreaker: :date, default: saved_sort)
+        @row_total = @total.value(:impressions)
+        @row_clicks = @total.value(:clicks)
+        @row_clicks_shown = @period.apply(stats).where(:clicks.ne => nil).sum(:impressions) if @row_clicks
+        @sorting.apply(@period.apply(stats))
+      end
+
+      # Every country rather than a page of them, and summed by code, since
+      # two of Google's names can share one. Those that matched no code stay
+      # in the table only. No clicks from an export without them, so it
+      # doesn't read as never clicked.
+      def country_figures
+        rows = @breakdowns.where(breakdown: "countries", :country.ne => nil).group_by(&:country)
+        impressions = rows.transform_values { |country| country.sum(&:impressions) }
+        clicks = rows.transform_values { |country| country.sum { |row| row.clicks.to_i } } if rows.values.flatten.any?(&:clicks)
+        [impressions, clicks]
+      end
+
+      # Every device rather than a page of them, so the donuts read the same
+      # whichever page of the table is open. No clicks from an export without
+      # them, so it doesn't read as never clicked.
+      def device_shares
+        rows = @breakdowns.where(breakdown: "devices").to_a
+        clicks, impressions = METRICS.first(2)
+        {clicks => (rows.to_h { |row| [row.label, row.clicks.to_i] } if rows.any?(&:clicks)),
+         impressions => rows.to_h { |row| [row.label, row.impressions] }}.compact
+      end
+
+      # The busiest of every page, not of the table's page, so the chart
+      # reads the same whichever page of the table is open.
+      def top_pages
+        @breakdowns.where(breakdown: "pages").order(impressions: :desc).limit(TOP_PAGES).to_a
+      end
+
+      # The upload's, whatever period is picked, since Google gives them no
+      # days.
+      def breakdown_rows
+        @sorting = Sorting.new(params, columns: (@breakdown == "countries" ? COUNTRY_SORT_COLUMNS : SORT_COLUMNS), tiebreaker: :label, default: saved_sort)
+        rows = @breakdowns.where(breakdown: @breakdown)
+        @row_total = rows.sum(:impressions) if @covered
+        if @covered && (clicked = rows.where(:clicks.ne => nil)).exists?
+          @row_clicks = clicked.sum(:clicks)
+          @row_clicks_shown = clicked.sum(:impressions)
+        end
+        @sorting.apply(rows)
+      end
+    end
+  end
+end
