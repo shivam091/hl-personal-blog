@@ -14,6 +14,9 @@
       - if authenticated?
         - if (place = current_nav_place(entries))
           - sections, page_label = place
+          -# Every Mixpanel tab is under the menu's one link, so the tab is named after it.
+          - tab = mixpanel_current_tab if controller_path.start_with?("mixpanel/")
+          - sections, page_label = [*sections, page_label], tab if tab
           %p{class: "-ml-3 min-w-0 flex-1 truncate text-sm md:hidden"}
             - sections.each do |section|
               %span{class: "text-slate-400"} #{section} ›

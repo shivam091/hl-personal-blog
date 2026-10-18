@@ -1,0 +1,40 @@
+- report = @report
+
+= render "mixpanel/header", title: "Retention",
+  subtitle: "Whether readers come back: new visitors by the week of their first visit and the share back in each week after, and how many days each came."
+
+- cohorts = report.cohorts
+- if cohorts.all? { |cohort| cohort.visitors.zero? }
+  = render "shared/empty_state", message: "No first visits in the #{Mixpanel::Report::RETENTION_WEEKS} weeks to #{l(@period.to)}."
+- else
+  = render "mixpanel/reports/cohorts", cohorts: cohorts, class: "mb-6", export: mixpanel_export_url("cohorts")
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "stickiness", title: "Days each visitor came", icon: "calendar"} do
+      - days = report.stickiness
+      - if days.empty?
+        %p{class: empty_note_class} No visitors in this period.
+      - else
+        %div{class: "px-4 py-3"}
+          = funnel_chart(days.map { |count, visitors| [pluralize(count, "day"), visitors] }, label: "Visitors by how many of the period's days they came", unit: "visitor")
+      = csv_footer(mixpanel_export_url("stickiness"))
+    = render layout: "shared/card", locals: {id: "new-returning", title: "New and returning", icon: "repeat"} do
+      - previous = report.previous
+      - compared = !previous.nil?
+      - returning = ->(session) { session.returning? }
+      - first_visit = ->(session) { !session.returning? }
+      - total = report.total
+      - earlier = previous&.total
+      = report_table([report_th("Visits"), report_th("Sessions", :right), report_th("Engaged", :right), report_th("Goals", :right)],
+        total: mixpanel_total_row([[number_with_delimiter(total.sessions), total.sessions, earlier&.sessions, CompareHelper::MORE_IS_BETTER],
+          [metric_value(total.engagement_rate, :percent), total.engagement_rate, earlier&.engagement_rate, CompareHelper::HIGHER_RATE_IS_BETTER],
+          [number_with_delimiter(total.goals), total.goals, earlier&.goals, CompareHelper::MORE_IS_BETTER]], compared: compared)) do
+        - [["Returning", returning], ["First visits", first_visit]].each do |label, keep|
+          - row = report.total(&keep)
+          - was = previous&.total(&keep)
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= label
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.sessions), row.sessions, was&.sessions, CompareHelper::MORE_IS_BETTER, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(metric_value(row.engagement_rate, :percent), row.engagement_rate, was&.engagement_rate, CompareHelper::HIGHER_RATE_IS_BETTER, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.goals), row.goals, was&.goals, CompareHelper::MORE_IS_BETTER, compared: compared)
+      = csv_footer(mixpanel_export_url("new-returning"))

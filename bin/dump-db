@@ -7,15 +7,17 @@ command -v mongodump >/dev/null || { echo "mongodump is not installed (MongoDB D
 
 cd "$(dirname "$0")/.."
 
-# The blog's and Google's live databases each from their own client, as
-# production's config/mongoid.yml resolves them, so a dump goes by the same
-# credentials and defaults as the app. Production's whatever the shell's
-# RAILS_ENV, since that is where the live data is; "-" for an unset part.
-read -r blog_uri blog_db google_uri google_db < <(RAILS_ENV=production bin/rails runner '
-  puts %i[default google].flat_map { |name| [Mongoid.clients[name][:uri], Mongoid.clients[name].dig(:options, :database)] }.map { it.presence || "-" }.join(" ")
+# The blog's, Mixpanel's and Google's live databases each from their own
+# client, as production's config/mongoid.yml resolves them, so a dump goes by
+# the same credentials and defaults as the app. Production's whatever the
+# shell's RAILS_ENV, since that is where the live data is; "-" for an unset
+# part.
+read -r blog_uri blog_db mixpanel_uri mixpanel_db google_uri google_db < <(RAILS_ENV=production bin/rails runner '
+  puts %i[default mixpanel google].flat_map { |name| [Mongoid.clients[name][:uri], Mongoid.clients[name].dig(:options, :database)] }.map { it.presence || "-" }.join(" ")
 ')
 # Given ones win, so the password stays out of this file and the shell history.
 blog_uri="${BLOG_URI:-${MONGODB_URI:-$blog_uri}}"
+mixpanel_uri="${MIXPANEL_URI:-$mixpanel_uri}"
 google_uri="${GOOGLE_URI:-$google_uri}"
 
 # mongodump rejects a query string without a "/" after the hosts, which a
@@ -49,14 +51,16 @@ dump() {
 }
 
 # Under tmp/, so dumps of real data are gitignored and never committed. The
-# Google archive's suffix is what bin/restore-db goes by to put it back in
-# Google's database.
+# Mixpanel and Google archives' suffixes are what bin/restore-db goes by to
+# put each back in its own database.
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="${1:-tmp/dumps/$blog_db-$stamp.archive.gz}"
+mixpanel_out="${out%.archive.gz}-mixpanel.archive.gz"
 google_out="${out%.archive.gz}-google.archive.gz"
 mkdir -p "$(dirname "$out")"
 
 dump blog "$blog_uri" "$blog_db" "$out"
+dump mixpanel "$mixpanel_uri" "$mixpanel_db" "$mixpanel_out"
 dump google "$google_uri" "$google_db" "$google_out"
 
-echo "Restore with: bin/restore-db $out and bin/restore-db $google_out"
+echo "Restore with: bin/restore-db $out, bin/restore-db $mixpanel_out and bin/restore-db $google_out"

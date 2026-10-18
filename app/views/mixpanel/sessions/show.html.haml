@@ -1,0 +1,58 @@
+- session = @session
+- content_for :title, "Mixpanel session"
+- add_breadcrumb "Sessions", mixpanel_sessions_path
+- add_breadcrumb "Session of #{l(session.started_at, format: :long)}"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Session of #{l(session.started_at, format: :long)}
+    %p{class: subtitle_class}
+      = pluralize(session.page_views, "page")
+      ·
+      #{mixpanel_seconds(session.engaged_seconds)} reading over #{mixpanel_seconds(session.duration_seconds)}
+      ·
+      = mixpanel_source(session)
+  %div{class: toolbar_class}
+    - session.replay_ids.each_with_index do |replay, index|
+      = mixpanel_replay_link(replay, distinct_id: session.distinct_id, time: session.started_at, label: "Replay #{index + 1}")
+
+%dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
+  = render "dashboard/tile", label: "Visitor", tile_icon: "user", change: nil,
+    value: mixpanel_visitor_link(session.visitor_id, session.returning? ? "Visit ##{session.number}" : "First visit")
+  = render "dashboard/tile", label: "Where", tile_icon: "map-pin", value: mixpanel_place(session), change: nil
+  = render "dashboard/tile", label: "Device", tile_icon: "cpu", change: nil,
+    value: [session.device&.humanize, session.browser, session.os].compact.join(" · ")
+  = render "dashboard/tile", label: "Did", tile_icon: "goal", change: nil,
+    value: (session.conversions.any? ? mixpanel_conversion_badges(session.conversions) : "Read only")
+
+%div{class: "mb-6 grid items-start gap-6 lg:grid-cols-3"}
+  %div{class: "lg:col-span-2"}
+    = render layout: "shared/card", locals: {id: "pages", title: "Pages in order", icon: "route"} do
+      %div{class: "px-4 py-3"}
+        = render "mixpanel/sessions/pages", session: session, events: @events
+
+  - issues = {"rage clicks" => session.rage_clicks, "dead clicks" => session.dead_clicks, "script errors" => session.js_errors, "poor vitals" => session.poor_vitals}
+  - issues = issues.select { |_, count| count.positive? }.map { |label, count| "#{count} #{label}" }.join(", ").presence
+  - system = [("dark" if session.prefers_dark), ("reduced motion" if session.prefers_reduced_motion)].compact.join(", ").presence
+  - utm = session.utm.map { |key, value| "#{key}=#{value}" }.join(", ").presence
+  - rows = {"Landed on" => session.landing_path, "Left from" => session.exit_path, "Source" => session.source, "Medium" => session.medium,
+    "Campaign" => session.campaign, "Referrer" => session.referrer, "Search engine" => session.search_engine, "UTM" => utm,
+    "Screen" => session.screen, "Theme" => session.theme, "System" => system, "Cookie answer" => session.consent_status,
+    "Subscriber" => session.user_id, "Search terms" => session.search_terms.join(", ").presence, "Issues" => issues,
+    "Bot" => session.bot_name, "Session id" => session.id}
+  = render "shared/details", id: "about", title: "About the visit", icon: "info", rows: rows.compact_blank
+
+= render layout: "shared/card", locals: {id: "timeline", title: "Every event", icon: "list-tree", class: "mb-6"} do
+  %div{class: "px-4 py-3"}
+    = render "mixpanel/sessions/events", events: @events, start: session.started_at, paths: true
+
+- if @visitor_sessions && @visitor_sessions.size > 1
+  = render layout: "shared/card", locals: {id: "visitor-sessions", title: "This visitor's other visits", icon: "repeat"} do
+    = report_table([report_th("Started"), report_th("Landed on"), report_th("Source"), report_th("Pages", :right), report_th("Did")]) do
+      - @visitor_sessions.each do |other|
+        %tr{class: [table_row_class, ("bg-slate-50" if other.id == session.id)]}
+          %td{class: name_cell_class}= mixpanel_session_link(other)
+          %td{class: name_cell_class}= mixpanel_page_link(other.landing_path)
+          %td{class: muted_cell_class}= mixpanel_source(other)
+          %td{class: cell_class}= other.page_views
+          %td{class: muted_cell_class}= mixpanel_conversion_badges(other.conversions)

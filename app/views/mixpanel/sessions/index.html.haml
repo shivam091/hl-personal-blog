@@ -1,0 +1,78 @@
+- totals = @totals
+- earlier = @previous_totals
+- compared = !earlier.nil?
+- reading = CompareHelper::Measure.new(false, :duration)
+- per_session = ->(seconds) { safe_join([mixpanel_seconds(seconds), tag.span(" a session", class: "text-xs font-normal text-slate-500")]) }
+
+= render "mixpanel/header", title: "Sessions", keep: [@filtering, @sorting],
+  subtitle: "Each visit with where it came from and what it achieved. Open one to see its pages in order, then a page to see every event sent on it."
+
+= search_panel @filtering, keep: [@period, @sorting]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@period, @sorting]
+
+%div{class: table_card_class}
+  - if @sessions.empty?
+    %p{class: empty_note_class}= @filtering.filtered? ? "No sessions match in this period." : "No sessions in this period."
+  - else
+    %div{class: "overflow-x-auto"}
+      %table{class: table_class}
+        %thead{class: table_head_class}
+          %tr
+            = mixpanel_list_heads @sorting, [["Session", "started_at"], ["Visitor"], ["Source"], ["Where"], ["Device"], ["Pages", "page_views", :right],
+              ["Reading", "engaged_seconds", :right], ["Length", "duration_seconds", :right], ["Did"]], keep: [@period, @filtering, @pagination]
+          -# Over every session the search finds, not only this page's. Only the total shows a change, as a row is one
+          -# visit with nothing earlier to set it against.
+          = mixpanel_total_row([[number_with_delimiter(totals.visitors), totals.visitors, earlier&.visitors, CompareHelper::MORE_IS_BETTER],
+            nil, nil, nil,
+            [number_with_delimiter(totals.page_views), totals.page_views, earlier&.page_views, CompareHelper::MORE_IS_BETTER],
+            [per_session.(totals.seconds_per_session), totals.seconds_per_session, earlier&.seconds_per_session, reading],
+            [per_session.(totals.duration_per_session), totals.duration_per_session, earlier&.duration_per_session, reading],
+            [pluralize(number_with_delimiter(totals.goals), "goal session"), totals.goals, earlier&.goals, CompareHelper::MORE_IS_BETTER]],
+            compared: compared, numbered: true,
+            label: safe_join(["Total ", mixpanel_figure(tag.span(pluralize(number_with_delimiter(totals.sessions), "session"), class: "block text-xs font-normal text-slate-500"),
+              totals.sessions, earlier&.sessions, CompareHelper::MORE_IS_BETTER, compared: compared)]))
+        - @sessions.each.with_index(@pagination.first_item) do |session, number|
+          - events = @events.fetch(session.id, [])
+          - details_id = "session-#{session.id.parameterize}"
+          %tbody{class: "border-b border-slate-100 last:border-b-0", data: {controller: "disclosure", session: session.id}}
+            %tr{class: "hover:bg-slate-50"}
+              %td{class: muted_number_cell_class}= number_with_delimiter(number)
+              %td{class: "px-3 py-2 whitespace-nowrap"}
+                %span{class: "inline-flex items-center gap-1.5"}
+                  %button{type: "button",
+                    class: "group inline-flex rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400",
+                    aria: {expanded: "false", controls: details_id, label: "Show the pages of the session started #{l(session.started_at, format: :short)}"},
+                    data: {action: "disclosure#toggle", disclosure_target: "button"}}
+                    = icon("chevron-down", class: "transition-transform duration-150 group-aria-expanded:rotate-180")
+                  = mixpanel_session_link(session)
+                  - if session.bot
+                    %span{class: "rounded bg-slate-100 px-1 text-xs text-slate-600"}= session.bot_name || "bot"
+                  - if session.returning?
+                    %span{class: "rounded bg-indigo-50 px-1 text-xs text-indigo-700", title: "This device's visit number #{session.number}"} ##{session.number}
+              %td{class: muted_cell_class}= mixpanel_visitor_link(session.visitor_id)
+              %td{class: muted_cell_class}= mixpanel_source(session)
+              %td{class: muted_cell_class}= mixpanel_place(session)
+              %td{class: muted_cell_class}= [session.device&.humanize, session.browser].compact.join(" · ")
+              %td{class: cell_class}= session.page_views
+              %td{class: cell_class}= mixpanel_seconds(session.engaged_seconds)
+              %td{class: cell_class}= mixpanel_seconds(session.duration_seconds)
+              %td{class: muted_cell_class}
+                = mixpanel_conversion_badges(session.conversions)
+                - issues = session.rage_clicks + session.dead_clicks + session.js_errors
+                - if issues.positive?
+                  %span{class: "rounded bg-red-50 px-1 text-xs text-red-700", title: "Rage clicks, dead clicks and script errors"}= pluralize(issues, "issue")
+            %tr{id: details_id, hidden: true, class: "bg-slate-50", data: {disclosure_target: "panel"}}
+              %td{colspan: 10, class: "px-3 pt-1 pb-4 whitespace-normal"}
+                - if events.empty?
+                  %p{class: "text-sm text-slate-500"} This session's events are no longer stored.
+                - else
+                  = render "mixpanel/sessions/pages", session: session, events: events
+                  %p{class: "mt-2 flex flex-wrap gap-4 text-xs"}
+                    = link_to mixpanel_session_path(session.id), class: export_class do
+                      Whole timeline
+                      = icon("chevron-right", size: 12)
+                    - session.replay_ids.each_with_index do |replay, index|
+                      = mixpanel_replay_link(replay, distinct_id: session.distinct_id, time: session.started_at, label: "Replay #{index + 1}")
+    = csv_footer(mixpanel_export_url("sessions"))
+
+= pagination_nav @pagination, keep: [@period, @filtering, @sorting]
