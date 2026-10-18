@@ -37,6 +37,23 @@ module GoogleReportsHelper
     ]
   end
 
+  def recaptcha_summary_metrics
+    low_score = Google::Recaptcha::Stat::LOW_SCORE
+    [
+      Google::DailyReport::Metric.new(field: :requests, label: "Requests", format: :count, icon: "activity",
+        hint: "The number of requests reCAPTCHA scored, for every action on the site."),
+      Google::DailyReport::Metric.new(field: :low_score_share, label: "Below #{low_score}", format: :percent,
+        icon: "alert-triangle", lower_is_better: true,
+        hint: "The share of requests scored below #{low_score}, the threshold Google suggests by default. " \
+          "1.0 is very likely a good interaction, 0.0 is very likely a bot."),
+      Google::DailyReport::Metric.new(field: :average_score, label: "Average score", format: :score, icon: "shield",
+        hint: "The average score of the requests. 1.0 is very likely a good interaction, 0.0 is very likely a bot."),
+      Google::DailyReport::Metric.new(field: :failed_challenges, label: "Failed challenges", format: :count, icon: "x", lower_is_better: true,
+        hint: "Count of submitted challenge solutions that were incorrect or otherwise deemed suspicious, " \
+          "so a subsequent challenge was triggered. Only checkbox keys show challenges.")
+    ]
+  end
+
   def metric_value(value, format)
     case format
     when :count then number_with_delimiter(value.to_i)
@@ -124,6 +141,16 @@ module GoogleReportsHelper
       share = share_of_total(value, @totals.value(metric.field))
       tag.span("(#{share})", class: "block basis-full text-xs text-slate-500") if share
     end
+  end
+
+  # So a row's change and colour can never disagree with its summary figure.
+  def recaptcha_day_figures(stat)
+    {
+      requests: stat.requests,
+      low_score_share: (stat.low_score_requests.fdiv(stat.requests) if stat.requests.positive?),
+      average_score: stat.average_score,
+      failed_challenges: (stat.challenges["failed"].to_i if stat.challenges.key?("failed"))
+    }
   end
 
   # Stacked under the figure so a column's figures stay aligned. Forced for a

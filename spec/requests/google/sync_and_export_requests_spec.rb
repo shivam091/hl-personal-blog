@@ -18,7 +18,7 @@ RSpec.describe "Google sync and export requests", type: :request do
     SyncRequest.create!(kind: "search_console_performance", status: "running")
 
     [google_search_console_performance_breakdown_path("pages"), google_search_console_sitemaps_path,
-      google_search_console_url_inspections_path].each do |path|
+      google_search_console_url_inspections_path, google_recaptcha_scores_path].each do |path|
       get path
       expect(Nokogiri::HTML5(response.body).at_css("#last-sync")).to be_present, "no last sync on #{path}"
     end
