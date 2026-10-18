@@ -1,0 +1,40 @@
+- report = @report
+- before = report.previous
+- lower = DashboardHelper::Kpi.new(lower_is_better: true)
+
+= render "mixpanel/header", title: "Issues",
+  subtitle: "Where readers ran into trouble: an element clicked over and over, a click that did nothing, or a script error, each with the visits it happened in."
+
+- counts = report.issue_counts
+%dl{class: "mb-6 grid grid-cols-3 gap-3"}
+  - {"rage_click" => ["Rage clicks", "alert-triangle"], "dead_click" => ["Dead clicks", "mouse-pointer"], "js_error" => ["Script errors", "bug"]}.each do |kind, (label, icon_name)|
+    = render "dashboard/tile", label: label, tile_icon: icon_name, value: number_with_delimiter(counts[kind]),
+      change: metric_change(counts[kind], before&.issue_counts&.dig(kind), lower), compared_with: @period.previous
+
+- compared = !before.nil?
+- Mixpanel::ReportsController::ISSUE_LABELS.each do |kind, title|
+  - actions = render("clear_issues", clearance: @issue_clearances.fetch(kind), title: title)
+  = render layout: "shared/card", locals: {id: kind.dasherize, title: title, icon: (kind == "js_error" ? "bug" : "mouse-pointer"), class: "mb-6", actions: actions} do
+    - rows = report.issues(kind)
+    - if rows.empty?
+      %p{class: empty_note_class} None in this period.
+    - else
+      -# Over every row, not only the 30 shown, and the earlier rows whole so one outside them isn't shown as new.
+      - total = report.issue_total(kind)
+      - earlier = before&.issue_total(kind)
+      - was_rows = before ? before.issues(kind).index_by { |issue| [issue.path, issue.target] } : {}
+      = report_table([report_th(kind == "js_error" ? "Error" : "Element"), report_th("Page"), report_th("Count", :right), report_th("Visitors", :right),
+        report_th("Sessions"), report_th("Replays")],
+        total: mixpanel_total_row([nil, [number_with_delimiter(total.count), total.count, earlier&.count, CompareHelper::LESS_IS_BETTER],
+          [number_with_delimiter(total.visitors), total.visitors, earlier&.visitors, CompareHelper::LESS_IS_BETTER], nil, nil], compared: compared)) do
+        - rows.first(30).each do |issue|
+          - was = was_rows[[issue.path, issue.target]]
+          %tr{class: table_row_class}
+            %td{class: "#{name_cell_class} break-all font-mono text-xs"}= issue.target
+            %td{class: name_cell_class}= mixpanel_page_link(issue.path)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(issue.count), issue.count, was&.count, CompareHelper::LESS_IS_BETTER, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(issue.visitors), issue.visitors, was&.visitors, CompareHelper::LESS_IS_BETTER, compared: compared)
+            %td{class: muted_cell_class}
+              = safe_join(issue.sessions.first(3).each_with_index.map { |id, index| link_to("##{index + 1}", mixpanel_session_path(id), class: "hover:underline") }, " ")
+            %td{class: muted_cell_class}= mixpanel_replay_links(issue.replays) || "—"
+      = csv_footer(mixpanel_export_url(kind.dasherize))

@@ -1,0 +1,110 @@
+- content_for :title, "Mixpanel usage"
+- usage = @usage
+- events = usage.events
+- replays = usage.replays
+- projected = usage.projected_events
+
+%div{class: "mb-6 flex flex-wrap items-start justify-between gap-4"}
+  %div
+    %h1{class: page_title_class} Mixpanel usage
+    %p{class: subtitle_class}
+      What's left of the plan's events and replays for #{usage.month.strftime("%B %Y")}, and of Mixpanel's hourly API limits.
+      Mixpanel has no API for its billing, so the events are counted from each day's export as it was synced;
+      Mixpanel's own billing page has the final word.
+  %nav{class: "flex gap-2", aria: {label: "Month"}}
+    = link_to mixpanel_usage_path(month: usage.previous_month.strftime("%Y-%m")), class: outline_button_class do
+      = icon("chevron-left")
+      = usage.previous_month.strftime("%b %Y")
+    - if usage.next_month
+      = link_to mixpanel_usage_path(month: usage.next_month.strftime("%Y-%m")), class: outline_button_class do
+        = usage.next_month.strftime("%b %Y")
+        = icon("chevron-right")
+
+- if usage.current? && usage.over_by_month_end?
+  %div{class: "mb-6 flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900", role: "alert"}
+    = icon("alert-triangle", size: 18, class: "text-amber-500")
+    %p
+      At this pace the month ends near #{number_with_delimiter(projected)} events, over the plan's #{number_with_delimiter(events.limit)}.
+- if usage.estimated?
+  %div{class: "mb-6 flex gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700", role: "note"}
+    = icon("info", size: 18, class: "text-slate-400")
+    %p
+      Some days were synced before their whole export was counted, so they hold only the blog's own events and the month reads low.
+      Syncing those days again counts them in full.
+
+- stats = []
+- stats << ["Events left", number_with_delimiter([events.limit - events.used, 0].max), ("text-amber-700" if events.low?), "gauge",
+  "The plan's #{number_with_delimiter(events.limit)} a month, less those received so far."]
+- stats << ["Projected", projected ? number_with_delimiter(projected) : "—", ("text-amber-700" if usage.over_by_month_end?), "trending-up",
+  (usage.current? ? "The month's events at the pace of the days synced so far." : "The month's total.")]
+- stats << ["Replays left", number_with_delimiter([replays.limit - replays.used, 0].max), ("text-amber-700" if replays.low?), "play",
+  "The plan's #{number_with_delimiter(replays.limit)} session replays a month, less those recorded so far."]
+- stats << ["Synced through", usage.synced_through ? l(usage.synced_through, format: :short) : "—", nil, "calendar",
+  "Days after this aren't counted until they're synced."]
+= render "shared/stats", stats: stats
+
+%div{class: "grid gap-6"}
+  = render layout: "shared/card", locals: {id: "plan", title: "Plan", icon: "gauge"} do
+    %div{class: "overflow-x-auto"}
+      %table{class: table_class}
+        %thead{class: "text-slate-500"}
+          %tr
+            = report_th "Allowance"
+            = report_th "Used", :right
+            = report_th "Left", :right
+            = report_th "Over"
+        %tbody
+          - [events, replays].each do |limit|
+            %tr{class: table_row_class}
+              %td{class: "px-3 py-1.5"}
+                = limit.label
+                %div{class: "mt-1"}= meter(limit.used, limit.limit, label: "#{limit.label} used")
+                %p{class: "mt-1 text-xs text-slate-500"}= limit.note
+              %td{class: "#{cell_class} #{"font-medium text-amber-700" if limit.low?}"} #{number_with_delimiter(limit.used)} of #{number_with_delimiter(limit.limit)}
+              %td{class: cell_class}= number_with_delimiter([limit.limit - limit.used, 0].max)
+              %td{class: muted_cell_class}= limit.window
+
+  = render layout: "shared/card", locals: {id: "api", title: "API calls", icon: "hourglass"} do
+    %div{class: "overflow-x-auto"}
+      %table{class: table_class}
+        %thead{class: "text-slate-500"}
+          %tr
+            = report_th "Limit"
+            = report_th "Used", :right
+            = report_th "Left", :right
+            = report_th "Over"
+        %tbody
+          - @quota.limits.each do |limit|
+            %tr{class: table_row_class}
+              %td{class: "px-3 py-1.5"}
+                = limit.label
+                %div{class: "mt-1"}= meter(limit.used, limit.limit, label: "#{limit.label} used")
+              %td{class: "#{cell_class} #{"font-medium text-amber-700" if limit.low?}"} #{limit.used} of #{limit.limit}
+              %td{class: cell_class}= [limit.limit - limit.used, 0].max
+              %td{class: muted_cell_class}= limit.window
+    %p{class: "px-4 py-3 text-xs text-slate-500"}
+      Refusals and calls per day are on
+      = succeed "." do
+        = link_to "Mixpanel quota", mixpanel_quota_path, class: "underline"
+
+  = render layout: "shared/card", locals: {id: "daily", title: "Events per day", icon: "bar-chart"} do
+    - days = usage.dates.to_a
+    - by_date = usage.synced_days.index_by(&:date)
+    %div{class: "px-4 py-3"}
+      = stacked_chart(days, [ChartsHelper::Series.new(name: "The blog's own", values: days.map { |date| by_date[date]&.kept }),
+        ChartsHelper::Series.new(name: "Mixpanel's own and other hosts", values: days.map { |date| by_date[date] && by_date[date].events - by_date[date].kept })],
+        y_title: "Events", label: "Events Mixpanel received per day")
+
+  = render layout: "shared/card", locals: {id: "names", title: "Events by name", icon: "list"} do
+    - top = usage.top_events
+    - if top.empty?
+      %p{class: empty_note_class} No day of this month has had its whole export counted yet.
+    - else
+      = report_table([report_th("Event"), report_th("Received", :right), report_th("Share", :right), report_th("Sent by")]) do
+        - total = events.used.nonzero? || 1
+        - top.each do |name, count, kept|
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= name
+            %td{class: cell_class}= number_with_delimiter(count)
+            %td{class: cell_class}= number_to_percentage(count * 100.0 / total, precision: 1)
+            %td{class: muted_cell_class}= kept ? "The blog" : "Mixpanel"

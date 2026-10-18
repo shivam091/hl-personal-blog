@@ -11,3 +11,7 @@ shared:
   export_requests: {label: Export requests, route: export_requests, controller: export_requests}
   url_inspections: {label: URL inspection, route: google_search_console_url_inspections, controller: google/search_console/url_inspections}
   sitemaps: {label: Sitemaps, route: google_search_console_sitemaps, controller: google/search_console/sitemaps}
+  mixpanel_sessions: {label: Mixpanel sessions, route: mixpanel_sessions, controller: mixpanel/sessions}
+  mixpanel_visitors: {label: Mixpanel visitors, route: mixpanel_visitors, controller: mixpanel/visitors}
+  mixpanel_events: {label: Mixpanel events, route: mixpanel_events, controller: mixpanel/events}
+  mixpanel_pages: {label: Mixpanel pages, route: mixpanel_pages, controller: mixpanel/reports}

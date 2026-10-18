@@ -1,0 +1,28 @@
+= render layout: "shared/card", locals: {id: "cohorts", title: "New visitors coming back", icon: "grid", class: local_assigns[:class]} do
+  %p{class: lead_note_class} The #{Mixpanel::Report::RETENTION_WEEKS} weeks to the period's end, by device; weeks start on Monday.
+  - weeks = Mixpanel::Report::RETENTION_WEEKS
+  - max = cohorts.flat_map { |cohort| (1...weeks).filter_map { |week| cohort.retention(week) } }.max.to_f
+  %div{class: "overflow-x-auto px-4 py-3"}
+    %table{class: "w-full border-collapse text-xs"}
+      %thead{class: "text-slate-500"}
+        %tr
+          %th{scope: "col", class: "w-px pr-3 pb-1 text-left font-medium whitespace-nowrap"} First week
+          %th{scope: "col", class: "w-px pr-3 pb-1 text-right font-medium"} Visitors
+          - (1...weeks).each do |week|
+            %th{scope: "col", class: "px-0.5 pb-1 text-center font-medium"} W#{week}
+      %tbody
+        - cohorts.each do |cohort|
+          %tr
+            %th{scope: "row", class: "pr-3 text-left font-medium whitespace-nowrap text-slate-600"}= l(cohort.week, format: "%-d %b")
+            %td{class: "pr-3 text-right tabular-nums"}= cohort.visitors
+            - (1...weeks).each do |week|
+              - share = cohort.retention(week)
+              %td{class: "p-0.5"}
+                - if share.nil?
+                  %div{class: "h-6 min-w-10 rounded bg-slate-50"}
+                - else
+                  = heat_cell(number_to_percentage(share * 100, precision: 0), share * 100, [max * 100, 1].max, class: "h-6 min-w-10",
+                    tip: chart_tip("Week of #{l(cohort.week, format: "%-d %b")}, week #{week}", [{value: cohort.returned[week], name: "came back, of #{cohort.visitors}"}]))
+  %p{class: footnote_class} Blank weeks haven't happened yet for that cohort.
+  - if local_assigns[:export]
+    = csv_footer(local_assigns[:export])

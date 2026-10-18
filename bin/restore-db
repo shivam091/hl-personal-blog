@@ -28,7 +28,9 @@ fi
 # By the archive's own client in config/mongoid.yml, so each database goes
 # back where it came from; production's only for --live, so without the
 # flag a restore can only reach the local mongod.
-if [[ "$(basename "$archive")" == *-google.archive.gz ]]; then
+if [[ "$(basename "$archive")" == *-mixpanel.archive.gz ]]; then
+  label=mixpanel client=mixpanel uri_override="${MIXPANEL_URI:-}"
+elif [[ "$(basename "$archive")" == *-google.archive.gz ]]; then
   label=google client=google uri_override="${GOOGLE_URI:-}"
 else
   label=blog client=default uri_override="${BLOG_URI:-${MONGODB_URI:-}}"

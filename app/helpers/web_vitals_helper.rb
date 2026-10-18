@@ -1,0 +1,13 @@
+# encoding: UTF-8
+
+module WebVitalsHelper
+  WEB_VITAL_RATING_CLASSES = {
+    good: "text-emerald-700",
+    needs_improvement: "text-amber-700",
+    poor: "font-medium text-red-700"
+  }.freeze
+
+  def web_vital_rating_class(rating)
+    WEB_VITAL_RATING_CLASSES[rating]
+  end
+end

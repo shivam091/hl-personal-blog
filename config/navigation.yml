@@ -23,6 +23,12 @@ shared:
           icon: rss
           route: feed_entries
 
+    # One link, with the section's pages as tabs on each of them, in the order of a reader's visit: who came,
+    # from where, what they read, what they did. Its quota and usage stay under Monitoring.
+    - label: Mixpanel
+      icon: chart-pie
+      route: mixpanel_overview
+
     - label: Google
       icon: globe
       items:
@@ -64,6 +70,17 @@ shared:
         - label: External calls
           icon: send
           route: external_calls
+        - label: Mixpanel
+          icon: chart-spline
+          items:
+            - label: Quota
+              full_label: Mixpanel quota
+              icon: hourglass
+              route: mixpanel_quota
+            - label: Usage
+              full_label: Mixpanel usage
+              icon: gauge
+              route: mixpanel_usage
 
     - label: Settings
       icon: settings

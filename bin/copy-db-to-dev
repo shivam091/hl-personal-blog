@@ -12,19 +12,23 @@ cd "$(dirname "$0")/.."
 # Each database from its own client, as config/mongoid.yml resolves it, so
 # the copy goes by the same credentials and defaults as the app: production's
 # live ones to development's local ones. "-" for an unset part.
-given_target_db="${TARGET_DB:-}" given_target_google_db="${TARGET_GOOGLE_DB:-}"
-clients='puts %i[default google].flat_map { |name| [Mongoid.clients[name][:uri], Mongoid.clients[name].dig(:options, :database)] }.map { it.presence || "-" }.join(" ")'
-read -r source_uri SOURCE_DB google_uri google_db < <(RAILS_ENV=production bin/rails runner "$clients")
-read -r target_uri TARGET_DB target_google_uri TARGET_GOOGLE_DB < <(RAILS_ENV=development bin/rails runner "$clients")
+given_target_db="${TARGET_DB:-}" given_target_mixpanel_db="${TARGET_MIXPANEL_DB:-}" given_target_google_db="${TARGET_GOOGLE_DB:-}"
+clients='puts %i[default mixpanel google].flat_map { |name| [Mongoid.clients[name][:uri], Mongoid.clients[name].dig(:options, :database)] }.map { it.presence || "-" }.join(" ")'
+read -r source_uri SOURCE_DB mixpanel_uri mixpanel_db google_uri google_db < <(RAILS_ENV=production bin/rails runner "$clients")
+read -r target_uri TARGET_DB target_mixpanel_uri TARGET_MIXPANEL_DB target_google_uri TARGET_GOOGLE_DB < <(RAILS_ENV=development bin/rails runner "$clients")
 # Given ones win, so the password stays out of this file and the shell history.
 source_uri="${SOURCE_URI:-$source_uri}"
+mixpanel_uri="${SOURCE_MIXPANEL_URI:-$mixpanel_uri}"
 google_uri="${SOURCE_GOOGLE_URI:-$google_uri}"
 target_uri="${TARGET_URI:-$target_uri}"
+target_mixpanel_uri="${TARGET_MIXPANEL_URI:-$target_mixpanel_uri}"
 target_google_uri="${TARGET_GOOGLE_URI:-$target_google_uri}"
 TARGET_DB="${given_target_db:-$TARGET_DB}"
+TARGET_MIXPANEL_DB="${given_target_mixpanel_db:-$TARGET_MIXPANEL_DB}"
 TARGET_GOOGLE_DB="${given_target_google_db:-$TARGET_GOOGLE_DB}"
 
 [[ "$source_uri" != "-" ]] || { echo "No source MongoDB URI: set SOURCE_URI or production credentials mongodb.blog.uri." >&2; exit 1; }
+[[ "$mixpanel_uri" != "-" ]] || { echo "No source Mixpanel URI: set SOURCE_MIXPANEL_URI or production credentials mongodb.mixpanel.uri." >&2; exit 1; }
 [[ "$google_uri" != "-" ]] || { echo "No source Google URI: set SOURCE_GOOGLE_URI or production credentials mongodb.google.uri." >&2; exit 1; }
 
 # The tools reject a query string without a "/" after the hosts, which a
@@ -43,10 +47,11 @@ atlas_uri() {
   printf '%s' "$uri"
 }
 source_uri="$(atlas_uri "$source_uri")"
+mixpanel_uri="$(atlas_uri "$mixpanel_uri")"
 google_uri="$(atlas_uri "$google_uri")"
 
 # The targets are dropped, so anything but a local mongod could be live data.
-for target in "$TARGET_DB $target_uri" "$TARGET_GOOGLE_DB $target_google_uri"; do
+for target in "$TARGET_DB $target_uri" "$TARGET_MIXPANEL_DB $target_mixpanel_uri" "$TARGET_GOOGLE_DB $target_google_uri"; do
   read -r name uri <<<"$target"
   if [[ ! "$uri" =~ ^mongodb://(localhost|127\.0\.0\.1)(:[0-9]+)?(/|\?|$) ]]; then
     echo "Refusing to replace '$name' on '$uri': it is not a local mongod." >&2
@@ -105,16 +110,22 @@ echo "== Live $SOURCE_DB =="
 mongosh "$source_uri" --quiet --eval "const target = db.getSiblingDB('$SOURCE_DB'); $size_report"
 echo "== Atlas storage =="
 mongosh "$source_uri" --quiet --eval "$atlas_quota"
+echo "== Live Mixpanel $mixpanel_db =="
+mongosh "$mixpanel_uri" --quiet --eval "const target = db.getSiblingDB('$mixpanel_db'); $size_report"
+# A cluster of its own has a storage cap of its own.
+if [[ "${mixpanel_uri%%\?*}" != "${source_uri%%\?*}" ]]; then
+  echo "== Mixpanel Atlas storage =="
+  mongosh "$mixpanel_uri" --quiet --eval "$atlas_quota"
+fi
 echo "== Live Google $google_db =="
 mongosh "$google_uri" --quiet --eval "const target = db.getSiblingDB('$google_db'); $size_report"
-# A cluster of its own has a storage cap of its own.
-if [[ "${google_uri%%\?*}" != "${source_uri%%\?*}" ]]; then
+if [[ "${google_uri%%\?*}" != "${source_uri%%\?*}" && "${google_uri%%\?*}" != "${mixpanel_uri%%\?*}" ]]; then
   echo "== Google Atlas storage =="
   mongosh "$google_uri" --quiet --eval "$atlas_quota"
 fi
 
 if [[ "${1:-}" != "-y" ]]; then
-  read -r -p "Replace every collection in local '$TARGET_DB' with a copy of live '$SOURCE_DB', and local '$TARGET_GOOGLE_DB' with live '$google_db'? [y/N] " answer
+  read -r -p "Replace every collection in local '$TARGET_DB' with a copy of live '$SOURCE_DB', local '$TARGET_MIXPANEL_DB' with live '$mixpanel_db', and local '$TARGET_GOOGLE_DB' with live '$google_db'? [y/N] " answer
   [[ "$answer" =~ ^[Yy]$ ]] || { echo "Nothing copied."; exit 0; }
 fi
 
@@ -122,16 +133,22 @@ fi
 # copy is exact.
 echo "== Dropping local $TARGET_DB =="
 mongosh "$target_uri" --quiet --eval "db.getSiblingDB('$TARGET_DB').dropDatabase()" >/dev/null
+echo "== Dropping local $TARGET_MIXPANEL_DB =="
+mongosh "$target_mixpanel_uri" --quiet --eval "db.getSiblingDB('$TARGET_MIXPANEL_DB').dropDatabase()" >/dev/null
 echo "== Dropping local $TARGET_GOOGLE_DB =="
 mongosh "$target_google_uri" --quiet --eval "db.getSiblingDB('$TARGET_GOOGLE_DB').dropDatabase()" >/dev/null
 
 # Streamed from one tool to the other, so no dump is left on disk; read from
 # a secondary where possible, so the copy doesn't load the live primary.
-# Google's collections are left out, so a stray one in the blog's database
-# can't land beside the copy development's Google client reads.
+# Mixpanel's and Google's collections are left out, so a stray one in the
+# blog's database can't land beside the copies their own clients read.
 echo "== Copying live $SOURCE_DB to local $TARGET_DB =="
-mongodump --uri="$source_uri" --db="$SOURCE_DB" --excludeCollectionsWithPrefix=google_ --readPreference=secondaryPreferred --archive --gzip --quiet |
+mongodump --uri="$source_uri" --db="$SOURCE_DB" --excludeCollectionsWithPrefix=mixpanel_ --excludeCollectionsWithPrefix=google_ --readPreference=secondaryPreferred --archive --gzip --quiet |
   mongorestore --uri="$target_uri" --archive --gzip --nsInclude="$SOURCE_DB.*" --nsFrom="$SOURCE_DB.*" --nsTo="$TARGET_DB.*" --quiet
+
+echo "== Copying live Mixpanel $mixpanel_db to local $TARGET_MIXPANEL_DB =="
+mongodump --uri="$mixpanel_uri" --db="$mixpanel_db" --readPreference=secondaryPreferred --archive --gzip --quiet |
+  mongorestore --uri="$target_mixpanel_uri" --archive --gzip --drop --nsInclude="$mixpanel_db.mixpanel_*" --nsFrom="$mixpanel_db.*" --nsTo="$TARGET_MIXPANEL_DB.*" --quiet
 
 # Views included, since Search Console's reports read through them.
 echo "== Copying live Google $google_db to local $TARGET_GOOGLE_DB =="
@@ -140,5 +157,7 @@ mongodump --uri="$google_uri" --db="$google_db" --readPreference=secondaryPrefer
 
 echo "== Local $TARGET_DB =="
 mongosh "$target_uri" --quiet --eval "const target = db.getSiblingDB('$TARGET_DB'); $size_report"
+echo "== Local $TARGET_MIXPANEL_DB =="
+mongosh "$target_mixpanel_uri" --quiet --eval "const target = db.getSiblingDB('$TARGET_MIXPANEL_DB'); $size_report"
 echo "== Local $TARGET_GOOGLE_DB =="
 mongosh "$target_google_uri" --quiet --eval "const target = db.getSiblingDB('$TARGET_GOOGLE_DB'); $size_report"
