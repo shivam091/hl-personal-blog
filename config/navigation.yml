@@ -52,6 +52,9 @@ shared:
               full_label: Generative AI performance
               icon: sparkles
               route: google_search_console_generative_ai
+        - label: reCAPTCHA
+          icon: shield
+          route: google_recaptcha_scores
 
     - label: Monitoring
       icon: activity
