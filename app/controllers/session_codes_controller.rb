@@ -1,7 +1,7 @@
 # encoding: UTF-8
 
 # So a leaked password alone doesn't sign anyone in. Reachable only just after
-# the password passed, so the password's rate limit still stands in front of it.
+# the password passed, so reCAPTCHA still stands in front of it.
 class SessionCodesController < ApplicationController
   allow_unauthenticated_access only: %i[new create]
 
