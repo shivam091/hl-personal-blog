@@ -90,6 +90,9 @@ shared:
             - label: Settings
               icon: settings
               route: google_analytics_settings
+        - label: reCAPTCHA
+          icon: shield
+          route: google_recaptcha_scores
 
     - label: Monitoring
       icon: activity
