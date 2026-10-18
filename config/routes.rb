@@ -61,6 +61,12 @@ Rails.application.routes.draw do
         constraints: {breakdown: /pages|countries|devices|dates/}
       post "generative-ai", to: "generative_ai#create"
     end
+
+    namespace :recaptcha do
+      resources :scores, only: :index do
+        post :sync, on: :collection
+      end
+    end
   end
 
   resources :request_logs, only: %i[index show destroy], path: "request-logs" do
