@@ -53,8 +53,8 @@ indexes models declare; the Docker entrypoint runs it on every deploy.
 
 Every page except `/up` requires signing in at `/session/new` in two steps:
 
-1. The `admin.username` and `admin.password` from the Rails credentials.
-   Limited to 10 attempts per 3 minutes.
+1. reCAPTCHA, then the `admin.username` and `admin.password` from the Rails
+   credentials. Limited to 10 attempts per 3 minutes.
 2. Within 5 minutes, the 6-digit code from an authenticator app
    (`admin.totp_secret`) at `/session/code`, or, when the phone is lost, one
    of the one-time `admin.recovery_codes` at `/session/recovery-code`. Each
