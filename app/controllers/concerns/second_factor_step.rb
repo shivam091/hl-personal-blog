@@ -2,8 +2,8 @@
 
 # So a leaked password alone doesn't sign anyone in. Shared by the
 # authenticator and recovery code pages, so neither is an easier way past.
-# Reachable only just after the password passed, so the password's rate
-# limit still stands in front of both.
+# Reachable only just after the password passed, so reCAPTCHA still stands
+# in front of both.
 module SecondFactorStep
   extend ActiveSupport::Concern
 
