@@ -51,6 +51,9 @@ shared:
               full_label: Generative AI performance
               icon: sparkles
               route: google_search_console_generative_ai
+        - label: PageSpeed
+          icon: zap
+          route: google_page_speed_results
         - label: reCAPTCHA
           icon: shield
           route: google_recaptcha_scores
