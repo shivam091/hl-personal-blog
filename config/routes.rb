@@ -63,6 +63,14 @@ Rails.application.routes.draw do
       post "generative-ai", to: "generative_ai#create"
     end
 
+    namespace :page_speed, path: "pagespeed" do
+      # By query, since the page is named by a full URL and its device.
+      get "history", to: "histories#show", as: :history
+      resources :results, only: :index, path: "" do
+        post :sync, on: :collection
+      end
+    end
+
     namespace :recaptcha do
       resources :scores, only: :index do
         post :sync, on: :collection
