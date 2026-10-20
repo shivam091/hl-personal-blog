@@ -12,6 +12,7 @@ shared:
   url_inspections: {label: URL inspection, route: google_search_console_url_inspections, controller: google/search_console/url_inspections}
   sitemaps: {label: Sitemaps, route: google_search_console_sitemaps, controller: google/search_console/sitemaps}
   page_speed: {label: PageSpeed, route: google_page_speed_results, controller: google/page_speed/results}
+  link_checks: {label: Link safety, route: google_safe_browsing_link_checks, controller: google/safe_browsing/link_checks}
   mixpanel_sessions: {label: Mixpanel sessions, route: mixpanel_sessions, controller: mixpanel/sessions}
   mixpanel_visitors: {label: Mixpanel visitors, route: mixpanel_visitors, controller: mixpanel/visitors}
   mixpanel_events: {label: Mixpanel events, route: mixpanel_events, controller: mixpanel/events}
