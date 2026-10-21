@@ -23,8 +23,10 @@ export default class extends TooltipBase {
 
     const target = event.target.closest?.("[title]");
     const same = target && target === this.source;
+    // A chart's own readout already shows the full name, so a second bubble would repeat it.
+    const inChart = target?.closest("[data-chart-tooltip-target~='hit']");
     this.hide();
-    if (!target || same || event.target.closest(this.constructor.interactive)) return;
+    if (!target || inChart || same || event.target.closest(this.constructor.interactive)) return;
 
     this.reveal(target);
   }
