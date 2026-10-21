@@ -47,6 +47,13 @@
       = render "shared/breakdown", counts: referrer_hosts(page_view.referrers_within(@period)), heading: "Referrer",
         count_heading: "Views", empty: "No referrer data in this period."
 
+- consent = @page_consent
+- if consent.any?
+  = render layout: "shared/card", locals: {id: "page-consent", title: "Views by consent state", icon: "split", class: "mt-6"} do
+    %div{class: "px-4 py-3"}
+      = donut_chart(consent.states, label: "This page's views in the period by the reader's consent state", unit: "view",
+        empty: "No consent recorded for this page in the period.")
+
 %h2{class: "mt-8 mb-3 text-sm font-semibold text-slate-700"} All time
 
 %div{class: "grid items-start gap-6 lg:grid-cols-2"}
