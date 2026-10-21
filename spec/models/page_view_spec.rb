@@ -149,4 +149,24 @@ RSpec.describe PageView, type: :model do
       expect(PageView.bots_first_day).to eq(Date.new(2026, 10, 11))
     end
   end
+
+  describe "automation tally" do
+    let(:period) { Period.new({from: "2026-10-10", to: "2026-10-12"}) }
+
+    before do
+      PageView.collection.insert_many([
+        {"_id" => "/a", "slug" => "/a", "suspectByDay" => {"2026-10-11" => {"datacentre" => 3}, "2026-10-20" => {"datacentre" => 1}}},
+        {"_id" => "/b", "slug" => "/b", "suspectByDay" => {"2026-10-11" => {"datacentre" => 2}}},
+        {"_id" => "/old", "slug" => "/old"}
+      ])
+    end
+
+    it "adds every page's automation tally by day inside the period" do
+      expect(PageView.suspect_daily(period)).to eq("2026-10-11" => {"datacentre" => 5})
+    end
+
+    it "knows the day it began, apart from consent" do
+      expect(PageView.suspect_first_day).to eq(Date.new(2026, 10, 11))
+    end
+  end
 end

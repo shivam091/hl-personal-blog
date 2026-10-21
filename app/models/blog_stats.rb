@@ -106,6 +106,13 @@ class BlogStats
     sum_by(facts(metric, within, nil), &:country)
   end
 
+  # Against the compared country's total over the same dates when one is
+  # picked, so every country reads against one audience rather than itself.
+  def compared_by_country(metric)
+    previous = period.previous
+    period.compare_countries? ? Hash.new(total(metric, previous)) : by_country(metric, previous)
+  end
+
   def by_page(metric, within = period, country: within.country || self.country)
     sum_by(facts(metric, within, country), &:slug)
   end
@@ -188,25 +195,31 @@ class BlogStats
 
   FUNNEL_CSV_HEADERS = [
     "Country", "Views", "Likes", "Like rate", "Subscribers", "Subscribers per view", "Messages",
-    "Search clicks"].freeze
+    "Search clicks", "Banners", "Accept rate"].freeze
 
   FunnelRow = Struct.new(
     :country, :views, :likes, :subscribers, :messages, :trend, :search_clicks, keyword_init: true
   ) do
     class << self
-      def to_csv(rows)
+      def to_csv(rows, ai: nil, previous: nil, banners: nil)
+        ai = nil unless ai&.covered
+        counted = ->(row, metric) { CompareChange.cell(row.public_send(metric), previous&.dig(metric, row.country), compare: !previous.nil?) }
+        extra = ->(row, metric) { row.public_send(metric).nil? ? nil : CompareChange.cell(row.public_send(metric), previous&.dig(metric, row.country).to_i, compare: previous&.key?(metric)) }
         CSV.generate do |csv|
-          csv << FUNNEL_CSV_HEADERS
+          csv << [*FUNNEL_CSV_HEADERS, *("AI impressions #{ai.covered.begin.iso8601} to #{ai.covered.end.iso8601}" if ai)]
           rows.each do |row|
             csv << [
               row.country,
-              row.views,
-              row.likes,
+              counted.(row, :views),
+              counted.(row, :likes),
               row.like_rate&.round(4),
-              row.subscribers,
+              counted.(row, :subscribers),
               row.subscriber_rate&.round(4),
-              row.messages,
-              row.search_clicks
+              counted.(row, :messages),
+              extra.(row, :search_clicks),
+              banners&.shown(row.country),
+              banners&.acceptance_rate(row.country)&.round(4),
+              *(ai.countries.fetch(row.country, 0) if ai)
             ]
           end
         end
