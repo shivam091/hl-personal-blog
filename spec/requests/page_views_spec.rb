@@ -300,6 +300,27 @@ RSpec.describe "Page views", type: :request do
       expect(Nokogiri::HTML5(response.body).at_css("#like-rate").parent.text).to include("too few for a like rate")
     end
 
+    it "splits the page's views in the period by the reader's consent state" do
+      PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a",
+        "countriesByDay" => {"2026-10-10" => {"IN" => 100}},
+        "consentByDay" => {"2026-10-10" => {"granted" => 50, "denied" => 20, "pending" => 10, "default" => 20}})
+
+      get page_view_path("/post/a", from: "2026-10-10", to: "2026-10-11")
+
+      card = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=page-consent]")
+      expect(card.css("[role=img]").map { it["aria-label"] }).to include(a_string_starting_with("This page's views in the period by the reader's consent state"))
+      expect(card.text).to include("No banner needed", "Pending")
+    end
+
+    it "leaves out the consent card for a page without consent data in the period" do
+      PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a",
+        "countriesByDay" => {"2026-09-01" => {"IN" => 3}})
+
+      get page_view_path("/post/a")
+
+      expect(Nokogiri::HTML5(response.body).at_css("#page-consent")).to be_nil
+    end
+
     it "shows the home page, whose id is just a slash" do
       PageView.collection.insert_one("_id" => "/", "slug" => "/", "url" => "https://blog.example.com/", "visitorCount" => 1)
 

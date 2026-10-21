@@ -1,0 +1,78 @@
+# encoding: UTF-8
+
+require "rails_helper"
+
+RSpec.describe "Consent report", type: :request do
+  around { |example| travel_to(Time.zone.parse("2026-10-12 12:00")) { example.run } }
+
+  def card(id)
+    Nokogiri::HTML5(response.body).css("section[aria-labelledby=#{id}]").text.squish
+  end
+
+  it "says so when nothing has been recorded" do
+    get consent_report_path
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("No consent answers or consent-split views recorded")
+  end
+
+  context "with consent recorded" do
+    before do
+      ConsentChoice.collection.insert_one("_id" => "2026-10-10", "day" => "2026-10-10", "countries" => {"GB" => {"shown" => 10, "granted" => 3, "denied" => 5}})
+      PageView.collection.insert_one(
+        "_id" => "/post/a", "slug" => "/post/a",
+        "countriesByDay" => {"2026-10-10" => {"GB" => 100}},
+        "consentByDay" => {"2026-10-10" => {"granted" => 20, "denied" => 30, "unset" => 50}}
+      )
+    end
+
+    it "draws the banner funnel from shown through answered to accepted" do
+      get consent_report_path
+
+      expect(card("banner-funnel")).to include("Banner shown", "10", "Answered", "8", "Accepted", "3", "2 left without one", "5 declined")
+    end
+
+    it "shows the funnel and the views by consent state" do
+      get consent_report_path
+
+      expect(card("banner-by-country")).to include("GB", "10", "37.5%", "Accept rate")
+      section = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=banner-by-country]")
+      tips = section.css("[data-chart-tooltip-target=hit]").map { |hit| JSON.parse(hit["data-tip"]) }
+      expect(tips.find { |tip| tip["title"].include?("United Kingdom") }["rows"].map { |row| row["value"] }).to eq(%w[10 3 5])
+      expect(tips.find { |tip| tip["title"].include?("GB") && tip["rows"].size == 3 }["rows"].map { |row| row["name"] }).to eq(["Accepted", "Declined", "No answer"])
+      expect(card("views-by-consent")).to include("Declined", "30", "30.0%")
+      donut = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=views-by-consent] svg[aria-label=\"Views by the reader's consent state\"]")
+      expect(donut.css("path").size).to eq(3)
+    end
+
+    it "exports the funnel as CSV" do
+      get consent_report_path(format: :csv)
+
+      expect(response.media_type).to eq("text/csv")
+      expect(CSV.parse(response.body, headers: true).map { |row| row["Country"] }).to eq(%w[GB All])
+    end
+  end
+
+  context "with the finer consent states recorded" do
+    before do
+      ConsentChoice.collection.insert_one("_id" => "2026-10-10", "day" => "2026-10-10", "countries" => {"GB" => {"shown" => 40, "granted" => 10, "denied" => 20}})
+      PageView.collection.insert_one(
+        "_id" => "/post/a", "slug" => "/post/a",
+        "countriesByDay" => {"2026-10-10" => {"GB" => 90, "UNKNOWN" => 10}},
+        "consentByDay" => {"2026-10-10" => {"granted" => 20, "denied" => 30, "pending" => 30, "default" => 20}}
+      )
+    end
+
+    it "splits views by the finer states" do
+      get consent_report_path(from: "2026-10-10", to: "2026-10-12")
+
+      expect(card("views-by-consent")).to include("Banner due, not yet answered", "No banner needed")
+    end
+
+    it "shows the banner's health and the views no country was known for" do
+      get consent_report_path(from: "2026-10-10", to: "2026-10-12")
+
+      expect(card("banner-health")).to include("Banners shown", "40", "Such views per banner", "10.0%")
+    end
+  end
+end
