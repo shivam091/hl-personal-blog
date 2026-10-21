@@ -1,0 +1,70 @@
+-# So partial figures, quiet weekends or a day gone wrong don't skew the rest.
+-# A choice that can't be picked stays in view with its reason, as one that did
+-# nothing when clicked would look broken. A list's all time isn't counted by
+-# day, so no day can come out of it.
+- unless period.respond_to?(:all_time?) && period.all_time?
+  -# Given fit, a phone's menu spans the row of chips around it, which has
+  -# to be positioned, rather than running off the screen from a chip at its end.
+  - fit = local_assigns[:fit]
+  - link_class = "flex items-center justify-between gap-3 rounded-md px-3 py-2"
+  - base = period.query.merge(exclude: nil, ex_from: nil, ex_to: nil, page: nil)
+  - picking = period.custom_exclude?
+  - days_out = ->(key) { key == Period::WEEKENDS ? "Saturdays and Sundays" : period_dates(period.excludable_days(key)) }
+
+  %div{class: ["relative inline-flex", ("max-sm:static" if fit)], data: dropdown_data}
+    %button{type: "button", class: chip_class(period.exclude), aria: {expanded: "false", controls: "period-exclude", haspopup: "true"},
+      data: {action: "dropdown#toggle", dropdown_target: "button"}}
+      = icon("hourglass", size: 14, class: "text-slate-400 max-sm:hidden")
+      - if period.exclude
+        %span{class: "sr-only"} Excluding:
+        = Period::EXCLUDES.fetch(period.exclude) { "Custom range" }
+      - else
+        Exclude
+      = icon("chevron-down", size: 14, class: "text-slate-400 transition-transform duration-150 group-aria-expanded:rotate-180")
+    %div{id: "period-exclude", hidden: true, data: {dropdown_target: "menu"},
+      class: ["absolute top-full z-20 mt-2 w-max min-w-56", ("max-sm:inset-x-0 max-sm:w-auto" if fit), "rounded-lg border border-slate-200 bg-white p-1.5 text-sm shadow-lg"]}
+      %nav{aria: {label: "Exclude"}}
+        %ul
+          - [nil, *Period::EXCLUDES.keys].each do |key|
+            %li
+              - if key && !period.excludable?(key)
+                %span{class: "#{link_class} cursor-not-allowed text-slate-400", aria: {disabled: "true"}}
+                  %span
+                    %span{class: "block"}= Period::EXCLUDES.fetch(key)
+                    %span{class: "block text-xs tabular-nums"}= days_out.(key)
+                    %span{class: "block text-xs"}= period.leaves_nothing?(key) ? "Would leave no days" : "Not in this period"
+              - else
+                = menu_link list_url(*keep, **base, exclude: period.exclude_param(key)), period.exclude == key do
+                  %span
+                    %span{class: "block"}= key ? Period::EXCLUDES.fetch(key) : "Nothing"
+                    - if key
+                      %span{class: "block text-xs font-normal tabular-nums text-slate-500"}= days_out.(key)
+
+      %div{class: "mt-1 border-t border-slate-100 pt-1", data: {controller: "disclosure"}}
+        %button{type: "button", aria: {expanded: picking.to_s, controls: "exclude-custom"},
+          class: [menu_disclosure_class, menu_item_class(picking)],
+          data: {action: "disclosure#toggle", disclosure_target: "button"}}
+          %span{class: "text-left"}
+            %span{class: "block"} Custom range…
+            %span{class: "block text-xs font-normal tabular-nums text-slate-500"}
+              - if !picking
+                Any days in the period
+              - else
+                = period_dates(Period::Days.new(period.exclude_from, period.exclude_to))
+                -# Otherwise dates that changed nothing here would look applied.
+                - unless period.excluded_days
+                  %span{class: "block"}= period.leaves_nothing?(period.exclude) ? "Would leave no days" : "Not in this period"
+          = icon("chevron-down", size: 14, class: "text-slate-400 transition-transform group-aria-expanded:rotate-180")
+        %div{id: "exclude-custom", hidden: !picking, class: "px-3 pt-1 pb-2", data: {disclosure_target: "panel"}}
+          = form_with url: request.path, method: :get, class: "grid gap-2", data: date_picker_data do
+            = hidden_query_fields(keep.compact.map(&:query).reduce({}, :merge).merge(base, exclude: Period::CUSTOM_EXCLUDE))
+            = render "shared/date_picker", id: "exclude-calendar"
+            - limits = {min: period.picked_from, max: period.picked_to, required: true, class: menu_field_class}
+            = label_tag :ex_from, class: "grid gap-1 text-xs text-slate-500" do
+              From
+              = date_field_tag :ex_from, period.exclude_from, **limits, data: date_picker_field(:from)
+            = label_tag :ex_to, class: "grid gap-1 text-xs text-slate-500" do
+              To
+              = date_field_tag :ex_to, period.exclude_to, **limits, data: date_picker_field(:to)
+            %button{type: "submit", class: menu_submit_class}
+              Exclude

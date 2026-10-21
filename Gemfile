@@ -26,6 +26,9 @@ gem "mongoid", "~> 9.1"
 
 gem "haml-rails", "~> 3.1"
 
+# Not a default gem since Ruby 3.4, so it must be declared.
+gem "csv", "~> 3.3"
+
 # So a leaked password alone doesn't open the admin.
 gem "rotp", "~> 6.4"
 
