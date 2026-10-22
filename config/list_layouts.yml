@@ -1,0 +1,14 @@
+# Kept as data, apart from each list's controller, so the settings page can
+# show every list's columns without loading every controller. A column's
+# `sort` is the direction it first sorts in, the one most useful for it;
+# columns without one can't be sorted on. `required` columns name the row,
+# so a list can never be left without them. The list's own order here is
+# its default order. `tabs` names the constant holding the list's quick
+# filters, so its default tab can be chosen.
+# `per_page` is its page size before one is saved, for lists read longer
+# than the usual first page; `paged: false` shows a short list whole. A list
+# with no sortable column keeps the one order its controller gives it.
+# `period: true` marks a list read over a period, so it can open on a span,
+# comparison and exclusion of its own. `row_numbers: false` leaves numbers
+# off a list whose rows already name themselves, until they're turned on.
+shared: {}

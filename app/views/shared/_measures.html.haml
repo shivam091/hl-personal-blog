@@ -1,0 +1,13 @@
+-# Tiles in their lines' colours over the chart of them, for figures that
+-# aren't ticked on and off as shared/trend's are.
+%section{class: "mb-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm", aria: {label: title}}
+  %dl{class: tiles.size > 2 ? "grid grid-cols-2 sm:grid-cols-4" : "grid grid-cols-2"}
+    - tiles.each do |label, value, color, note|
+      %div{class: "border-t-4 px-4 py-3", style: "border-color: #{color}"}
+        %dt{class: "text-xs font-medium text-slate-600"}= label
+        %dd{class: "mt-1 text-2xl font-semibold tabular-nums", style: "color: #{color}"}= value ? short_count(value) : "—"
+        %dd{class: "text-xs text-slate-500"}= note
+  - if measures.any?
+    %div{class: "border-t border-slate-200 px-4 py-3"}
+      %div{class: "mb-2 flex justify-end"}= chart_granularity_picker(granularity, picker, "measures-by", period: period)
+      = measures_chart(granularity.dates(dates), measures, label: "#{measures.map(&:name).to_sentence} per #{granularity.by}, each on its own scale", per: granularity.per)

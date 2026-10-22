@@ -1,0 +1,5 @@
+%div
+  %span{class: label_class}= multi_select.label
+  = render "shared/multi_select", name: multi_select.name, label: multi_select.label, options: multi_select.options,
+    selected: filtering.values[multi_select.name], none_label: multi_select.blank_label, id: "search-#{multi_select.name}", wrapper_class: "relative flex",
+    button_class: "#{control_class} group flex items-center gap-2 text-left", menu_class: "absolute top-full left-0 z-20 mt-1 w-full min-w-64 rounded-lg border border-slate-200 bg-white text-sm shadow-lg"
