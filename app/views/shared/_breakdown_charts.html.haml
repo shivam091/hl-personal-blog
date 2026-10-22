@@ -1,0 +1,25 @@
+-# Handed in rather than read from the controller, so a report grouped in memory can draw it too.
+- by = headings.join(" and ").downcase
+- unsettled = local_assigns[:unsettled]
+- label = chart.metric.label
+- with_total = chart.plotting.total
+- series = breakdown_series(chart)
+- empty = "Tick rows in the table to chart them."
+- per = chart.plotting.by
+%div{class: "mb-6 grid gap-4",
+  data: {controller: "series-highlight", action: "chart-tooltip:show->series-highlight#near chart-tooltip:hide->series-highlight#restore"}}
+  = render layout: "shared/card", locals: {id: "chart-over-time", title: "#{label} by #{by} over time", icon: "activity", actions: chart_granularity_picker(chart.plotting, label, "plot-by", param: :plot_by)} do
+    %div{class: "px-4 py-3"}
+      - if series.any?
+        = line_chart(chart.dates, series, y_title: label, label: "#{label} per #{per} for the charted rows#{" and in total" if with_total}", selectable: true, per: per.to_sym,
+          unsettled: unsettled)
+      - else
+        %p{class: "py-10 text-center text-sm text-slate-500"}= empty
+  = render layout: "shared/card", locals: {id: "chart-ranking", title: "#{label} by #{by}", icon: "bar-chart", class: "flex flex-col"} do
+    %div{class: "flex flex-1 flex-col px-4 py-3"}
+      - if chart.rows.any?
+        = ranking_chart(breakdown_ranking_rows(chart),
+          x_title: label, y_title: headings.join(" · "), label: "#{label} of the charted rows, with each one's share of the total", total: total, first_series: with_total ? 1 : 0,
+          previous: (chart.rows.to_h { |row| [row.label, row.previous_value] } if chart.previous_name), previous_name: chart.previous_name)
+      - else
+        %p{class: "py-10 text-center text-sm text-slate-500"}= empty
