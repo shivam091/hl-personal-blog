@@ -1,0 +1,11 @@
+-# Native date inputs so the browser handles entry and the format is fixed,
+-# with a calendar too, as picking a day is quicker than typing one.
+%fieldset{class: "sm:col-span-2"}
+  %legend{class: label_class}= date_range.label
+  %div{class: "flex items-center gap-2", data: date_picker_data}
+    = label_tag date_range.from_param, "#{date_range.label} from", class: "sr-only"
+    = date_field_tag date_range.from_param, filtering.values[date_range.from_param], class: control_class, max: Date.current, data: date_picker_field(:from)
+    %span{class: "text-sm text-slate-400", aria: {hidden: "true"}} to
+    = label_tag date_range.to_param, "#{date_range.label} to", class: "sr-only"
+    = date_field_tag date_range.to_param, filtering.values[date_range.to_param], class: control_class, max: Date.current, data: date_picker_field(:to)
+    = render "shared/date_picker", id: "#{date_range.name}-calendar"
