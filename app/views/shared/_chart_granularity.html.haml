@@ -1,0 +1,4 @@
+= label_tag id, "Show #{label.downcase} by", class: "sr-only"
+= picker_select_tag param, options_for_select(options, granularity.by), id: id,
+  class: select_class,
+  data: {controller: "chart-granularity", chart_granularity_param_value: param, action: "chart-granularity#change"}
