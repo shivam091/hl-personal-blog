@@ -1,0 +1,64 @@
+-# A select that takes several values, sent as name[]; options are
+-# [label, value] pairs. Rows read as a single select's do, a check marking
+-# each one picked, and toggle on click. Inside a form it adds only the rows.
+-# Given a query it's a form of its own, carrying that query and applied
+-# with a button, since reloading on every click would close it after one.
+- id = local_assigns.fetch(:id, "#{name}-select")
+- selected = Array(local_assigns[:selected])
+- searchable = local_assigns.fetch(:searchable, false)
+- query = local_assigns[:query]
+- clear_url = local_assigns[:clear_url]
+- unit = local_assigns.fetch(:unit, label.downcase)
+- chosen = options.select { |_, value| selected.include?(value) }
+- summary = chosen.empty? ? none_label : chosen.one? ? chosen.first.first : "#{chosen.size} #{unit}"
+- button_class = local_assigns.fetch(:button_class, "group inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm text-slate-700 shadow-sm hover:bg-slate-50 aria-expanded:bg-slate-50")
+- menu_class = local_assigns.fetch(:menu_class, "absolute top-full z-20 mt-2 w-max min-w-full rounded-lg border border-slate-200 bg-white text-sm shadow-lg")
+- row_class = "flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-slate-100"
+- action_class = "inline-flex h-8 items-center rounded-md px-3 text-sm font-medium"
+
+- rows = capture do
+  - if searchable && options.any?
+    %div{class: "border-b border-slate-100 p-1.5"}
+      = search_field_tag nil, nil, id: nil, placeholder: "Search #{label.downcase}", autocomplete: "off", aria: {label: "Search #{label.downcase}"},
+        data: {action: "input->multi-select#filter keydown.enter->multi-select#ignoreEnter"},
+        class: "h-8 w-full rounded-md border border-slate-300 px-2.5 text-sm focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none"
+  %ul{class: "group/list max-h-80 overflow-y-auto p-1.5", role: "group", aria: {label: label}}
+    - if clear_url
+      -# Checked only while nothing is ticked, following ticks made in the
+      -# open menu rather than only the ones loaded with the page.
+      %li
+        = link_to clear_url, aria: {current: (chosen.empty? ? "true" : nil)},
+          class: "#{row_class} font-medium text-slate-900 group-has-checked/list:font-normal group-has-checked/list:text-slate-700" do
+          = none_label
+          = icon("check", size: 14, class: "text-slate-500 group-has-checked/list:invisible")
+    - options.each do |text, value|
+      %li{data: {multi_select_target: "option", label: text}}
+        -# The box is only for the form and the keyboard; the check shows it.
+        %label{class: "group/option #{row_class} cursor-pointer text-slate-700 has-checked:font-medium has-checked:text-slate-900 has-focus-visible:ring-2 has-focus-visible:ring-slate-400"}
+          = check_box_tag "#{name}[]", value, selected.include?(value), id: "#{id}-#{value}", class: "sr-only", data: {action: "multi-select#update"}
+          = text
+          = icon("check", size: 14, class: "invisible text-slate-500 group-has-checked/option:visible")
+    - if options.empty?
+      %li{class: "px-3 py-2 text-slate-400"} None available
+    - elsif searchable
+      %li{class: "px-3 py-2 text-slate-400", hidden: true, data: {multi_select_target: "empty"}} No matches
+
+%div{class: local_assigns.fetch(:wrapper_class, "relative inline-flex"),
+  data: {controller: "dropdown multi-select", multi_select_none_value: none_label, multi_select_unit_value: unit,
+  action: "keydown->dropdown#closeWithKeyboard turbo:before-cache@document->dropdown#close"}}
+  %button{type: "button", class: button_class, aria: {expanded: "false", controls: "#{id}-menu", haspopup: "true"},
+    data: {action: "dropdown#toggle", dropdown_target: "button"}}
+    = icon(local_assigns[:icon], size: 14, class: "text-slate-400") if local_assigns[:icon]
+    %span{class: "sr-only"}= "#{label}:"
+    %span{class: "truncate", data: {multi_select_target: "summary"}}= summary
+    = icon("chevron-down", size: 14, class: "ml-auto text-slate-400 transition-transform duration-150 group-aria-expanded:rotate-180")
+  %div{id: "#{id}-menu", hidden: true, class: menu_class, data: {dropdown_target: "menu"}}
+    - if query
+      = form_with url: request.path, method: :get do
+        = hidden_query_fields(query.except(name.to_sym, name.to_s))
+        = rows
+        %div{class: "flex items-center justify-end gap-2 border-t border-slate-100 p-1.5"}
+          %button{type: "button", class: "#{action_class} text-slate-600 hover:bg-slate-100 hover:text-slate-900", data: {action: "multi-select#clear"}} Clear
+          %button{type: "submit", class: "#{action_class} bg-slate-900 text-white shadow-sm hover:bg-slate-700"} Apply
+    - else
+      = rows
