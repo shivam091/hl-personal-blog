@@ -13,6 +13,11 @@ Rails.application.routes.draw do
   resource :session_code, path: "session/code", only: %i[new create]
   resource :session_recovery_code, path: "session/recovery-code", only: %i[new create]
 
+  # Posted to by other services rather than visited, so outside the session.
+  namespace :webhooks do
+    post "brevo", to: "brevo#create"
+  end
+
   # Their ids are page slugs like "/post/x" (and "/" for the home page), so
   # the slashes are escaped into one segment and dots don't start a format.
   resources :page_views, only: %i[index show], path: "page-views", constraints: {id: /.+/}
@@ -29,7 +34,10 @@ Rails.application.routes.draw do
     resource :search_insight_report, only: :show, path: "search-insights"
     resource :ranking_opportunity_report, only: :show, path: "ranking-opportunities"
     resource :content_report, only: :show, path: "content"
+    resource :content_scorecard_report, only: :show, path: "content-scorecard"
     resource :message_report, only: :show, path: "messages"
+    resource :newsletter_report, only: :show, path: "newsletter"
+    resource :month_and_year_review_report, only: :show, path: "month-and-year-review"
     resource :data_quality_report, only: :show, path: "data-quality"
     resource :consent_report, only: :show, path: "consent"
     resource :content_decay_report, only: :show, path: "content-decay"
