@@ -58,6 +58,29 @@ RSpec.describe "Consent report", type: :request do
       expect(rows).to eq([["10 Oct, 2026", "100", "40", "60", "40.0%"]])
     end
 
+    it "charts the figures the morning check watches, once a day has one, each against its usual and the line it is flagged past" do
+      get consent_report_path(from: "2026-10-10", to: "2026-10-11")
+
+      expect(card("flag-measures")).to be_empty
+
+      # A week of ordinary days before, so the 10th has a usual and a line to fall past.
+      (Date.new(2026, 10, 3)..Date.new(2026, 10, 9)).each do |day|
+        PageView.collection.update_one({"_id" => "/post/b"}, {"$set" => {"slug" => "/post/b", "countriesByDay.#{day.iso8601}" => {"IN" => 100}}}, upsert: true)
+        mixpanel_views("/post/b", 80, date: day)
+      end
+      mixpanel_views("/post/a", 40, date: Date.new(2026, 10, 10))
+      mixpanel_synced(Date.new(2026, 10, 11))
+      get consent_report_path(from: "2026-10-10", to: "2026-10-11")
+
+      section = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=flag-measures]")
+      tip = section.css("[data-tip]").map { |hit| JSON.parse(hit["data-tip"]) }.find { |found| found["rows"].any? { |row| row["name"] == "Usual" } }
+      expect(tip["rows"].to_h { |row| [row["name"], row["value"]] }).to include("On the day" => "40.0%", "Usual" => "80.0%", "Flagged past" => "56.0%")
+      expect(card("flag-measures")).to include("Past the line on 1 day, last 10 Oct, 2026")
+      expect(card("flag-measures")).to include("Mixpanel's share of our views", "Banners per view the banner was due on", "Banners left unanswered",
+        "Flagged below 70% of the usual", "A usual needs #{ConsentDays::MIN_BASELINE} such days")
+      expect(card("flag-measures")).not_to include("Tracking tag")
+    end
+
     context "against an earlier period" do
       before do
         ConsentChoice.collection.insert_one("_id" => "2026-10-03", "day" => "2026-10-03", "countries" => {"GB" => {"shown" => 5, "granted" => 1, "denied" => 2}})

@@ -194,7 +194,8 @@ Conversions, Retention, Interactions, Search, Web Vitals, Issues, Sessions
 (each opening onto its pages, and each page onto its events), Visitors,
 Events, Quota (API calls against Mixpanel's hourly limits) and Usage (the
 month's events and replays against the plan's allowance, counted from each
-day's whole export, since Mixpanel has no API for its billing).
+day's whole export, since Mixpanel has no API for its billing). The dashboard, page view scorecards, country, consent and
+content reports read the same events.
 
 ```bash
 bin/rails 'mixpanel:sync[7]'          # the last 7 days (default 3, at most 45)
