@@ -17,6 +17,8 @@ class ConsentReportsController < ApplicationController
       @published = FeedEntry.published_names(@period)
     end
     @health = @consent.banner_health
+    # Every day of the period and every country, as the morning check judges single days for the whole site.
+    @flag_measures = ConsentDays.new(@period.from..@period.to).measures
 
     respond_to do |format|
       format.html { load_comparison if @period.compare? }

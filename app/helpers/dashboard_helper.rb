@@ -3,8 +3,25 @@
 module DashboardHelper
   Kpi = Struct.new(:metric, :label, :icon, :hint, :lower_is_better, keyword_init: true)
 
+  KPIS = [
+    Kpi.new(metric: :views, label: "Views", icon: "eye", hint: "Human page views; bots are counted apart and left out."),
+    Kpi.new(metric: :likes, label: "Likes", icon: "heart",
+      hint: "Likes given in the period; each IP address can like a page once. Likes from before they were dated fall in no period."),
+    Kpi.new(metric: :subscribers, label: "Subscribers", icon: "users", hint: "New newsletter sign-ups in the period."),
+    Kpi.new(metric: :messages, label: "Messages", icon: "message-square", hint: "Messages sent through the contact form.")
+  ].freeze
+
   HIGHER_IS_BETTER = Kpi.new(lower_is_better: false)
   LOWER_IS_BETTER = Kpi.new(lower_is_better: true)
+
+  # Matched on host because that's all the frontend stores, and on whole
+  # labels so t.co doesn't claim microsoft.com.
+  REFERRER_GROUPS = {
+    "Search" => /(\A|\.)(google|bing|duckduckgo|yahoo|yandex|baidu|ecosia|brave)\./,
+    "Social" => /(\A|\.)(linkedin|lnkd|twitter|facebook|instagram|reddit|youtube|threads|mastodon)\.|\A(t\.co|x\.com|news\.ycombinator\.com)\z/,
+    "Direct" => /\Adirect\z/,
+    "Internal" => /\Ainternal\z/
+  }.freeze
 
   def google_search_metrics
     Google::SearchConsole::PerformanceController::METRICS
@@ -22,10 +39,30 @@ module DashboardHelper
     rate ? number_to_percentage(rate * 100, precision: 1) : tag.span("—", class: "text-slate-400", title: "Too few views for a meaningful rate")
   end
 
+  def lifetime_totals(page_views, field)
+    page_views.each_with_object(Hash.new(0)) do |page_view, totals|
+      page_view.public_send(field).each { |key, count| totals[key] += count.to_i }
+    end
+  end
+
+  def referrer_groups(referrers)
+    referrers.each_with_object(Hash.new(0)) do |(key, count), groups|
+      host = referrer_host(key)
+      groups[REFERRER_GROUPS.find { |_, pattern| host.match?(pattern) }&.first || "Other sites"] += count
+    end
+  end
+
   # The frontend swaps dots for underscores, since MongoDB reads a dot in a
   # key as a path; hostnames have no underscores, so swapping back is safe.
   def referrer_host(key)
     key.to_s.tr("_", ".")
+  end
+
+  # Direct and Internal are markers rather than hosts, so they're named like
+  # the referrer groups.
+  def referrer_label(key)
+    host = referrer_host(key)
+    host.include?(".") ? host : host.capitalize
   end
 
   def referrer_hosts(referrers)
@@ -39,8 +76,21 @@ module DashboardHelper
       .sort_by { |campaign, count| [-count, campaign.to_a] }
   end
 
+  def weekly_events(events)
+    events.each_with_object({}) { |(date, names), weeks| (weeks[date.beginning_of_week] ||= []).concat(names) }
+  end
+
   def country_counts(counts)
     counts.transform_keys { |code| country_label(code) }
+  end
+
+  # Only compared once both periods are fully covered by markers, so a rise
+  # isn't just the markers reaching further back.
+  def visitors_change(stats)
+    return unless stats.visitors_complete?
+
+    previous = stats.period.previous
+    metric_change(stats.unique_visitors, (stats.unique_visitors(previous) if stats.visitors_complete?(previous)), HIGHER_IS_BETTER)
   end
 
   # Lower is better for a position, so a falling number shows as a gain.
