@@ -5,10 +5,18 @@
 # frontend owns its collections' schema and indexes, so models for them
 # declare no `index`es and must not write where it alone should.
 #
+# Google's figures are this app's own copies of what Google reports and grow
+# with every day synced, so they live on a database of their own
+# (credentials mongodb.google; the blog's is mongodb.blog), keeping them from
+# crowding the live database out of the free tier's storage.
+#
 # Development uses a local mongod filled by bin/copy-db-to-dev, so changes
 # can be tried against real data without touching what the frontend serves.
 # Tests use a throwaway local mongod too, since DatabaseCleaner wipes every
 # collection between examples.
+<% mongodb = Rails.application.credentials.mongodb || {} %>
+<% blog = mongodb[:blog] || {} %>
+<% google = mongodb[:google] || {} %>
 
 # Atlas users live in the admin database. Atlas publishes authSource=admin in
 # the cluster's DNS TXT record, but when that lookup fails the driver falls
@@ -16,19 +24,30 @@
 # ("bad auth"), so it's pinned here.
 _atlas_clients: &atlas_clients
   default:
-    uri: <%= Rails.application.credentials.dig(:mongodb, :blog, :uri) %>
+    uri: <%= blog[:uri] %>
     options:
-      database: <%= Rails.application.credentials.dig(:mongodb, :blog, :database) || "personal-blog" %>
-      auth_source: <%= Rails.application.credentials.dig(:mongodb, :blog, :auth_source) || "admin" %>
-      max_pool_size: <%= Rails.application.credentials.dig(:mongodb, :blog, :max_pool_size) || 10 %>
+      database: <%= blog[:database] || "personal-blog" %>
+      auth_source: <%= blog[:auth_source] || "admin" %>
+      max_pool_size: <%= blog[:max_pool_size] || 10 %>
+  google:
+    uri: <%= google[:uri] %>
+    options:
+      database: <%= google[:database] || "google" %>
+      auth_source: <%= google[:auth_source] || "admin" %>
+      max_pool_size: <%= google[:max_pool_size] || 10 %>
 
 development:
   clients:
     default:
-      uri: <%= Rails.application.credentials.dig(:mongodb, :blog, :uri) || "mongodb://localhost:27017" %>
+      uri: <%= blog[:uri] || "mongodb://localhost:27017" %>
       options:
-        database: <%= Rails.application.credentials.dig(:mongodb, :blog, :database) || "personal-blog-dev" %>
-        max_pool_size: <%= Rails.application.credentials.dig(:mongodb, :blog, :max_pool_size) || 10 %>
+        database: <%= blog[:database] || "personal-blog-dev" %>
+        max_pool_size: <%= blog[:max_pool_size] || 10 %>
+    google:
+      uri: <%= google[:uri] || "mongodb://localhost:27017" %>
+      options:
+        database: <%= google[:database] || "personal-blog-google-dev" %>
+        max_pool_size: <%= google[:max_pool_size] || 10 %>
   options:
     log_level: :info
     raise_not_found_error: true
@@ -37,7 +56,7 @@ development:
 
 test:
   clients:
-    default:
+    default: &test_client
       # Overridable, so two checkouts can run the suite at once without one
       # emptying the other's collections.
       database: <%= ENV.fetch("TEST_DATABASE", "hl-personal-blog-test") %>
@@ -47,6 +66,9 @@ test:
         read:
           mode: :primary
         max_pool_size: 1
+    # The same database, so DatabaseCleaner, which only knows the default
+    # client, still empties Google's collections between examples.
+    google: *test_client
   options:
     raise_not_found_error: true
     # Times come back in the app time zone (IST); MongoDB still stores UTC.
