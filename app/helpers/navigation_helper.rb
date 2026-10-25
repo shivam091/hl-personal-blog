@@ -82,6 +82,12 @@ module NavigationHelper
     crumbs
   end
 
+  def back_link(label, path)
+    link_to path, class: "mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900" do
+      safe_join([icon("arrow-left"), label], "\n")
+    end
+  end
+
   private
 
   def nav_entry(entry)
