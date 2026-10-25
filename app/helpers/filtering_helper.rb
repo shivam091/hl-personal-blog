@@ -21,6 +21,12 @@ module FilteringHelper
     {param => (value ? (Array(filtering.values[param]) - [value]).presence : nil)}
   end
 
+  # A search that finds nothing says so, rather than reading as an empty list.
+  def empty_list_state(filtering, match:, none:)
+    filtered = filtering.filtered?
+    render "shared/empty_state", message: filtered ? match : none, icon: filtered ? "search" : "inbox"
+  end
+
   def filter_tabs(filtering, counts:, keep: [])
     render "shared/filtering/tabs", filtering: filtering, counts: counts, keep: keep
   end
