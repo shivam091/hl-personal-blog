@@ -29,6 +29,8 @@ module ViewClassesHelper
   CHIP_CLASS = "group inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-sm hover:bg-slate-50 sm:px-2.5 hover:text-slate-900 aria-expanded:bg-slate-50"
   CHIP_IDLE_CLASS = "border-slate-200 bg-white text-slate-600"
   CHIP_SET_CLASS = "border-slate-300 bg-slate-100 font-medium text-slate-900"
+  FIELD_LABEL_CLASS = "mb-1 block text-sm font-medium text-slate-700"
+  FIELD_INPUT_CLASS = "block w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
 
   def empty_note_class = EMPTY_NOTE_CLASS
 
@@ -57,6 +59,10 @@ module ViewClassesHelper
   def toolbar_class = TOOLBAR_CLASS
 
   def tab_state_class(current) = current ? TAB_CURRENT_CLASS : TAB_IDLE_CLASS
+
+  def field_label_class = FIELD_LABEL_CLASS
+
+  def field_input_class = FIELD_INPUT_CLASS
 
   def chip_class(set) = "#{CHIP_CLASS} #{set ? CHIP_SET_CLASS : CHIP_IDLE_CLASS}"
 end
