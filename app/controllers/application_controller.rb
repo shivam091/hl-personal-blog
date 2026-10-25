@@ -3,6 +3,7 @@
 class ApplicationController < ActionController::Base
   # The app exposes shared blog data, so no page may be public by default.
   include Authentication
+  include CsvExport
   include LaidOutList
 
   allow_browser versions: :modern
