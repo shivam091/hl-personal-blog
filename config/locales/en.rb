@@ -22,6 +22,15 @@
         short: "%-d %b, %Y %H:%M %Z",
         long: "%-d %b, %Y %H:%M %Z"
       }
+    },
+    activemodel: {
+      attributes: {
+        request_log_clearance: {
+          from: "Start date",
+          to: "End date",
+          local_only: "Only local request logs"
+        }
+      }
     }
   }
 }
