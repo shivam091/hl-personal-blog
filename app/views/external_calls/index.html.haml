@@ -1,0 +1,64 @@
+- content_for :title, "External calls"
+
+%div{class: "mb-6"}
+  %h1{class: page_title_class} External calls
+  %p{class: subtitle_class}
+    Every request the app made to another service: Google's APIs, the blog's feed and sitemap, and IP lookups.
+    Keys and tokens in URLs are filtered out.
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = empty_list_state @filtering, match: "No external calls match.", none: "No external calls recorded yet."
+- else
+  = bulk_delete_list destroy_selected_external_calls_path, one: "external call", many: "external calls" do
+    %div{class: table_card_class}
+      %table{class: "w-full border-collapse text-left text-sm"}
+        %thead{class: table_head_class}
+          %tr
+            = select_all_heading "external calls"
+            %th{scope: "col", class: list_heading_right_class, aria: {label: "Row number"}} #
+            - sort_keep = [@filtering, @pagination]
+            = sort_header @sorting, "Time", "created_at", keep: sort_keep, class: list_heading_class
+            = sort_header @sorting, "Service", "service", keep: sort_keep, class: list_heading_class
+            %th{scope: "col", class: list_heading_class} Request
+            = sort_header @sorting, "Status", "status", keep: sort_keep, class: list_heading_class
+            = sort_header @sorting, "Duration", "duration_ms", keep: sort_keep, class: list_heading_right_class
+            %th{scope: "col", class: list_heading_right_class} Size
+            %th{scope: "col", class: "px-3 py-2.5"}
+              %span{class: "sr-only"} Actions
+        %tbody
+          - @external_calls.each.with_index(@pagination.first_item) do |call, number|
+            - name = "the #{call} call from #{l(call.created_at)}"
+            %tr{class: "border-b border-slate-100 align-top last:border-b-0 hover:bg-slate-50 has-checked:bg-slate-100"}
+              = select_row_cell call, name
+              %td{class: muted_number_cell_class}= number_with_delimiter(number)
+              %td{class: muted_cell_class}
+                %time{datetime: call.created_at.iso8601}= l(call.created_at)
+              %td{class: "px-3 py-2 font-medium whitespace-nowrap text-slate-900"}= call.service
+              %td{class: "px-3 py-2"}
+                -# A 20px line like the other cells', so the small text shares
+                -# their baseline.
+                %div{class: "flex items-baseline gap-2 leading-5"}
+                  = http_method_badge(call.http_method)
+                  -# Cut off, with the whole URL on hover, since Google's URLs
+                  -# run long and would push the figures off screen.
+                  %span{class: "block max-w-xl min-w-80 truncate text-xs text-slate-700", title: call.url}= call.url
+                - if call.error.present?
+                  -# Collapsed, since Google's explanation can run to a few lines.
+                  %details{class: "mt-1 max-w-xl text-xs whitespace-normal text-red-700"}
+                    %summary{class: "cursor-pointer"}
+                      = icon("alert-circle", size: 12, class: "inline")
+                      = call.error
+                    - if call.error_body.present?
+                      %pre{class: "mt-1 overflow-x-auto rounded bg-red-50 p-2 whitespace-pre-wrap break-all"}= call.error_body
+              %td{class: "px-3 py-2"}= status_badge(call.status)
+              %td{class: "px-3 py-2 text-right whitespace-nowrap tabular-nums #{call_duration_class(call)}"}= call_duration(call)
+              %td{class: "px-3 py-2 text-right whitespace-nowrap tabular-nums text-slate-600"}
+                = human_size_or_dash(call.response_size)
+              %td{class: "px-3 py-2"}
+                %div{class: "flex items-center justify-end gap-1"}
+                  = row_delete_button external_call_path(call), name
+
+= pagination_nav @pagination, keep: [@filtering, @sorting]

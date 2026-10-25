@@ -1,0 +1,84 @@
+- content_for :title, "Sync requests"
+
+%div{class: "mb-6"}
+  %h1{class: page_title_class} Sync requests
+  %p{class: subtitle_class}
+    Every sync, whether started from a page, a background job or a scheduled rake task. Resync runs one again over
+    the same range.
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = empty_list_state @filtering, match: "No sync requests match.", none: "No syncs recorded yet."
+- else
+  = bulk_delete_list destroy_selected_sync_requests_path, one: "sync request", many: "sync requests" do
+    %div{class: table_card_class}
+      %table{class: "w-full border-collapse text-left text-sm"}
+        %thead{class: table_head_class}
+          %tr
+            = select_all_heading "sync requests"
+            %th{scope: "col", class: list_heading_right_class, aria: {label: "Row number"}} #
+            - sort_keep = [@filtering, @pagination]
+            = sort_header @sorting, "Requested", "created_at", keep: sort_keep, class: list_heading_class
+            = sort_header @sorting, "Section", "kind", keep: sort_keep, class: list_heading_class
+            %th{scope: "col", class: list_heading_class} Scope
+            = sort_header @sorting, "Status", "status", keep: sort_keep, class: list_heading_class
+            %th{scope: "col", class: list_heading_class} Result
+            = sort_header @sorting, "Finished", "finished_at", keep: sort_keep, class: list_heading_class
+            %th{scope: "col", class: "px-3 py-2.5"}
+              %span{class: "sr-only"} Actions
+        %tbody
+          - @sync_requests.each.with_index(@pagination.first_item) do |sync_request, number|
+            - name = "the #{sync_request} from #{l(sync_request.created_at)}"
+            - scope = sync_scope(sync_request)
+            %tr{class: "border-b border-slate-100 align-top last:border-b-0 hover:bg-slate-50 has-checked:bg-slate-100"}
+              = select_row_cell sync_request, name
+              %td{class: muted_number_cell_class}= number_with_delimiter(number)
+              %td{class: muted_cell_class}
+                %time{datetime: sync_request.created_at.iso8601}= l(sync_request.created_at)
+                %div{class: "text-xs text-slate-400"}= sync_request.trigger_label
+              %td{class: "px-3 py-2"}
+                = link_to sync_request.section, public_send(sync_request.kind_info.page),
+                  class: "font-medium whitespace-nowrap text-slate-900 hover:underline"
+                %div{class: "text-xs text-slate-500"}= sync_request.source
+              %td{class: "px-3 py-2 text-slate-600"}= scope
+              %td{class: "px-3 py-2"}= sync_status_badge(sync_request)
+              %td{class: "px-3 py-2 text-slate-600"}
+                - if sync_request.rows
+                  %div{class: "whitespace-nowrap tabular-nums"}= sync_counts(sync_request)
+                - elsif sync_request.error_messages.empty?
+                  %span{class: "text-slate-400"} —
+                - if sync_request.error_messages.any?
+                  -# Collapsed, since one failing batch can hold dozens of
+                  -# errors and would stretch the row. Wrapped, unlike the
+                  -# table's figures, since a message is read, not scanned
+                  -# down a column.
+                  %details{class: "mt-0.5 max-w-md min-w-80 text-xs whitespace-normal text-red-700"}
+                    %summary{class: "cursor-pointer"}
+                      = icon("alert-circle", size: 12, class: "inline")
+                      = pluralize(sync_request.error_count, "error")
+                    %ul{class: "mt-1 list-disc space-y-0.5 pl-4 break-words"}
+                      - sync_request.error_messages.each do |message|
+                        %li= message
+                      - if sync_request.error_count > sync_request.error_messages.size
+                        %li{class: "list-none text-red-500"} and #{sync_request.error_count - sync_request.error_messages.size} more
+              %td{class: muted_cell_class}
+                - if sync_request.finished_at
+                  %time{datetime: sync_request.finished_at.iso8601}= l(sync_request.finished_at)
+                  %div{class: "text-xs text-slate-400"} took #{sync_duration(sync_request)}
+                - else
+                  %span{class: "text-slate-400"} —
+              %td{class: "px-3 py-2"}
+                %div{class: "flex items-center justify-end gap-1"}
+                  -# Not offered while it's still running, since a second run
+                  -# would only be skipped by the sync lock.
+                  - unless sync_request.in_progress?
+                    = button_to resync_sync_request_path(sync_request), title: "Resync",
+                      form: {data: {turbo_confirm: "Run the #{sync_request} again (#{scope})?"}},
+                      class: "inline-flex rounded-md p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                      aria: {label: "Resync #{name}"} do
+                      = icon("refresh")
+                  = row_delete_button sync_request_path(sync_request), name
+
+= pagination_nav @pagination, keep: [@filtering, @sorting]

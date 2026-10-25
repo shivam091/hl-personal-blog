@@ -1,0 +1,67 @@
+- content_for :title, "Export requests"
+
+%div{class: "mb-6"}
+  %h1{class: page_title_class} Export requests
+  %p{class: subtitle_class}
+    Every CSV taken from the admin or a rake task. Re-export downloads the same export again, with today's data.
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = empty_list_state @filtering, match: "No export requests match.", none: "No exports recorded yet."
+- else
+  = bulk_delete_list destroy_selected_export_requests_path, one: "export request", many: "export requests" do
+    %div{class: table_card_class}
+      %table{class: "w-full border-collapse text-left text-sm"}
+        %thead{class: table_head_class}
+          %tr
+            = select_all_heading "export requests"
+            %th{scope: "col", class: list_heading_right_class, aria: {label: "Row number"}} #
+            - sort_keep = [@filtering, @pagination]
+            = sort_header @sorting, "Exported", "created_at", keep: sort_keep, class: list_heading_class
+            = sort_header @sorting, "Section", "section", keep: sort_keep, class: list_heading_class
+            %th{scope: "col", class: list_heading_class} Filters
+            = sort_header @sorting, "File", "filename", keep: sort_keep, class: list_heading_class
+            = sort_header @sorting, "Rows", "row_count", keep: sort_keep, class: list_heading_right_class
+            = sort_header @sorting, "Size", "byte_size", keep: sort_keep, class: list_heading_right_class
+            %th{scope: "col", class: "px-3 py-2.5"}
+              %span{class: "sr-only"} Actions
+        %tbody
+          - @export_requests.each.with_index(@pagination.first_item) do |export_request, number|
+            - filters = export_request.filters
+            - name = "the #{export_request} from #{l(export_request.created_at)}"
+            %tr{class: "border-b border-slate-100 align-top last:border-b-0 hover:bg-slate-50 has-checked:bg-slate-100"}
+              = select_row_cell export_request, name
+              %td{class: muted_number_cell_class}= number_with_delimiter(number)
+              %td{class: muted_cell_class}
+                %time{datetime: export_request.created_at.iso8601}= l(export_request.created_at)
+                %div{class: "text-xs text-slate-400"}= export_request.trigger_label
+              %td{class: "px-3 py-2"}
+                %div{class: "font-medium whitespace-nowrap text-slate-900"}= export_request.section
+                - if export_request.detail
+                  %div{class: "text-xs text-slate-500"}= export_request.detail
+              %td{class: "px-3 py-2"}
+                - if filters.empty?
+                  %span{class: "text-slate-400"} None
+                - else
+                  %div{class: "flex max-w-xs flex-wrap gap-1"}
+                    - filters.each do |name, value|
+                      %span{class: "rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 break-all"}
+                        %span{class: "font-medium"} #{name}:
+                        = Array.wrap(value).join(", ")
+              %td{class: "px-3 py-2 font-mono text-xs text-slate-700"}= export_request.filename
+              %td{class: "px-3 py-2 text-right whitespace-nowrap tabular-nums text-slate-600"}
+                = export_request.row_count ? number_with_delimiter(export_request.row_count) : "—"
+              %td{class: "px-3 py-2 text-right whitespace-nowrap tabular-nums text-slate-600"}
+                = human_size_or_dash(export_request.byte_size)
+              %td{class: "px-3 py-2"}
+                %div{class: "flex items-center justify-end gap-1"}
+                  - if export_request.reexport_path
+                    = link_to export_request.reexport_path, title: "Re-export",
+                      class: "inline-flex rounded-md p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                      aria: {label: "Re-export #{name}"} do
+                      = icon("download")
+                  = row_delete_button export_request_path(export_request), name
+
+= pagination_nav @pagination, keep: [@filtering, @sorting]
