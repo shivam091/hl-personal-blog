@@ -6,9 +6,10 @@ RSpec.describe GoogleReportsHelper, type: :helper do
   before { helper.extend(ApplicationHelper, IconHelper, ViewClassesHelper) }
 
   # So the links don't depend on whatever the local credentials hold (CI has none).
-  def configure(search_console_site: nil)
+  def configure(search_console_site: nil, recaptcha_site: nil)
     allow(Rails.application.credentials).to receive(:dig).and_call_original
     allow(Rails.application.credentials).to receive(:dig).with(:google, :search_console_site) { search_console_site }
+    allow(Rails.application.credentials).to receive(:dig).with(:recaptcha, :admin_site_id) { recaptcha_site }
   end
 
   it "opens each Search Console report for the configured property" do
@@ -25,6 +26,14 @@ RSpec.describe GoogleReportsHelper, type: :helper do
 
     expect(helper.search_console_url("sitemaps")).to be_nil
     expect(helper.open_in_button("Open in Search Console", helper.search_console_url("sitemaps"))).to be_nil
+  end
+
+  it "opens the reCAPTCHA site once its number is configured, or the list of sites until then" do
+    configure
+    expect(helper.recaptcha_admin_url).to eq("https://www.google.com/recaptcha/admin")
+
+    configure(recaptcha_site: "123456")
+    expect(helper.recaptcha_admin_url).to eq("https://www.google.com/recaptcha/admin/site/123456")
   end
 
   it "opens the link in a new tab" do

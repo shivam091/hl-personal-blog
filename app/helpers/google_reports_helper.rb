@@ -20,6 +20,7 @@ module GoogleReportsHelper
   SEARCH_CONSOLE_URL = "https://search.google.com/search-console"
   # Discover and Google News are reports of their own there, not search types.
   SEARCH_CONSOLE_PERFORMANCE_VIEWS = {"discover" => "discover", "googleNews" => "google-news"}.freeze
+  RECAPTCHA_ADMIN_URL = "https://www.google.com/recaptcha/admin"
 
   # For the property the figures are synced from, so what opens is where
   # they came from.
@@ -37,6 +38,13 @@ module GoogleReportsHelper
     search_console_url("performance/#{SEARCH_CONSOLE_PERFORMANCE_VIEWS.fetch(search_type, "search-analytics")}")
   end
 
+  # The admin console names a site by its own number rather than its key,
+  # so it opens on the list of sites until that number is configured.
+  def recaptcha_admin_url
+    site = Rails.application.credentials.dig(:recaptcha, :admin_site_id).presence
+    site ? "#{RECAPTCHA_ADMIN_URL}/site/#{site}" : RECAPTCHA_ADMIN_URL
+  end
+
   # With the trend, since the row filters only hold for the figures
   # ticked on it.
   def report_exports
@@ -46,6 +54,23 @@ module GoogleReportsHelper
         "One row per #{@breakdown.headings.join(" and ").downcase}, added up over the period, as listed here"],
       ["Daily rows", url_for(action: :index, format: :csv, export: "daily", **query),
         "Every stored row in the period, a day at a time"]
+    ]
+  end
+
+  def recaptcha_summary_metrics
+    low_score = Google::Recaptcha::Stat::LOW_SCORE
+    [
+      Google::DailyReport::Metric.new(field: :requests, label: "Requests", format: :count, icon: "activity",
+        hint: "The number of requests reCAPTCHA scored, for every action on the site."),
+      Google::DailyReport::Metric.new(field: :low_score_share, label: "Below #{low_score}", format: :percent,
+        icon: "alert-triangle", lower_is_better: true,
+        hint: "The share of requests scored below #{low_score}, the threshold Google suggests by default. " \
+          "1.0 is very likely a good interaction, 0.0 is very likely a bot."),
+      Google::DailyReport::Metric.new(field: :average_score, label: "Average score", format: :score, icon: "shield",
+        hint: "The average score of the requests. 1.0 is very likely a good interaction, 0.0 is very likely a bot."),
+      Google::DailyReport::Metric.new(field: :failed_challenges, label: "Failed challenges", format: :count, icon: "x", lower_is_better: true,
+        hint: "Count of submitted challenge solutions that were incorrect or otherwise deemed suspicious, " \
+          "so a subsequent challenge was triggered. Only checkbox keys show challenges.")
     ]
   end
 
@@ -136,6 +161,16 @@ module GoogleReportsHelper
       share = share_of_total(value, @totals.value(metric.field))
       tag.span("(#{share})", class: "block basis-full text-xs text-slate-500") if share
     end
+  end
+
+  # So a row's change and colour can never disagree with its summary figure.
+  def recaptcha_day_figures(stat)
+    {
+      requests: stat.requests,
+      low_score_share: (stat.low_score_requests.fdiv(stat.requests) if stat.requests.positive?),
+      average_score: stat.average_score,
+      failed_challenges: (stat.challenges["failed"].to_i if stat.challenges.key?("failed"))
+    }
   end
 
   # Stacked under the figure so a column's figures stay aligned. Forced for a
