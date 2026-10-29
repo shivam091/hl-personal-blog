@@ -55,6 +55,14 @@ module ListLayoutsHelper
     tag.th(tag.span("Expand", class: "sr-only"), scope: "col", class: "w-10 px-3 py-2.5")
   end
 
+  def expand_button(controls, label)
+    tag.button(type: "button",
+      class: "group inline-flex rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400",
+      aria: {expanded: "false", controls: controls, label: label}, data: {action: "disclosure#toggle", disclosure_target: "button"}) do
+      icon("chevron-down", class: "transition-transform duration-150 group-aria-expanded:rotate-180")
+    end
+  end
+
   # A list without a layout numbers its rows, as every list did before layouts.
   def row_numbers?(layout)
     layout.nil? || layout.row_numbers?
