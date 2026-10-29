@@ -4,6 +4,25 @@ shared:
       icon: home
       route: root
 
+    - label: Blog
+      icon: book-open
+      items:
+        - label: Page views
+          icon: eye
+          route: page_views
+        - label: Page likes
+          icon: heart
+          route: page_likes
+        - label: Subscribers
+          icon: users
+          route: newsletter_subscribers
+        - label: Messages
+          icon: message-square
+          route: messages
+        - label: Feed entries
+          icon: rss
+          route: feed_entries
+
     - label: Monitoring
       icon: activity
       items:
