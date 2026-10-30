@@ -1,6 +1,11 @@
 # encoding: UTF-8
 
 namespace :feed_entries do
+  desc "Create and update feed entries, tags, and categories from the blog's Atom feed (credentials blog.url, or env ATOM_FEED_URL)"
+  task sync_feed: :environment do
+    SyncTask.run("Feed sync", "feed") { FeedSyncService.call }
+  end
+
   desc "Export all feed entries as CSV to a file, or to stdout: bin/rails 'feed_entries:export[path/to/file.csv]'"
   task :export, [:path] => :environment do |_task, args|
     csv = FeedEntry.to_csv
