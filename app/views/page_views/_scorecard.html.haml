@@ -1,0 +1,44 @@
+- slug = page_view.slug
+- days = (period.from..period.to).to_a
+- dates = granularity.dates(days)
+- per = granularity.by
+- previous = period.previous
+- before_days = (previous.from..previous.to).to_a
+- views_by_day = page_view.views_by_day
+- likes_by_day = page_like&.likes_by_day || {}
+- counts = ->(by_day, within) { within.map { |date| by_day[date.iso8601].to_i } }
+- rows_class = "flex justify-between gap-3 px-4 py-2 text-sm"
+- change = ->(current, before, metric = DashboardHelper::HIGHER_IS_BETTER) { tag.span(metric_change(current, before, metric), class: "ml-2 text-xs", title: "Compared with #{previous}") if comparing? }
+
+= render "google/shared/period", period: period, keep: [granularity]
+
+%div{class: "mb-6 grid items-start gap-6 lg:grid-cols-3"}
+  %div{class: "lg:col-span-2"}
+    = render layout: "shared/card", locals: {id: "period-views", title: "Views and likes in the period", icon: "activity",
+      actions: chart_granularity_picker(granularity, "Views and likes")} do
+      %div{class: "space-y-4 px-4 py-3"}
+        - [[views_by_day, "Views", :line], [likes_by_day, "Likes", :bars]].each do |by_day, name, style|
+          - daily = counts.(by_day, days)
+          %div
+            %p{class: "mb-1 flex justify-between text-xs font-medium text-slate-500"}
+              %span #{name} per #{per}
+              %span
+                %span{class: "text-slate-900 tabular-nums"}= number_with_delimiter(daily.sum)
+                in the period
+                = change.(daily.sum, counts.(by_day, before_days).sum)
+            = time_chart(dates.zip(granularity.sums(days, daily)), y_title: name, label: "#{name} of #{slug} per #{per}", style: style,
+              per: granularity.per)
+
+  %div{class: "grid gap-6"}
+    = render layout: "shared/card", locals: {id: "page-status", title: "Feed and index", icon: "search-check"} do
+      %ul{class: "divide-y divide-slate-100"}
+        %li{class: rows_class}
+          %span{class: "text-slate-500"} In the feed
+          %span{class: "text-right font-medium"}= feed_entry ? "#{feed_entry.type.capitalize}: #{feed_entry.name}" : "No"
+        - if feed_entry
+          %li{class: rows_class}
+            %span{class: "text-slate-500"} Published
+            %span= l(feed_entry.published_at.to_date)
+          %li{class: rows_class}
+            %span{class: "text-slate-500"} Updated
+            %span= l(feed_entry.last_modified_at.to_date)
