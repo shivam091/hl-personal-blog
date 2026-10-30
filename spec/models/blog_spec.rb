@@ -7,13 +7,15 @@ RSpec.describe Blog do
     allow(Rails.application.credentials).to receive(:blog) { {url: url} }
   end
 
-  it "builds the logo address from the blog's own" do
+  it "builds the feed and logo addresses from the blog's own" do
     stub_url("https://blog.example.com/")
 
     expected_url = "https://blog.example.com"
+    expected_atom_feed_url = "#{expected_url}/atom.xml"
     expected_logo_url = "#{expected_url}/assets/img/icons/favicon.png"
 
     expect(described_class.url).to eq(expected_url)
+    expect(described_class.atom_feed_url).to eq(expected_atom_feed_url)
     expect(described_class.logo_url).to eq(expected_logo_url)
   end
 
@@ -22,6 +24,7 @@ RSpec.describe Blog do
 
     expect([
       described_class.url,
+      described_class.atom_feed_url,
       described_class.logo_url
     ]).to all(be_nil)
   end
