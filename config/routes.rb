@@ -21,7 +21,9 @@ Rails.application.routes.draw do
   resources :messages, only: %i[index show]
 
   # Ids are entry URLs, so dots mustn't start a format.
-  resources :feed_entries, only: %i[index show], path: "feed-entries", constraints: {id: /.+/}
+  resources :feed_entries, only: %i[index show], path: "feed-entries", constraints: {id: /.+/} do
+    post :sync, on: :collection
+  end
 
   resources :request_logs, only: %i[index show destroy], path: "request-logs" do
     collection do
