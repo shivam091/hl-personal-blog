@@ -26,6 +26,15 @@ class SyncRequest
       enqueue: ->(request) {
         SyncFeedJob.perform_later(request_id: request.id.to_s)
       }
+    ),
+    Kind.new(
+      key: "sitemap",
+      section: "Sitemap pages",
+      source: "Blog sitemap",
+      page: :sitemap_pages_path,
+      enqueue: ->(request) {
+        SyncSitemapJob.perform_later(request_id: request.id.to_s)
+      }
     )
   ].index_by(&:key).freeze
 
