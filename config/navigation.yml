@@ -22,6 +22,9 @@ shared:
         - label: Feed entries
           icon: rss
           route: feed_entries
+        - label: Sitemap
+          icon: list-tree
+          route: sitemap_pages
 
     - label: Monitoring
       icon: activity
