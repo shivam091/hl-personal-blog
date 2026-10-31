@@ -183,8 +183,11 @@ worker service to run or pay for on Render. The trade-off is that a job
 queued in memory is lost if the process stops before it starts, e.g. on a
 deploy or restart. That's acceptable for the jobs here: clearing logs is a
 single `deleteMany` that MongoDB finishes even if the app goes away, and an
-unstarted one can simply be requested again. If jobs ever need to survive
-restarts, move to a persistent adapter and a Render background worker.
+unstarted sync can simply be requested again. Emailing subscribers notes
+everyone it's meant for before the job starts, and takes each off once mailed,
+so whoever a restart leaves out is listed on the entry's page, with
+**Send again** once nothing has gone out for 15 minutes. If jobs ever need to
+survive restarts, move to a persistent adapter and a Render background worker.
 
 ## Dates and times
 
@@ -279,6 +282,7 @@ blog:
 
 mailer:
   from: ...
+  unsubscribe_secret: ...
 
 # Sends the mail.
 brevo:
