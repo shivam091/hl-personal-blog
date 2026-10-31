@@ -13,6 +13,44 @@ module FeedEntriesHelper
     ]
   end
 
+  # Sends from before each recipient was recorded have no count if a restart
+  # cut them short, and nothing says who they reached.
+  def notification_summary(entry)
+    return "Sending to subscribers since #{l(entry.notified_at)}" if entry.notifying?
+    return "Sending was cut short on #{l(entry.notified_at)}" unless entry.notified_count
+
+    sent = "Sent to #{pluralize(entry.notified_count, "subscriber")}"
+    sent += ", #{entry.notification_failures.size} undelivered" if entry.notification_failures.present?
+    "#{sent} on #{l(entry.notified_at)}"
+  end
+
+  def notification_color(entry)
+    return "text-slate-500" if entry.notifying?
+
+    if entry.notified_count.nil? || entry.notification_failures.present?
+      "text-amber-600"
+    else
+      "text-emerald-600"
+    end
+  end
+
+  def notified_entries_chart(entries)
+    stacked_chart(entries.map { |entry| entry.notified_at.to_date },
+      [
+        ChartsHelper::Series.new(
+          name: "Delivered",
+          values: entries.map(&:notified_count),
+          color: ChartsHelper::SHARE_COLORS[0]
+        ),
+        ChartsHelper::Series.new(
+          name: "Undelivered",
+          values: entries.map { |entry| entry.notification_failures.size },
+          color: ChartsHelper::SHARE_COLORS[1]
+        )
+      ],
+      titles: entries.map(&:name), x_title: "Sent", y_title: "Emails", label: "Subscriber emails delivered and undelivered for each entry sent")
+  end
+
   private
 
   def feed_entry_chips(names, filter, colors)
