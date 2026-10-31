@@ -1,0 +1,40 @@
+- report = @report
+- add_breadcrumb @name
+
+= render "mixpanel/header", title: @name,
+  subtitle: "What this event's properties held over the period, and its latest occurrences with the visits they belong to."
+
+- if @latest.empty?
+  = render "shared/empty_state", message: "No #{@name} events in this period."
+- else
+  = render layout: "shared/card", locals: {id: "daily", title: "Per day", icon: "trending-up", class: "mb-6"} do
+    %div{class: "px-4 py-3"}
+      = line_chart(report.dates, [ChartsHelper::Series.new(name: @name, values: report.daily_events(@name))], y_title: "Events", label: "#{@name} per day")
+
+  -# Each event holds one value of every property, (none) included, so a property's total is every event of the
+  -# name, beyond the ten values shown; the earlier values are kept whole so one outside them isn't shown as new.
+  - before = report.previous
+  - compared = !before.nil?
+  - total = report.events(@name).size
+  - earlier = before&.events(@name)&.size
+  - was_values = before ? before.event_properties(@name, limit: nil).to_h { |key, values| [key, values.to_h] } : {}
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-3"}
+    - report.event_properties(@name).each do |key, values|
+      - next if values.size == 1 && values.first.first == "(none)"
+      = render layout: "shared/card", locals: {id: "property-#{key.parameterize}", title: key} do
+        = report_table([report_th("Value"), report_th("Count", :right)],
+          total: mixpanel_total_row([[number_with_delimiter(total), total, earlier, CompareHelper::MORE_IS_BETTER]], compared: compared)) do
+          - values.each do |value, count|
+            %tr{class: table_row_class}
+              %td{class: "#{name_cell_class} break-all"}= value
+              %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was_values.dig(key, value), CompareHelper::MORE_IS_BETTER, compared: compared)
+
+  = render layout: "shared/card", locals: {id: "latest", title: "Latest #{@latest.size}", icon: "list-tree"} do
+    = report_table([report_th("When"), report_th("Detail"), report_th("Page"), report_th("Session"), report_th("Visitor")]) do
+      - @latest.each do |event|
+        %tr{class: table_row_class}
+          %td{class: muted_cell_class}= l(event.time, format: :short) if event.time
+          %td{class: name_cell_class}= event.detail
+          %td{class: "#{muted_cell_class} font-mono text-xs"}= event.path
+          %td{class: muted_cell_class}= event.session_id ? link_to("Open", mixpanel_session_path(event.session_id), class: "hover:underline") : "—"
+          %td{class: muted_cell_class}= mixpanel_visitor_link(event.device_id)

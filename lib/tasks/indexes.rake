@@ -7,10 +7,15 @@ namespace :db do
   desc "List the indexes no model defines and drop them once confirmed (YES=1 drops without asking): bin/rails db:remove_unneeded_indexes"
   task remove_unneeded_indexes: :environment do
     Rails.application.eager_load!
-    client = Mongoid.default_client
-    puts "== #{Rails.env}: #{client.database.name} on #{client.cluster.addresses.map(&:host).uniq.join(", ")} =="
+    # Every client, since Mixpanel's collections can be on a database of their own.
+    databases = Mongoid.models.reject(&:embedded?).map(&:mongo_client).uniq(&:object_id).map do |client|
+      "#{client.database.name} on #{client.cluster.addresses.map(&:host).uniq.join(", ")}"
+    end.uniq
+    puts "== #{Rails.env}: #{databases.join("; ")} =="
 
-    unneeded = Mongoid.models.reject(&:embedded?).group_by { |model| model.collection.name }.sort.flat_map do |name, models|
+    # By namespace rather than name, so two databases' collections of one
+    # name aren't judged together.
+    unneeded = Mongoid.models.reject(&:embedded?).group_by { |model| model.collection.namespace }.sort.flat_map do |name, models|
       # The frontend owns the indexes of the collections whose models declare
       # none, and relies on them, such as the unique ones that count a view
       # or like once.
@@ -23,18 +28,18 @@ namespace :db do
       end
       indexes.reject do |index|
         index["name"] == "_id_" || models.any? { |model| model.index_specification(index["key"].symbolize_keys, index["name"]) }
-      end.map { |index| [name, index] }
+      end.map { |index| [name, index, models.first.collection] }
     end
     next puts("No unneeded indexes.") if unneeded.empty?
 
-    unneeded.each { |name, index| puts "  #{name}: #{index["name"]} #{index["key"].to_h.to_json}#{" (unique)" if index["unique"]}" }
+    unneeded.each { |name, index, _| puts "  #{name}: #{index["name"]} #{index["key"].to_h.to_json}#{" (unique)" if index["unique"]}" }
     unless ENV["YES"].present?
-      print "Drop #{unneeded.one? ? "this index" : "these #{unneeded.size} indexes"} from #{client.database.name}? [y/N] "
+      print "Drop #{unneeded.one? ? "this index" : "these #{unneeded.size} indexes"}? [y/N] "
       next puts("Nothing dropped.") unless $stdin.gets.to_s.strip.match?(/\Ay(es)?\z/i)
     end
 
-    unneeded.each do |name, index|
-      client[name].indexes.drop_one(index["name"])
+    unneeded.each do |name, index, collection|
+      collection.indexes.drop_one(index["name"])
       puts "  Dropped #{name}: #{index["name"]}"
     end
   end

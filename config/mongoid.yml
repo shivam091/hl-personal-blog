@@ -5,10 +5,12 @@
 # frontend owns its collections' schema and indexes, so models for them
 # declare no `index`es and must not write where it alone should.
 #
-# Google's figures are this app's own copies of what Google reports and grow
-# with every day synced, so they live on a database of their own
-# (credentials mongodb.google; the blog's is mongodb.blog), keeping them from
-# crowding the live database out of the free tier's storage.
+# Mixpanel's events and sessions are this app's own copy of an export and
+# grow fastest, so they live on a database of their own (credentials
+# mongodb.mixpanel; the blog's is mongodb.blog), keeping them from crowding
+# the live database out of the free tier's storage. Google's figures are
+# this app's own copies too and the next largest, so they have one as well
+# (mongodb.google).
 #
 # Development uses a local mongod filled by bin/copy-db-to-dev, so changes
 # can be tried against real data without touching what the frontend serves.
@@ -16,6 +18,7 @@
 # collection between examples.
 <% mongodb = Rails.application.credentials.mongodb || {} %>
 <% blog = mongodb[:blog] || {} %>
+<% mixpanel = mongodb[:mixpanel] || {} %>
 <% google = mongodb[:google] || {} %>
 
 # Atlas users live in the admin database. Atlas publishes authSource=admin in
@@ -29,6 +32,12 @@ _atlas_clients: &atlas_clients
       database: <%= blog[:database] || "personal-blog" %>
       auth_source: <%= blog[:auth_source] || "admin" %>
       max_pool_size: <%= blog[:max_pool_size] || 10 %>
+  mixpanel:
+    uri: <%= mixpanel[:uri] %>
+    options:
+      database: <%= mixpanel[:database] || "mixpanel" %>
+      auth_source: <%= mixpanel[:auth_source] || "admin" %>
+      max_pool_size: <%= mixpanel[:max_pool_size] || 10 %>
   google:
     uri: <%= google[:uri] %>
     options:
@@ -43,6 +52,11 @@ development:
       options:
         database: <%= blog[:database] || "personal-blog-dev" %>
         max_pool_size: <%= blog[:max_pool_size] || 10 %>
+    mixpanel:
+      uri: <%= mixpanel[:uri] || "mongodb://localhost:27017" %>
+      options:
+        database: <%= mixpanel[:database] || "personal-blog-mixpanel-dev" %>
+        max_pool_size: <%= mixpanel[:max_pool_size] || 10 %>
     google:
       uri: <%= google[:uri] || "mongodb://localhost:27017" %>
       options:
@@ -67,7 +81,9 @@ test:
           mode: :primary
         max_pool_size: 1
     # The same database, so DatabaseCleaner, which only knows the default
-    # client, still empties Google's collections between examples.
+    # client, still empties Mixpanel's and Google's collections between
+    # examples.
+    mixpanel: *test_client
     google: *test_client
   options:
     raise_not_found_error: true

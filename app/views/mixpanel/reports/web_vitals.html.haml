@@ -1,0 +1,75 @@
+- report = @report
+- before = report.previous
+- compared = !before.nil?
+- higher = CompareHelper::HIGHER_RATE_IS_BETTER
+- worse = CompareHelper::HIGHER_RATE_IS_WORSE
+-# CLS is a score rather than a time, so its change reads as one.
+- speed = ->(metric) { metric == "CLS" ? CompareHelper::Measure.new(true, :score) : CompareHelper::SLOWER_IS_WORSE }
+
+= render "mixpanel/header", title: "Web Vitals",
+  subtitle: "How fast the blog is for real readers, from their own browsers: the 75th percentile, as Google judges a page, and the share rated good, needing improvement and poor."
+
+- vitals = report.vitals
+- if vitals.all? { |vital| vital.count.zero? }
+  = render "shared/empty_state", message: "No Web Vitals in this period."
+- else
+  %dl{class: "mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3"}
+    - vitals.each do |vital|
+      = render "dashboard/tile", label: vital.metric, tile_icon: "heart-pulse", change: nil,
+        hint: "75th percentile of #{pluralize(vital.count, "reading")}; #{metric_value(vital.share("good"), :percent)} good, #{metric_value(vital.share("poor"), :percent)} poor.",
+        value: tag.span(mixpanel_vital_value(vital), class: web_vital_rating_class(vital.rating&.underscore&.to_sym))
+
+  -# The metrics are rated against their own thresholds and sent at their own rates, so only the readings add up;
+  -# the shares and p75s of all devices or pages are taken over their readings together, not summed or averaged.
+  - was_vitals = before ? before.vitals.index_by(&:metric) : {}
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "ratings", title: "Ratings", icon: "gauge"} do
+      - readings = vitals.sum(&:count)
+      = report_table([report_th("Metric"), report_th("Readings", :right), report_th("Good", :right), report_th("Needs work", :right), report_th("Poor", :right)],
+        total: mixpanel_total_row([[number_with_delimiter(readings), readings, (before.vitals.sum(&:count) if before), CompareHelper::MORE_IS_BETTER], nil, nil, nil], compared: compared)) do
+        - vitals.each do |vital|
+          - was = was_vitals[vital.metric]
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= mixpanel_event_badge(vital.metric)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(vital.count), vital.count, was&.count, CompareHelper::MORE_IS_BETTER, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(metric_value(vital.share("good"), :percent), vital.share("good"), was&.share("good"), higher, compared: compared)
+            %td{class: cell_class}
+              = mixpanel_figure(metric_value(vital.share("needs-improvement"), :percent), vital.share("needs-improvement"), was&.share("needs-improvement"), worse, compared: compared)
+            %td{class: "#{cell_class} #{"text-red-700" if vital.share("poor").to_f > 0.1}"}
+              = mixpanel_figure(metric_value(vital.share("poor"), :percent), vital.share("poor"), was&.share("poor"), worse, compared: compared)
+      = csv_footer(mixpanel_export_url("ratings"))
+    = render layout: "shared/card", locals: {id: "devices", title: "By device", icon: "cpu"} do
+      - was_devices = before ? before.vital_devices.to_h.transform_values { |list| list.index_by(&:metric) } : {}
+      = report_table([report_th("Device"), *Mixpanel::Event::WEB_VITALS.map { |metric| report_th(metric, :right) }],
+        total: mixpanel_total_row(vitals.map { |vital| [mixpanel_vital_value(vital), vital.p75, was_vitals[vital.metric]&.p75, speed.(vital.metric)] },
+          compared: compared, label: "All devices")) do
+        - report.vital_devices.each do |device, list|
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= device.humanize
+            - list.each do |vital|
+              %td{class: "#{cell_class} #{web_vital_rating_class(vital.rating&.underscore&.to_sym)}"}
+                = mixpanel_figure(mixpanel_vital_value(vital), vital.p75, was_devices.dig(device, vital.metric)&.p75, speed.(vital.metric), compared: compared)
+      = csv_footer(mixpanel_export_url("devices"))
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-3"}
+    - %w[LCP INP CLS].each do |metric|
+      = render layout: "shared/card", locals: {id: "pages-#{metric.downcase}", title: "Slowest pages: #{metric}", icon: "files"} do
+        - rows = report.vital_pages(metric)
+        - if rows.empty?
+          %p{class: empty_note_class} No page has 3 or more readings.
+        - else
+          -# Over every page, as the slowest 15 aren't the whole site, and the earlier pages whole so one outside them
+          -# isn't shown as new.
+          - vital = vitals.find { |item| item.metric == metric }
+          - was = was_vitals[metric]
+          - was_pages = before ? before.vital_pages(metric, limit: nil).to_h { |path, count, p75| [path, [count, p75]] } : {}
+          = report_table([report_th("Page"), report_th("Readings", :right), report_th("p75", :right)],
+            total: mixpanel_total_row([[number_with_delimiter(vital.count), vital.count, was&.count, CompareHelper::MORE_IS_BETTER],
+              [mixpanel_vital_value(vital), vital.p75, was&.p75, speed.(metric)]], compared: compared, label: "All pages")) do
+            - rows.each do |path, count, p75|
+              - was_count, was_p75 = was_pages[path]
+              %tr{class: table_row_class}
+                %td{class: name_cell_class}= mixpanel_page_link(path)
+                %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was_count, CompareHelper::MORE_IS_BETTER, compared: compared)
+                %td{class: cell_class}= mixpanel_figure(mixpanel_vital_value(metric, p75), p75, was_p75, speed.(metric), compared: compared)
+          = csv_footer(mixpanel_export_url("pages-#{metric.downcase}"))
