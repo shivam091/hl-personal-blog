@@ -275,6 +275,15 @@ ipinfo:
 # overrides the feed.
 blog:
   url: https://harshal-ladhe.in
+
+mailer:
+  from: ...
+  unsubscribe_secret: ...
+
+# Sends the mail.
+brevo:
+  smtp_login: ...
+  smtp_key: ...
 ```
 
 On Render, set the `RAILS_MASTER_KEY` environment variable to the contents of
