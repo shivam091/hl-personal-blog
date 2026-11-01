@@ -81,6 +81,11 @@ class PageView
   end
 
   class << self
+    # A link to a page without views would open on not found.
+    def paths_with_views(urls)
+      where(:_id.in => urls.filter_map { |url| IndexCoverage.path_of(url) }).pluck(:_id).to_set
+    end
+
     # Every page would otherwise be loaded just to add up two numbers.
     def hit_totals
       days = {"$map" => {"input" => {"$objectToArray" => {"$ifNull" => ["$botsByDay", {}]}}, "in" => "$$this.v"}}

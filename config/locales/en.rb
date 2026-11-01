@@ -45,6 +45,10 @@
           tags: "Tags",
           categories: "Categories"
         },
+        sitemap_page: {
+          url: "URL",
+          last_modified_at: "Last modified"
+        },
         tag: {
           name: "Name"
         },

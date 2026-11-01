@@ -73,6 +73,32 @@ Sessions last 12 hours, and changing the username, password or TOTP secret
 signs everyone out. See
 [app/controllers/concerns/authentication.rb](app/controllers/concerns/authentication.rb).
 
+## Sitemap pages
+
+The blog's pages (`SitemapPage`, a backend-only collection keyed on URL),
+holding only what the sitemap says: URL, last modified and when a page left
+it. Pages come from the sitemap and can't be added or edited.
+**Blog → Sitemap** lists the pages, and on its **Images** tab the images
+listed under them (`SitemapImage`), each with its own search, sorting,
+columns and CSV export.
+
+### Sitemap sync
+
+[`SitemapSyncService`](app/services/sitemap_sync_service.rb) reads the blog's
+sitemap (`/sitemap.xml` at credentials `blog.url`, following a sitemap
+index if there is one), creates a sitemap page for each new URL, and updates last modified on
+known ones. It never deletes pages that dropped out of the sitemap: it
+marks them removed, and clears that if they come back. An empty sitemap
+marks nothing, so a broken deploy can't flag every page.
+
+`bin/rails sitemap_pages:sync_sitemap` runs the sync in its own process,
+not through Active Job, because the process exits when it's done. **Sync
+sitemap** on Blog → Sitemap queues
+[`SyncSitemapJob`](app/jobs/sync_sitemap_job.rb) in the web process.
+
+A run with no pages synced and errors exits non-zero, so it shows as failed;
+the logs list each skipped URL.
+
 ## Feed entries
 
 `/feed-entries` lists everything the blog's Atom feed publishes

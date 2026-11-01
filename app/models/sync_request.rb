@@ -12,7 +12,9 @@ class SyncRequest
   # Lambdas, so a kind's job loads only when a sync is enqueued.
   KINDS = [
     Kind.new(key: "feed", section: "Feed entries", source: "Atom feed", page: :feed_entries_path,
-      enqueue: ->(request) { SyncFeedJob.perform_later(request_id: request.id.to_s) })
+      enqueue: ->(request) { SyncFeedJob.perform_later(request_id: request.id.to_s) }),
+    Kind.new(key: "sitemap", section: "Sitemap pages", source: "Blog sitemap", page: :sitemap_pages_path,
+      enqueue: ->(request) { SyncSitemapJob.perform_later(request_id: request.id.to_s) })
   ].index_by(&:key).freeze
 
   TRIGGERS = {"admin" => "Admin", "resync" => "Resync", "rake" => "Rake task", "job" => "Background job"}.freeze

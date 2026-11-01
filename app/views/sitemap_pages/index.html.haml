@@ -1,0 +1,32 @@
+= render "sitemap_pages/header", tab: "Pages"
+
+- if @pagination.total_count.zero?
+  = empty_list_state @filtering, match: "No pages match.", none: "No pages yet. Sync the sitemap."
+- else
+  - columns = @layout.visible_keys
+  = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: [@filtering, @pagination])) do
+    - @pages.each.with_index(@pagination.first_item) do |page, number|
+      - path = IndexCoverage.path_of(page.url)
+      %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - case column
+          - when "url"
+            %td{class: "max-w-xl px-3 py-2"}
+              = blog_page_link(path || page.url, (page_view_path(path) if @viewed_paths.include?(path)), live: page.url, truncate: true)
+          - when "images"
+            - count = @image_counts.fetch(page.url, 0)
+            %td{class: "px-3 py-2 text-right tabular-nums"}
+              - if count.positive?
+                = link_to number_with_delimiter(count), sitemap_images_path(SitemapImagesController::PAGE_FIELD.exact_query(page.url)),
+                  class: "underline hover:text-slate-900", aria: {label: "#{pluralize(count, "image")} on #{path || page.url}"}
+              - else
+                %span{class: "text-slate-400"} 0
+          - when "last_modified_at"
+            %td{class: muted_cell_class}= time_or_dash(page.last_modified_at)
+          - when "removed_from_sitemap_at"
+            %td{class: muted_cell_class}= time_or_dash(page.removed_from_sitemap_at)
+
+= pagination_nav @pagination, keep: [@filtering, @sorting]
+
+= turbo_frame_tag "modal"

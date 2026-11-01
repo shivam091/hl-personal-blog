@@ -1,0 +1,30 @@
+-# So both tabs read as one page.
+- content_for :title, "Sitemap #{tab.downcase}"
+- add_breadcrumb(tab, request.path)
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Sitemap
+    %p{class: subtitle_class}
+      Every page and image the blog's sitemap lists, as last synced. The sitemap is the source, so they change only by syncing it.
+    = last_sync_status("sitemap")
+  %div{class: toolbar_class}
+    = columns_button(@layout)
+    = link_to list_url(@filtering, @sorting, format: :csv), class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+    = button_to sync_sitemap_pages_path, form_class: "inline-flex",
+      class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync sitemap
+
+%nav{class: "mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 text-sm [scrollbar-width:none]", aria: {label: "Sitemap"}}
+  - [["Pages", sitemap_pages_path, SitemapPage.count], ["Images", sitemap_images_path, SitemapImage.count]].each do |label, path, count|
+    - current = label == tab
+    = link_to path, class: ["-mb-px border-b-2 px-3 py-2 whitespace-nowrap", current ? "border-slate-900 font-medium text-slate-900" : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"],
+      aria: {current: (current ? "page" : nil)} do
+      = label
+      %span{class: "ml-1 tabular-nums text-slate-400"}= number_with_delimiter(count)
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
