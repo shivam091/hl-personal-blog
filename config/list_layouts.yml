@@ -11,4 +11,23 @@
 # `period: true` marks a list read over a period, so it can open on a span,
 # comparison and exclusion of its own. `row_numbers: false` leaves numbers
 # off a list whose rows already name themselves, until they're turned on.
-shared: {}
+shared:
+  sitemap_pages:
+    label: Sitemap pages
+    route: sitemap_pages
+    sort: last_modified_at
+    tabs: SitemapPagesController::STATUS_TABS
+    columns:
+      url: {label: Page, sort: asc, required: true}
+      images: {label: Images, align: right}
+      last_modified_at: {label: Last modified, sort: desc}
+      removed_from_sitemap_at: {label: Removed, sort: desc}
+  sitemap_images:
+    label: Sitemap images
+    route: sitemap_images
+    sort: last_modified_at
+    tabs: SitemapImagesController::STATUS_TABS
+    columns:
+      url: {label: Image, sort: asc, required: true}
+      page_url: {label: Page, sort: asc}
+      last_modified_at: {label: Last modified, sort: desc}

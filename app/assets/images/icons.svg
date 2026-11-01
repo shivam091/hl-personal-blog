@@ -66,6 +66,13 @@
     <path d="M8 18h13" />
     <path d="M8 6h13" />
   </symbol>
+  <symbol id="list-tree" viewBox="0 0 24 24">
+    <path d="M21 12h-8" />
+    <path d="M21 6H8" />
+    <path d="M21 18h-8" />
+    <path d="M3 6v4c0 1.1.9 2 2 2h3" />
+    <path d="M3 10v6c0 1.1.9 2 2 2h3" />
+  </symbol>
   <symbol id="menu" viewBox="0 0 24 24">
     <path d="M4 6h16" />
     <path d="M4 12h16" />
