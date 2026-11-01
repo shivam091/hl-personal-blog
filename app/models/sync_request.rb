@@ -29,6 +29,8 @@ class SyncRequest
       page: :google_search_console_sitemaps_path,
       enqueue: ->(request) { Google::SearchConsole::SitemapSubmitJob.perform_later(request_id: request.id.to_s) }
     ),
+    Kind.new(key: "index_now", section: "IndexNow", source: "IndexNow", page: :bing_index_now_path,
+      enqueue: ->(request) { IndexNowSubmitJob.perform_later(since: request.from_date&.iso8601, request_id: request.id.to_s) }),
     Kind.new(key: "url_inspections", section: "URL inspection", source: "Search Console", page: :google_search_console_url_inspections_path,
       enqueue: ->(request) {
         Google::SearchConsole::SyncJob.perform_later(only: ["url_inspections"],

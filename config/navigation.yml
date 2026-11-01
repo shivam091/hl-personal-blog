@@ -57,6 +57,13 @@ shared:
           icon: shield
           route: google_recaptcha_scores
 
+    - label: Bing
+      icon: binoculars
+      items:
+        - label: IndexNow
+          icon: radar
+          route: bing_index_now
+
     - label: Monitoring
       icon: activity
       items:

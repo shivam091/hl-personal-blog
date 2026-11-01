@@ -90,7 +90,9 @@ button.
 sitemap (`/sitemap.xml` at credentials `blog.url`, following a sitemap
 index if there is one), creates a crawled page for each new URL, and updates last modified on
 known ones. It never changes indexed status (only Google's crawl report
-knows that) and never deletes pages that dropped out of the sitemap.
+knows that) and never deletes pages that dropped out of the sitemap: it
+marks them removed, and clears that if they come back. An empty sitemap
+marks nothing, so a broken deploy can't flag every page.
 
 `bin/rails crawled_pages:sync_sitemap` runs the sync in its own process,
 not through Active Job, because the process exits when it's done. **Sync
@@ -99,6 +101,28 @@ sitemap** on URL inspection queues
 
 A run with no pages synced and errors exits non-zero, so it shows as failed;
 the logs list each skipped URL.
+
+### IndexNow
+
+[`IndexNowSubmitService`](app/services/index_now_submit_service.rb) sends
+crawled pages to [IndexNow](https://www.indexnow.org), which passes them on
+to Bing, Yandex, Seznam, Naver and Yep. Each page keeps when IndexNow last
+accepted it, so one changed after that, or refused, is sent again. A page
+that left the sitemap is sent once too, as Bing asks to be told of removals
+and finds the 404 when it fetches it. The key
+is credentials `blog.index_now_key`, and the blog must serve it as
+`/<key>.txt`; it's checked before every submission.
+
+`bin/rails index_now:submit` sends the pages new, changed or removed since
+last accepted, in its own process like the sitemap sync.
+`bin/rails 'index_now:submit[2026-12-01]'` sends the pages changed or
+removed on or after a day, and `bin/rails 'index_now:submit[all]'` every
+page still in the sitemap. **Bing → IndexNow** lists every page with its
+status, and sends the waiting pages, those changed on or after a day, every
+page, or the ones ticked.
+
+IndexNow asks for changed pages only, so every page is best kept for when
+something went wrong.
 
 ## Feed entries
 
@@ -338,6 +362,8 @@ ipinfo:
 # overrides the feed.
 blog:
   url: https://harshal-ladhe.in
+  # IndexNow's key, public by design: the blog serves it back as /<key>.txt.
+  index_now_key: ...
 
 # Mixpanel's raw export and app APIs, through a service account
 # (Organization settings → Service accounts) with access to the project.

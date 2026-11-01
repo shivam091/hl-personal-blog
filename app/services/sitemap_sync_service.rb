@@ -4,8 +4,9 @@
 # entering them by hand. Images listed under a page (<image:loc>) are kept
 # too, as crawled images, so each can be followed in image search.
 # Indexed status is left alone: only Google's crawl report knows it. Pages
-# missing from the sitemap are kept, since a page dropping out of the
-# sitemap is worth noticing rather than silently forgetting.
+# missing from the sitemap are kept and marked removed, since a page dropping
+# out is worth noticing rather than silently forgetting, and IndexNow is to
+# be told it went.
 class SitemapSyncService
   OPEN_TIMEOUT = 5
   READ_TIMEOUT = 20
@@ -35,6 +36,7 @@ class SitemapSyncService
     entries.each do |url, lastmod, _images|
       sync_page(pages[url] || CrawledPage.new(url: url), lastmod, result)
     end
+    mark_removed(entries.map(&:first), result)
     sync_images(entries, result)
     result
   rescue Faraday::Error, Nokogiri::XML::SyntaxError => e
@@ -46,7 +48,17 @@ class SitemapSyncService
 
   def sync_page(page, lastmod, result)
     page.last_modified_at = lastmod if lastmod
+    page.removed_from_sitemap_at = nil
     save_record(page, result)
+  end
+
+  # Only once the whole sitemap was read, and never from an empty one: a
+  # broken deploy serving no URLs would otherwise mark every page removed.
+  def mark_removed(listed, result)
+    return if listed.empty?
+
+    result.updated += CrawledPage.in_sitemap.where(:url.nin => listed)
+      .update_all(removed_from_sitemap_at: Time.current).modified_count
   end
 
   # Under the first page that lists it, as a cover shared by several pages

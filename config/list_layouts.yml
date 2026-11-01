@@ -81,6 +81,16 @@ shared:
       sessions: {label: Sessions, sort: desc, align: right}
       visitors: {label: Visitors, sort: desc, align: right}
       per_session: {label: Per session, sort: desc, align: right}
+  index_now:
+    label: IndexNow
+    route: bing_index_now
+    sort: index_now_submitted_at
+    tabs: Bing::IndexNowController::STATUS_TABS
+    columns:
+      url: {label: Page, sort: asc, required: true}
+      status: {label: Status}
+      last_modified_at: {label: Last modified, sort: desc}
+      index_now_submitted_at: {label: Last accepted, sort: desc}
   recaptcha_scores:
     label: reCAPTCHA scores
     period: true

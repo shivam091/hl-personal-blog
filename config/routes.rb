@@ -93,6 +93,14 @@ Rails.application.routes.draw do
     end
   end
 
+  # IndexNow, which Google doesn't read, so it sits with Bing's pages.
+  namespace :bing do
+    resource :index_now, only: :show, path: "index-now", controller: "index_now" do
+      post :submit
+      post :submit_selected, path: "submit-selected"
+    end
+  end
+
   resources :request_logs, only: %i[index show destroy], path: "request-logs" do
     collection do
       post :clear
