@@ -1,0 +1,32 @@
+= render "sitemap_pages/header", tab: "Images"
+
+- if @pagination.total_count.zero?
+  = empty_list_state @filtering, match: "No images match.", none: "No images yet. Sync the sitemap."
+- else
+  - columns = @layout.visible_keys
+  = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: [@filtering, @pagination])) do
+    - @images.each.with_index(@pagination.first_item) do |image, number|
+      - image_url = http_url(image.url)
+      %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - case column
+          - when "url"
+            %td{class: "max-w-xl px-3 py-2"}
+              %div{class: "flex min-w-0 items-center gap-3"}
+                - if image_url
+                  = image_tag image_url, alt: "", loading: "lazy", class: "h-12 w-16 shrink-0 rounded border border-slate-200 object-cover bg-slate-50"
+                = blog_page_link(IndexCoverage.path_of(image.url) || image.url, nil, live: image.url, truncate: true)
+          - when "page_url"
+            - path = IndexCoverage.path_of(image.page_url) if image.page_url
+            %td{class: "max-w-sm px-3 py-2"}
+              - if image.page_url
+                = blog_page_link(path || image.page_url, (page_view_path(path) if @viewed_paths.include?(path)), live: image.page_url, truncate: true)
+              - else
+                —
+          - when "last_modified_at"
+            %td{class: muted_cell_class}= time_or_dash(image.last_modified_at)
+
+= pagination_nav @pagination, keep: [@filtering, @sorting]
+
+= turbo_frame_tag "modal"

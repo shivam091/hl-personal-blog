@@ -25,6 +25,12 @@ Rails.application.routes.draw do
     post :sync, on: :collection
   end
 
+  # Under the pages' path, so the menu's one link stays current on both tabs.
+  get "sitemap-pages/images", to: "sitemap_images#index", as: :sitemap_images
+  resources :sitemap_pages, only: :index, path: "sitemap-pages" do
+    post :sync, on: :collection
+  end
+
   resources :request_logs, only: %i[index show destroy], path: "request-logs" do
     collection do
       post :clear
