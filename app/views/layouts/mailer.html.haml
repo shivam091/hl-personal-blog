@@ -1,6 +1,6 @@
 !!!
 -# Tables and inline styles, since that's all most mail clients render.
-- home = blog_url || "#"
+- home = @home_url || blog_url || "#"
 %html{lang: "en"}
   %head
     %meta{"http-equiv" => "Content-Type", content: "text/html; charset=utf-8"}
@@ -60,4 +60,13 @@
                     = label
             %tr
               %td{style: "padding:8px 24px 0;text-align:center;font-size:13px;line-height:1.7;color:#64748b;"}
+                -# Why the reader got the mail, which inbox providers expect
+                -# of anything that looks like bulk mail.
+                - if content_for?(:footer_note)
+                  %p{style: "margin:0;"}= yield(:footer_note)
+                - if @unsubscribe_url
+                  %p{style: "margin:4px 0 0;"}
+                    Don't want these any more?
+                    %a{href: @unsubscribe_url, style: "color:#4f46e5;text-decoration:underline;"}
+                      Unsubscribe
                 %p{style: "margin:12px 0 0;color:#94a3b8;"} © #{Date.current.year} #{blog_name}
