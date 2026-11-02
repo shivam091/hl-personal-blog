@@ -58,6 +58,18 @@ RSpec.describe "Feed entries", type: :request do
       expect(listed_urls).to eq(%w[https://example.com/tutorial/canvas])
     end
 
+    it "charts delivered and undelivered emails for finished sends, oldest first" do
+      entries
+      FeedEntry.find("https://example.com/post/grid").set(notified_at: 2.days.ago, notified_count: 8,
+        notification_failures: [{"email" => "a@example.com"}, {"email" => "b@example.com"}])
+      FeedEntry.find("https://example.com/tutorial/canvas").set(notified_at: 1.day.ago, notified_count: 10)
+
+      get feed_entries_path
+
+      tips = Nokogiri::HTML5(response.body).css("#deliveries ~ div g[data-tip]").map { |bar| JSON.parse(bar["data-tip"]) }
+      expect(tips.map { |tip| [tip["title"], tip["rows"].map { |row| row["value"] }] }).to eq([["Entry grid", %w[8 2]], ["Entry canvas", %w[10 0]]])
+    end
+
     it "offers no way to add, edit, delete, or import entries" do
       entries
 

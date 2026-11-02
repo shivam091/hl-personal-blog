@@ -19,6 +19,21 @@ module FeedEntriesHelper
     entry.thumbnail_url if entry.thumbnail_url.to_s.match?(%r{\Ahttps?://}i)
   end
 
+  # The count is only set once the send finishes, so until then it's still
+  # going out.
+  def notification_summary(entry)
+    sent = entry.notified_count ? "Sent to #{pluralize(entry.notified_count, "subscriber")}" : "Sending to subscribers"
+    sent += ", #{entry.notification_failures.size} failed" if entry.notified_count && entry.notification_failures.present?
+    "#{sent} on #{l(entry.notified_at)}"
+  end
+
+  def notified_entries_chart(entries)
+    stacked_chart(entries.map { |entry| entry.notified_at.to_date },
+      [ChartsHelper::Series.new(name: "Delivered", values: entries.map(&:notified_count), color: ChartsHelper::SHARE_COLORS[0]),
+       ChartsHelper::Series.new(name: "Undelivered", values: entries.map { |entry| entry.notification_failures.size }, color: ChartsHelper::SHARE_COLORS[1])],
+      titles: entries.map(&:name), x_title: "Sent", y_title: "Emails", label: "Subscriber emails delivered and undelivered for each entry sent")
+  end
+
   private
 
   def feed_entry_chips(names, filter, colors)
