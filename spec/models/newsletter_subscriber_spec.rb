@@ -39,4 +39,19 @@ RSpec.describe NewsletterSubscriber, type: :model do
   it "declares no indexes" do
     expect(described_class.index_specifications).to be_empty
   end
+
+  describe "unsubscribe tokens" do
+    before do
+      allow(Rails.application.credentials).to receive(:dig).and_call_original
+      allow(Rails.application.credentials).to receive(:dig).with(:mailer, :unsubscribe_secret) { "test-secret" }
+    end
+
+    # Known answer, computed with openssl, so a change here breaks every
+    # unsubscribe link.
+    it "signs the id with HMAC-SHA256, as the frontend does" do
+      subscriber = NewsletterSubscriber.new(id: BSON::ObjectId.from_string("6ad31427c50919df4939bdb8"))
+
+      expect(subscriber.unsubscribe_token).to eq("6ad31427c50919df4939bdb8.4c1f4fec86e48af78ce324ee635502d84676151dd50e85b3ecf93dbef7e3e24b")
+    end
+  end
 end
