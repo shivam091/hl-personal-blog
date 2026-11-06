@@ -6,6 +6,7 @@ module Mixpanel
   # a relative one stays on the blog and a mailto or bare host can't be
   # opened or checked.
   class OutboundLinks
+    Click = Struct.new(:url, :page_path, :session_id, :visitor_id, :time, keyword_init: true)
     URL_PROPS = %w[href destination link_url url].freeze
 
     class << self
@@ -27,6 +28,19 @@ module Mixpanel
         host.present? && host != Blog.host&.delete_prefix("www.")
       rescue URI::InvalidURIError
         false
+      end
+    end
+
+    def initialize(events)
+      @events = events
+    end
+
+    def clicks
+      @clicks ||= @events.filter_map do |event|
+        url = self.class.url_of(event)
+        next unless url
+
+        Click.new(url: url, page_path: event.path, session_id: event.session_id, visitor_id: event.device_id || event.distinct_id, time: event.time)
       end
     end
   end
