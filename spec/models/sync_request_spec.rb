@@ -148,3 +148,37 @@ RSpec.describe SyncRequest do
     expect(described_class.new(kind: "posts", status: "nope")).not_to be_valid
   end
 end
+
+RSpec.describe SyncRequest, "with the kinds it ships with" do
+  it "queues a range of days for a daily report" do
+    request = described_class.enqueue("search_console_performance", from_date: Date.new(2026, 10, 1), to_date: Date.new(2026, 10, 10))
+
+    expect(request).to have_attributes(status: "queued", trigger: "admin", days: 10)
+    expect(Google::SearchConsole::SyncJob).to have_been_enqueued.with(10, "2026-10-10", only: ["performance"], request_id: request.id.to_s)
+  end
+
+  it "resyncs the same batch of URL inspections" do
+    original = described_class.create!(
+      kind: "url_inspections",
+      trigger: "rake",
+      status: "failed",
+      limit: 25
+    )
+
+    resync = original.resync
+
+    expect(resync).to have_attributes(kind: "url_inspections", trigger: "resync", limit: 25)
+    expect(Google::SearchConsole::SyncJob).to have_been_enqueued.with(only: ["url_inspections"], limit: 25, request_id: resync.id.to_s)
+  end
+
+  it "still lists the runs of a kind since dropped, without offering to run it again" do
+    request = described_class.new(
+      kind: "image_inspections",
+      trigger: "rake",
+      status: "succeeded"
+    )
+
+    expect(request).to have_attributes(retired?: true, section: "Image inspections", source: "No longer synced")
+    expect(described_class.new(kind: "url_inspections").retired?).to be(false)
+  end
+end

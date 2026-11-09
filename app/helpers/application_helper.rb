@@ -7,6 +7,15 @@ module ApplicationHelper
     url_for(states.compact.map(&:query).reduce({}, :merge).merge(overrides).compact)
   end
 
+  # In a new tab, so the report here stays open to read against it.
+  def open_in_button(label, url)
+    return unless url
+
+    link_to url, target: "_blank", rel: "noopener", class: outline_button_class do
+      safe_join([label, icon("external-link", size: 14)])
+    end
+  end
+
   # The first keeps the plain name, so it can still be linked to and found by it.
   def unique_dom_id(name)
     @dom_ids ||= Hash.new(0)
@@ -100,5 +109,9 @@ module ApplicationHelper
     else
       value.to_s
     end
+  end
+
+  def yes_no(value)
+    value ? "Yes" : "No"
   end
 end

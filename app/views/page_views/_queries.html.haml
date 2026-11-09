@@ -1,0 +1,9 @@
+- if queries.empty?
+  %p{class: empty_note_class}= empty
+- else
+  = report_table([report_th("Query"), *metrics.map { |metric| report_th(metric.field == :position ? "Position" : metric.label, title: metric.hint) }]) do
+    - queries.each do |row|
+      %tr{class: table_row_class}
+        %td{class: name_cell_class}= row[:query]
+        - metrics.each do |metric|
+          %td{class: cell_class}= metric_value(row.value(metric.field), metric.format)

@@ -17,6 +17,7 @@ class ListLayout < ScreenLayout
   def initialize(key, definition, setting = nil)
     super
     @default_sort = definition[:sort].to_s
+    @tabbed = definition.key?(:columns_from)
     @paged = definition[:paged] != false
     @row_numbers = definition[:row_numbers] != false
     @default_per_page = definition[:per_page].presence_in(Pagination::DEFAULT_PER_PAGE_OPTIONS) ||
@@ -37,7 +38,19 @@ class ListLayout < ScreenLayout
     @paged
   end
 
+  # A report's tabs hold different figures, days in one and queries in another, so no one sort suits
+  # them all unless it's chosen.
+  def sorted_by_tab?
+    @tabbed && !sortable_column(setting&.sort)
+  end
+
+  def tabbed?
+    @tabbed
+  end
+
   def default_sort
+    return if sorted_by_tab?
+
     column = sortable_column(setting&.sort) ||
                sortable_column(@default_sort) ||
                sortable_columns.first
@@ -98,8 +111,14 @@ class ListLayout < ScreenLayout
 
   private
 
+  # A report's figures are defined beside its breakdowns, so the file names
+  # the report rather than repeating them.
   def item_definitions(definition)
-    definition.fetch(:columns)
+    if definition[:columns_from]
+      definition[:columns_from].constantize.layout_columns
+    else
+      definition.fetch(:columns)
+    end
   end
 
   def build_item(key, column)
@@ -119,9 +138,10 @@ class ListLayout < ScreenLayout
   end
 
   def own_choices(choices)
+    sort = choices[:sort].to_s.presence_in(sortable_columns.map(&:key))
     {
-      sort: choices[:sort].to_s.presence_in(sortable_columns.map(&:key)),
-      direction: choices[:direction].to_s.presence_in(Sorting::DIRECTIONS),
+      sort: sort,
+      direction: (choices[:direction].to_s.presence_in(Sorting::DIRECTIONS) if sort),
       per_page: (choices[:per_page].to_i.presence_in(Pagination::DEFAULT_PER_PAGE_OPTIONS) if paged?),
       tab: choices[:tab].to_s.presence_in(Array(tabs&.choices&.keys)),
       density: choices[:density].to_s.presence_in(DENSITIES) || DENSITIES.first,
@@ -131,7 +151,7 @@ class ListLayout < ScreenLayout
   end
 
   def own_defaults
-    column = sortable_column(@default_sort) || sortable_columns.first
+    column = sortable_column(@default_sort) || sortable_columns.first unless @tabbed
     {
       sort: column&.key,
       direction: column&.sort,

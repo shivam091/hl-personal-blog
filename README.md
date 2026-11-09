@@ -1,7 +1,7 @@
 # Personal Blog
 
 Rails 8 backend for the blog: serves the blog's content API and pulls in
-external data for an admin dashboard. Full-stack app
+external data from Google's APIs for an admin dashboard. Full-stack app
 (HAML views, Hotwire/Turbo + Stimulus, Tailwind CSS).
 
 ## Stack
@@ -9,8 +9,10 @@ external data for an admin dashboard. Full-stack app
 - Ruby 4.0 ([.ruby-version](.ruby-version)), Rails 8.1
 - **Mongoid / MongoDB Atlas** — the only datastore: the blog's one live
   database (credentials `mongodb.blog`), shared with the blog frontend.
-  See [config/mongoid.yml](config/mongoid.yml). No Active Record, so no
-  Active Storage, Action Cable, or Solid Queue/Cache/Cable.
+  The copies of Google's data live on a database of their own, so they don't
+  use up the live one's storage. See [config/mongoid.yml](config/mongoid.yml).
+  No Active Record, so no Active Storage, Action Cable, or Solid
+  Queue/Cache/Cable.
 - **Active Job** with the in-process `:async` adapter (see
   [Background jobs](#background-jobs))
 - **HAML** instead of ERB (`haml-rails`)
@@ -76,10 +78,15 @@ signs everyone out. See
 
 The blog's pages (`SitemapPage`, a backend-only collection keyed on URL),
 holding only what the sitemap says: URL, last modified and when a page left
-it. Pages come from the sitemap and can't be added or edited.
+it. Google's figures for a page live in its own database, linked by page:
+its URL inspection and index request. Pages come from the sitemap and
+can't be added or edited; whether one is indexed follows its latest URL
+inspection.
 **Blog → Sitemap** lists the pages, and on its **Images** tab the images
 listed under them (`SitemapImage`), each with its own search, sorting,
-columns and CSV export.
+columns and CSV export. URL inspection shows every page with Google's
+verdict, and lists the pages not inspected yet with an **Inspect URL now**
+button.
 
 ### Sitemap sync
 
@@ -150,6 +157,16 @@ credentials. **Sync feed** on the list queues
 Active Job, because the process exits when it's done. A run with no entries
 synced and errors exits non-zero, so it shows as failed; the logs list each
 skipped entry.
+
+When **Sync feed** brings in a new entry, it also submits the sitemap to
+Search Console and inspects new entries.
+
+## Domain move
+
+The blog moved from harshal-ladhe.vercel.app on 5 December 2026. Views and
+Search Console figures from before then are kept with the rest, under the new
+address, so pick a period from that day on to see the new domain alone. Google
+keeps finding the old address for a while, but only the new one is synced.
 
 ## Request logs
 
@@ -258,6 +275,12 @@ mongodb:
     database: personal-blog
     # auth_source: admin       # optional, defaults shown
     # max_pool_size: 10
+  # Google's copies, on a database of their own such as on a second free
+  # cluster. Same optional keys as blog; the database defaults to the name
+  # here (personal-blog-<name>-dev in development). bin/copy-db-to-dev,
+  # bin/dump-db and bin/restore-db follow them.
+  google:
+    uri: mongodb+srv://user:password@cluster.mongodb.net
 
 admin:
   username: ...
@@ -274,11 +297,17 @@ ipinfo:
     - https://ipinfo.io/%{ip}/json
     - https://api.ipinfo.io/lite/%{ip}
 
-# The blog's address. Its Atom feed and logo, and the links to it
+# The blog's address. Its sitemap, Atom feed and logo, and the links to it
 # in mail and on pages here, are all taken from it. ATOM_FEED_URL still
 # overrides the feed.
 blog:
   url: https://harshal-ladhe.in
+
+# A service account with access to the Search Console property.
+google:
+  client_email: ...
+  private_key: ...
+  search_console_site: ...
 
 mailer:
   from: ...
@@ -294,6 +323,9 @@ On Render, set the `RAILS_MASTER_KEY` environment variable to the contents of
 `config/credentials/production.key`; no other secret env vars are needed.
 Tests don't need a key: they use a local mongod and stub the admin login
 and the blog's address.
+
+Each service class has setup instructions (what credential to generate,
+where to grant access) in its file header.
 
 ## Tests
 

@@ -94,4 +94,19 @@ module PageStatsHelper
       ]
     ]
   end
+
+  def page_search_measures(daily, metrics = google_search_metrics)
+    metrics.select { |metric| daily.key?(metric.field) }.map do |metric|
+      ChartsHelper::Measure.new(
+        name: metric.label,
+        values: daily.fetch(metric.field),
+        color: metric.color,
+        dashed: metric.format != :count,
+        inverted: metric.lower_is_better,
+        whole: metric.format == :count,
+        tick: ->(value) { axis_value(value, metric.format) },
+        reading: ->(value) { metric_value(value, metric.format) }
+      )
+    end
+  end
 end

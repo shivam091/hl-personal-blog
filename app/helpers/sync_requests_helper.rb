@@ -26,6 +26,10 @@ module SyncRequestsHelper
       "#{l(sync_request.from_date)} – #{l(sync_request.to_date)} (#{pluralize(sync_request.days, "day")})"
     elsif sync_request.limit
       "Next #{pluralize(sync_request.limit, "page")}"
+    elsif sync_request.kind == "url_inspections"
+      "New entries not indexed yet"
+    elsif sync_request.kind.end_with?("sitemap_submission")
+      "The blog's sitemap"
     else
       "Everything #{sync_request.source} holds"
     end
