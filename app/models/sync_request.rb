@@ -35,6 +35,46 @@ class SyncRequest
       enqueue: ->(request) {
         SyncSitemapJob.perform_later(request_id: request.id.to_s)
       }
+    ),
+    Kind.new(
+      key: "search_console_performance",
+      section: "Google search performance",
+      source: "Search Console",
+      page: :google_search_console_performance_path,
+      enqueue: ->(request) {
+        Google::SearchConsole::SyncJob.perform_later(request.days, request.to_date.iso8601, only: ["performance"], request_id: request.id.to_s)
+      }
+    ),
+    Kind.new(
+      key: "search_console_sitemaps",
+      section: "Google sitemaps",
+      source: "Search Console",
+      page: :google_search_console_sitemaps_path,
+      enqueue: ->(request) {
+        Google::SearchConsole::SyncJob.perform_later(only: ["sitemaps"], request_id: request.id.to_s)
+      }
+    ),
+    Kind.new(
+      key: "sitemap_submission",
+      section: "Google sitemap submission",
+      source: "Search Console",
+      page: :google_search_console_sitemaps_path,
+      enqueue: ->(request) {
+        Google::SearchConsole::SitemapSubmitJob.perform_later(request_id: request.id.to_s)
+      }
+    ),
+    Kind.new(
+      key: "url_inspections",
+      section: "Google URL inspection",
+      source: "Search Console",
+      page: :google_search_console_url_inspections_path,
+      enqueue: ->(request) {
+        Google::SearchConsole::SyncJob.perform_later(
+          only: ["url_inspections"],
+          limit: request.limit,
+          request_id: request.id.to_s
+        )
+      }
     )
   ].index_by(&:key).freeze
 
@@ -145,8 +185,20 @@ class SyncRequest
     self.class.enqueue(kind, trigger: "resync", from_date: from_date, to_date: to_date, limit: limit)
   end
 
+  # A kind since dropped has no entry left, but its past runs are still listed.
   def kind_info
-    KINDS.fetch(kind)
+    KINDS.fetch(kind) do
+      Kind.new(
+        key: kind,
+        section: kind.to_s.humanize,
+        source: "No longer synced",
+        page: :sync_requests_path
+      )
+    end
+  end
+
+  def retired?
+    !KINDS.key?(kind)
   end
 
   def section

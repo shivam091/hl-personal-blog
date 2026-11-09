@@ -1,0 +1,64 @@
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class}= title
+    -# The page's own line, then the tab's, so each tab says what it splits the figures by.
+    %p{class: subtitle_class}= safe_join([description, @breakdown.description].compact, " ")
+    = last_sync_status(sync_kind)
+  %div{class: toolbar_class}
+    = columns_button(@layout) if @layout
+    = render "shared/export_menu", exports: report_exports
+    = local_assigns[:actions]
+    -# A source that takes no range of days passes a plain button instead.
+    = local_assigns.fetch(:sync) { render "shared/sync_dialog", **sync_dialog_locals }
+
+- add_breadcrumb(@breakdown.label, url_for(action: :index, breakdown: @breakdown.key, **breakdown_query))
+%nav{class: "mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 text-sm [scrollbar-width:none]", aria: {label: "Breakdown"}}
+  - report_breakdowns.reject(&:parent).each do |breakdown|
+    - current = breakdown == @breakdown || breakdown.key == @breakdown.parent
+    = link_to breakdown.label, url_for(action: :index, breakdown: breakdown.key, **breakdown_query),
+      class: ["-mb-px border-b-2 px-3 py-2 whitespace-nowrap", current ? "border-slate-900 font-medium text-slate-900" : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"],
+      aria: {current: (current ? "page" : nil)}
+
+- if @breakdown.note
+  %p{class: "mb-4 flex items-start gap-2 text-sm text-slate-500"}
+    = icon("info", size: 16, class: "mt-0.5 shrink-0 text-slate-400")
+    %span= @breakdown.note
+
+- kept = [@chart&.plotting, @trend&.selection, @row_filter]
+= render "shared/period", period: @period, keep: [@filtering, @sorting, @pagination, *kept]
+= render "shared/period_notes", notes: [@breakdown.caution]
+= search_panel @filtering, keep: [@period, @sorting, @pagination, *kept]
+= filter_tabs(@filtering, counts: @tab_counts, keep: [@period, @sorting, @pagination, *kept]) if @filtering.tabs
+
+- figures = {metrics: figure_metrics, totals: @totals, previous_totals: @previous_totals, previous_period: @period.previous}
+- if @trend
+  = render "shared/trend", trend: @trend, **figures
+- else
+  = render "shared/totals", **figures
+= local_assigns[:extra]
+
+- if !unanswerable_search && (@row_filter.any? || @pagination.total_count.positive?)
+  - filter = {row_filter: @row_filter, keep: [@period, @filtering, @sorting, @chart&.plotting, @trend&.selection]}
+  %div{class: "contents", data: {trend_region: "filter"}}= render "shared/row_filter", **filter
+  - if table_follows_trend?
+    = trend_full(:filter, html: render("shared/row_filter", **filter, columns: every_row_filter_column))
+
+- if unanswerable_search
+  = render "shared/empty_state", icon: "search", message: unanswerable_search
+- elsif @pagination.total_count.zero? && empty_rows_message
+  = render "shared/empty_state", icon: "inbox", message: empty_rows_message
+- elsif @pagination.total_count.zero? && @row_filter.any?
+  = render "shared/empty_state", icon: "list-filter", message: "No #{@breakdown.label.downcase} in #{@period} match the row filters."
+- elsif @pagination.total_count.zero?
+  = empty_list_state @filtering, match: "Nothing matches in #{@period}.",
+    none: "No figures for #{@period}. Sync to fetch them from #{local_assigns.fetch(:source, "Google")}."
+- else
+  = render "shared/breakdown_charts", chart: @chart, headings: @breakdown.headings, total: @totals.value(@chart.metric.field), unsettled: unsettled_from if @chart
+  %div{class: "contents", data: {trend_region: "table"}}
+    = render "shared/report_table", columns: table_columns, kept: kept
+  - if table_follows_trend?
+    = trend_full(:table, html: render("shared/report_table", columns: table_columns(laid_out_metrics), kept: kept))
+
+= pagination_nav @pagination, keep: [@period, @filtering, @sorting, *kept]
+
+= turbo_frame_tag "modal"

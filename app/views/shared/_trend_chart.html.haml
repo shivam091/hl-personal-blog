@@ -1,0 +1,7 @@
+= measures_chart(trend.dates, measures, label: "#{measures.map(&:name).to_sentence} per #{trend.per}, each on its own scale", per: trend.per.to_sym,
+  unsettled: unsettled_from, settle_keys: controller_path.start_with?("google/search_console/"),
+  previous_keys: trend.previous_dates, spanning: every.flat_map { |measure| [measure.values, measure.previous].compact })
+- if trend.previous
+  %p{class: "mt-2 flex items-center justify-end gap-1.5 text-xs text-slate-500"}
+    %span{class: "w-4 border-t-2 border-dotted border-slate-400", aria: {hidden: "true"}}
+    Dotted: #{@period.previous}, lined up under these dates

@@ -52,6 +52,16 @@ class GroupedScope
     with(limit: count)
   end
 
+  # Matched against each group's sums rather than the stored days, so a
+  # figure is judged over the whole period, as the row shows it.
+  def having(selector)
+    if selector.present?
+      with(having: @stages.fetch(:having, {}).merge(selector))
+    else
+      self
+    end
+  end
+
   def count
     result = aggregate([*grouping, {"$count" => "count"}]).first
     result ? result["count"] : 0
@@ -148,7 +158,8 @@ class GroupedScope
       },
       # Flattened, so the keys sort and read like any other field.
       {"$addFields" => @keys.to_h { |key| [key.to_s, "$_id.#{key}"] }.merge(@derived)},
-      {"$project" => {"_id" => 0}}
+      {"$project" => {"_id" => 0}},
+      *([{"$match" => @stages[:having]}] if @stages[:having])
     ]
   end
 
