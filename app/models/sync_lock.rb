@@ -7,8 +7,8 @@
 class SyncLock
   include Mongoid::Document
 
-  # Longer than any sync takes, so a lock left by a crashed process doesn't
-  # block syncing for good.
+  # Longer than most syncs take (the slowest ask for more), so a lock left by
+  # a crashed process doesn't block syncing for good.
   TTL = 1.hour
 
   field :_id, type: String, overwrite: true

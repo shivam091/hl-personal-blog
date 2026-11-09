@@ -23,6 +23,15 @@ module MetricsHelper
     number_with_delimiter(value.to_i) if format == :count && value.to_i >= ChartsHelper::SHORT_FROM
   end
 
+  # Shorter than a figure in full, since an axis label has a narrow column.
+  def axis_value(value, format)
+    case format
+    when :count then compact_number(value)
+    when :percent, :rate then number_to_percentage(value * 100, precision: 2, strip_insignificant_zeros: true)
+    else number_with_precision(value, precision: 1, strip_insignificant_zeros: true)
+    end
+  end
+
   def share_of_total(value, total)
     return if total.to_f.zero?
 

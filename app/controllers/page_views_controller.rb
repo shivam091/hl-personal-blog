@@ -10,6 +10,7 @@ class PageViewsController < ApplicationController
       label: "URL contains",
       placeholder: "e.g. /post/ or css-grid"
     ),
+    Filtering::FeedEntries.new,
     # All time, so a page bots only hit outside the period is still found.
     Filtering::Condition.new(
       :bots,
@@ -61,9 +62,11 @@ class PageViewsController < ApplicationController
     @period = Period.new(params)
     @granularity = ChartGranularity.new(params, period: @period)
     @page_like = PageLike.where(_id: @page_view.slug).first
+    @search = Google::SearchConsole::Summary.new(@period)
     # Stored as full URLs, so they're matched on the path whatever the host.
     same_path = /\Ahttps?:\/\/[^\/]+#{Regexp.escape(@page_view.slug == "/" ? "" : @page_view.slug)}\/?\z/
     @feed_entry = FeedEntry.where(_id: same_path).first
+    @sitemap_page = SitemapPage.where(url: same_path).first
     @launch_curve = LaunchCurve.new(@page_view, @feed_entry) if @feed_entry
     @like_rates = {
       "This page" => like_rate(@page_like&.like_count.to_i, @page_view.visitor_count),

@@ -2,6 +2,8 @@
 
 # Apart from ListLayoutsHelper, as a screen without rows needs these too.
 module ScreenLayoutsHelper
+  SORT_BY_TAB = "Each tab's own"
+
   def columns_button(layout)
     link_to edit_screen_layout_path(layout.key), data: {turbo_frame: "modal"},
       title: "Choose, order and sort this list's columns",
@@ -11,6 +13,8 @@ module ScreenLayoutsHelper
   end
 
   def sort_summary(layout)
+    return SORT_BY_TAB if layout.sorted_by_tab?
+
     key, direction = layout.default_sort
     column = layout.sortable_columns.find { |candidate| candidate.key == key }
     return "Unsorted" unless column
@@ -36,7 +40,10 @@ module ScreenLayoutsHelper
   end
 
   def layout_sort_options(layout)
-    layout.sortable_columns.map { |column| [column.label, column.key] }
+    [
+      *([[SORT_BY_TAB, ""]] if layout.tabbed?),
+      *layout.sortable_columns.map { |column| [column.label, column.key] }
+    ]
   end
 
   # The picker's own choices, so a screen opens on any of them; a custom
