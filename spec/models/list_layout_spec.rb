@@ -127,10 +127,27 @@ RSpec.describe ListLayout do
     end
   end
 
+  it "leaves each of a report's tabs its own sort until one is chosen, whatever else is saved" do
+    report = ListLayout.find("search_console_performance")
+    file_order = keys(report.columns)
+    expect(report.default_sort).to be_nil
+
+    report.save(shown: %w[breakdown clicks impressions position], hidden: %w[ctr], sort: "", direction: "desc")
+    expect(ListLayout.find("search_console_performance")).to have_attributes(customized?: true, default_sort: nil)
+
+    report.save(shown: file_order, sort: "clicks", direction: "desc")
+    expect(ListLayout.find("search_console_performance").default_sort).to eq(%w[clicks desc])
+
+    report.save(shown: file_order, sort: "", direction: "desc", per_page: "25")
+    expect(ScreenSetting.count).to eq(0)
+  end
+
   it "defines every list against a real route, with a sortable default" do
     ListLayout.all.each do |list|
       expect(Rails.application.routes.url_helpers).to respond_to(:"#{list.route}_path"), "no route named #{list.route}"
-      expect(list.sortable_columns.map(&:key)).to include(list.default_sort.first) if list.sortable?
+      if list.sortable? && !list.tabbed?
+        expect(list.sortable_columns.map(&:key)).to include(list.default_sort.first)
+      end
       expect(list.columns.select(&:required)).to be_present, "#{list.key} has no required column"
     end
   end
