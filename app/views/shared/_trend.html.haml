@@ -1,0 +1,39 @@
+- selection = trend.selection
+- metrics = metrics.select(&:color)
+%section{class: "mb-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm", aria: {label: "Figures over time"}}
+  %dl{class: "grid grid-cols-2 sm:grid-cols-4", data: {controller: "trend-metrics", trend_metrics_usual_value: selection.available.first(2).join(","),
+    trend_metrics_base_value: url_for(action: :index, breakdown: nil, only_path: true)}}
+    - metrics.each do |metric|
+      -# The label covers the whole tile, so the hint is lifted above it to stay
+      -# clickable.
+      %div{class: "group relative border-t-4 border-(--metric) px-4 py-3 has-checked:bg-(--metric) has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-slate-900",
+        style: "--metric: #{metric.color}"}
+        %dt{class: "flex items-center gap-1.5 text-xs font-medium text-slate-600 group-has-checked:text-white"}
+          = check_box_tag "trend[]", metric.field, selection.fields.include?(metric.field), id: "trend-#{metric.field}",
+            class: "size-3.5 rounded border-slate-400 accent-white focus-visible:outline-none",
+            data: {trend_metrics_target: "box", action: "trend-metrics#change"}
+          - tile_label = metric.tile_label || metric.label
+          -# So the words themselves, not the font's line box, centre on the
+          -# checkbox, as a phone's font metrics set them higher in the box.
+          = label_tag "trend-#{metric.field}", tile_label, class: "cursor-pointer [text-box:trim-both_cap_alphabetic] after:absolute after:inset-0"
+          = render("shared/hint", label: tile_label, text: metric.hint, class: "relative group-has-checked:text-white/80 group-has-checked:hover:text-white group-has-checked:focus-visible:outline-white") if metric.hint
+        %dd{class: "mt-1 text-2xl font-semibold tabular-nums text-(--metric) group-has-checked:text-white"}= metric_value(totals.value(metric.field), metric.format)
+        -# On a white chip, so the change keeps its own colour on any tile.
+        - if comparing?
+          %dd{class: "mt-1 inline-flex rounded bg-white px-1.5 py-0.5 text-xs", title: "Compared with #{previous_period}"}
+            = metric_change(totals.value(metric.field), previous_totals&.value(metric.field), metric)
+  %div{class: "border-t border-slate-200 px-4 py-3"}
+    -# Hours are stored for a few days only, so there's nothing to group.
+    - unless trend.per == "hour"
+      %div{class: "mb-2 flex justify-end"}
+        = chart_granularity_picker(selection, "the figures", "trend-by", param: :trend_by, least: selection.least)
+    - measures = trend_measures(trend, metrics)
+    - if trend.dates.empty?
+      %p{class: "py-10 text-center text-sm text-slate-500"} These figures come a week at a time, and none is dated in this period.
+    - else
+      - every = trend_measures(trend, metrics, fields: trend.selection.available)
+      - empty = tag.p("Tick a figure above to chart it.", class: "py-10 text-center text-sm text-slate-500")
+      %div{data: {trend_region: "chart"}}
+        = measures.any? ? render("shared/trend_chart", trend: trend, measures: measures, every: every) : empty
+      = trend_full(:chart, html: redrawn_chart { render("shared/trend_chart", trend: trend, measures: every, every: every) }, empty: empty,
+        axes: measure_axes(every), names: every.to_h { |measure| [measure.key, measure.name] })

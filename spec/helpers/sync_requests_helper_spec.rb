@@ -35,4 +35,8 @@ RSpec.describe SyncRequestsHelper, type: :helper do
     expect(helper.sync_scope(SyncRequest.new(kind: "pages", limit: 100))).to eq("Next 100 pages")
     expect(helper.sync_scope(SyncRequest.new(kind: "posts"))).to eq("Everything Blog feed holds")
   end
+
+  it "says what a run that asks for no dates or count really did" do
+    expect(helper.sync_scope(SyncRequest.new(kind: "url_inspections"))).to eq("New entries not indexed yet")
+  end
 end
