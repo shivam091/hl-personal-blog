@@ -13,10 +13,25 @@ RSpec.describe "Icons", type: :request do
 
   # A missing symbol renders as blank space, with no error anywhere.
   it "only uses icons the sprite has" do
-    get feed_entries_path
+    indexed = CrawledPage.create!(url: "https://example.com/a", last_modified_at: Time.utc(2026, 7, 5))
+    Google::SearchConsole::UrlInspection.create!(crawled_page: indexed, verdict: "PASS")
+    CrawledPage.create!(url: "https://example.com/b", last_modified_at: Time.utc(2026, 7, 5))
+
+    get google_search_console_url_inspections_path
 
     used = Nokogiri::HTML5(response.body).css("svg use").map { |use| use["href"].split("#").last }
     expect(used).not_to be_empty
     expect(used.uniq - symbols).to be_empty
+  end
+
+  it "shows table controls as icons only, still named for screen readers" do
+    page = CrawledPage.create!(url: "https://example.com/a", last_modified_at: Time.utc(2026, 7, 5))
+
+    get google_search_console_url_inspections_path
+
+    row = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=not-inspected] tbody tr")
+    inspect = row.at_css("form[action='#{inspect_url_crawled_page_path(page)}'] button")
+    expect(inspect.text.strip).to be_empty
+    expect(inspect["aria-label"]).to eq("Inspect #{page.url} now")
   end
 end

@@ -41,6 +41,15 @@ RSpec.describe GroupedScope do
     expect(grouped(ListSpecDocument.where(url: "none")).totals.clicks).to eq(0)
   end
 
+  it "narrows the groups by their sums, counting only those, while the totals keep every group" do
+    scope = grouped.having("clicks" => {"$gte" => 5}).order("url" => "asc")
+
+    expect(scope.map { |row| row[:url] }).to eq(%w[a b])
+    expect(scope.count).to eq(2)
+    expect(scope.totals.clicks).to eq(13)
+    expect(grouped.having({}).count).to eq(3)
+  end
+
   it "pages through Sorting and Pagination like any list" do
     sorting = Sorting.new({sort: "clicks", direction: "desc"}, columns: {"clicks" => "desc"}, tiebreaker: :url)
     pagination = Pagination.new(sorting.apply(grouped), {page: 2}, per_page_options: [2])

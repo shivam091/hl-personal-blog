@@ -1,0 +1,77 @@
+- content_for :title, "Image search"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Image search
+    %p{class: subtitle_class}
+      Each image in the blog's sitemap, with how its page did in Google Images and whether that page is indexed.
+    = last_sync_status("search_console_performance", label: "Search performance")
+    = last_sync_status("url_inspections", label: "URL inspections", id: "last-inspection-sync")
+    = last_sync_status("sitemap", label: "Sitemap", id: "last-sitemap-sync")
+  %div{class: toolbar_class}
+    = open_in_button("Open in Search Console", search_console_url("performance/search-analytics"))
+    = columns_button(@layout)
+    = link_to list_url(@period, @filtering, @sorting, format: :csv),
+      class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+
+= render "google/shared/period", period: @period, keep: [@filtering, @sorting]
+= search_panel @filtering, keep: [@period, @sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@period, @sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = empty_list_state @filtering, match: "No images match.", none: "No images yet. They come from the blog's sitemap."
+- else
+  %p{class: "mb-3 text-sm text-slate-600"}
+    Google counts image results by page, so the figures are for any image on the page, usually its cover. An image not shown
+    may still be indexed, as nobody may have searched for it.
+  - columns = @layout.visible_keys
+  - sort_keep = [@period, @filtering, @pagination]
+  - impressions_total, clicks_total = @totals
+  - impressions_before, clicks_before = @totals_before
+  - totals = {"impressions" => [impressions_total, impressions_before], "clicks" => [clicks_total, clicks_before]}
+  - total_row = layout_total_row(@layout) do |column|
+    - if column == "page"
+      %th{scope: "row", class: "px-3 py-2 text-left font-semibold"} Total
+    - elsif totals.key?(column)
+      - figure, before = totals[column]
+      %td{class: "px-3 py-2 text-right whitespace-nowrap tabular-nums"}
+        %span{class: "font-semibold"}= number_with_delimiter(figure)
+        = row_change(figure, before, CompareHelper::MORE_IS_BETTER) if @totals_before
+  = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: sort_keep), total: total_row) do
+    - @rows.each.with_index(@pagination.first_item) do |row, number|
+      %tr{class: "border-b border-slate-100 align-top last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - case column
+          - when "page"
+            %td{class: "px-3 py-2 whitespace-nowrap"}
+              - if row.page_path
+                = blog_page_link(row.page_path, page_view_path(row.page_path, **@period.query))
+              -# The name alone, since nearly every image is its page's cover and the folders repeat the page's path.
+              %span{class: "block text-xs text-slate-500"}
+                = link_to File.basename(row.image_path), http_url(row.image.url), target: "_blank", rel: "noopener",
+                  title: row.image_path, class: "hover:underline"
+          - when "page_coverage"
+            %td{class: "px-3 py-2 whitespace-nowrap text-slate-600"}
+              - if row.inspection
+                = verdict_badge(row.inspection.verdict)
+                = link_to row.inspection.coverage_state.presence || "Unknown",
+                  google_search_console_url_inspection_path(row.inspection), class: "ml-1 hover:underline"
+              - else
+                Not inspected yet
+          - when "impressions", "clicks"
+            - count = row.public_send(column)
+            - before = row.public_send("#{column}_before")
+            %td{class: "px-3 py-2 text-right whitespace-nowrap tabular-nums"}
+              = number_with_delimiter(count)
+              = row_change(count, before, CompareHelper::MORE_IS_BETTER) if before
+          - when "position"
+            %td{class: "px-3 py-2 text-right tabular-nums"}= metric_value(row.position, :position)
+          - when "page_last_crawled"
+            %td{class: muted_cell_class}= time_or_dash(row.inspection&.last_crawled_at)
+
+= pagination_nav @pagination, keep: [@period, @filtering, @sorting]
+
+= turbo_frame_tag "modal"

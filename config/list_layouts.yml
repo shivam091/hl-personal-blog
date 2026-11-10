@@ -1,14 +1,57 @@
 # Kept as data, apart from each list's controller, so the settings page can
-# show every list's columns without loading every controller. A column's
-# `sort` is the direction it first sorts in, the one most useful for it;
-# columns without one can't be sorted on. `required` columns name the row,
-# so a list can never be left without them. The list's own order here is
-# its default order. `tabs` names the constant holding the list's quick
-# filters, so its default tab can be chosen.
+# show every list's columns without loading every controller; a report names
+# its controller in `columns_from` instead, since its columns are defined
+# beside its breakdowns. A column's `sort` is the direction it first sorts in,
+# the one most useful for it; columns without one can't be sorted on.
+# `required` columns name the row, so a list can never be left without them.
+# The list's own order here is its default order. `tabs` names the constant
+# holding the list's quick filters, so its default tab can be chosen.
 # `per_page` is its page size before one is saved, for lists read longer
 # than the usual first page; `paged: false` shows a short list whole. A list
 # with no sortable column keeps the one order its controller gives it.
 # `period: true` marks a list read over a period, so it can open on a span,
 # comparison and exclusion of its own. `row_numbers: false` leaves numbers
 # off a list whose rows already name themselves, until they're turned on.
-shared: {}
+shared:
+  search_console_performance:
+    label: Search performance
+    period: true
+    route: google_search_console_performance
+    columns_from: Google::SearchConsole::PerformanceController
+  sitemaps:
+    label: Sitemaps
+    route: google_search_console_sitemaps
+    paged: false
+    tabs: Google::SearchConsole::SitemapsController::ERROR_TABS
+    columns:
+      path: {label: Path, required: true}
+      last_submitted_at: {label: Last submitted}
+      last_downloaded_at: {label: Last downloaded}
+      submitted_urls: {label: Submitted URLs, align: right}
+      error_count: {label: Errors, align: right}
+      warning_count: {label: Warnings, align: right}
+  url_inspections:
+    label: URL inspection
+    route: google_search_console_url_inspections
+    sort: inspected_at
+    tabs: Google::SearchConsole::UrlInspectionsController::VERDICT_TABS
+    columns:
+      url: {label: URL, required: true}
+      verdict: {label: Verdict, sort: asc}
+      coverage_state: {label: Coverage, sort: asc}
+      last_crawled_at: {label: Last crawled, sort: desc}
+      first_indexed_at: {label: First indexed, sort: desc}
+      inspected_at: {label: Inspected, sort: desc}
+  images:
+    label: Image search
+    period: true
+    route: google_search_console_images
+    sort: impressions
+    tabs: Google::SearchConsole::ImagesController::TABS
+    columns:
+      page: {label: Page and image, sort: asc, required: true}
+      page_coverage: {label: Page status, sort: asc}
+      impressions: {label: Impressions, sort: desc, align: right}
+      clicks: {label: Clicks, sort: desc, align: right}
+      position: {label: Position, sort: asc, align: right}
+      page_last_crawled: {label: Page last crawled, sort: desc}
