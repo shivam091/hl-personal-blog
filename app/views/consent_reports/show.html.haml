@@ -72,6 +72,9 @@
           = row_change(health.unknown_country_share, health_before.unknown_country_share, lower) if health_before&.unknown_country_share && health.unknown_country_share
         %td{class: "px-3 py-1.5 text-slate-600"} These readers were never asked, as the banner needs a country, so a high share is a gap in consent too.
 
+- if @flag_measures.any? { |measure| measure.values.any? }
+  = render "consent_reports/flag_measures", measures: @flag_measures, period: @period
+
 - if consent.any? || states.any?
   %div{class: split_grid_class}
     = render "consent_reports/banner_funnel", total: total, period: @period, before: before, previous_name: @previous_name

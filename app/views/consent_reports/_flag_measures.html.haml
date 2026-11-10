@@ -1,0 +1,26 @@
+-# Shares read as percentages; banners per view is a plain rate, so it keeps its decimals.
+- percents = %i[mixpanel_ratio no_answer_share]
+= render layout: "shared/card", locals: {id: "flag-measures", title: "What the morning check watches", icon: "alert-triangle", class: "mb-6"} do
+  %p{class: lead_note_class}
+    Each day's figure against its usual, the middle of the #{ConsentDays::BASELINE_DAYS} days before it, and the line past which the morning check flags it.
+    A usual needs #{ConsentDays::MIN_BASELINE} such days, so the first days of a record have none. Always by day and for every country, as the check judges single days for the whole site.
+  %div{class: "grid gap-x-6 gap-y-8 px-4 py-3 lg:grid-cols-3"}
+    - measures.each do |measure|
+      - percent = percents.include?(measure.field)
+      - scale = ->(values) { values.map { |value| (percent ? (value * 100).round(1) : value.round(2)) unless value.nil? } }
+      %div{class: "min-w-0"}
+        %p{class: "mb-1 text-xs font-medium text-slate-500"}= measure.rule.name
+        - if measure.values.compact.empty?
+          %p{class: empty_note_class} No day in #{period} had enough to go on.
+        - else
+          - flagged = measure.flagged
+          = line_chart(measure.dates, [ChartsHelper::Series.new(name: "On the day", values: scale.(measure.values)),
+            ChartsHelper::Series.new(name: "Usual", values: scale.(measure.usual), dotted: true, color: ChartsHelper::LINE_COLORS[1]),
+            ChartsHelper::Series.new(name: "Flagged past", values: scale.(measure.threshold), dashed: true, color: "#b91c1c")],
+            y_title: (percent ? "%" : "Per view"), unit: (percent ? "%" : ""), precision: (percent ? 1 : 2),
+            events: flagged.index_with { ["Past the line"] }, event_name: "Would be flagged",
+            label: "#{measure.rule.name} by day, against its usual and the line it is flagged past")
+          - if flagged.any?
+            %p{class: "mt-1 text-xs font-medium text-red-700"}
+              Past the line on #{pluralize(flagged.size, "day")}, last #{l(flagged.last)}.
+        %p{class: "mt-1 text-xs text-slate-500"}= measure.rule.note
