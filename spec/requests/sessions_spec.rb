@@ -15,6 +15,15 @@ RSpec.describe "Sessions", type: :request, signed_out: true do
     expect(response.body).not_to include("Dashboard", "Sign out")
   end
 
+  it "blocks writes too" do
+    page = SitemapPage.create!(url: "https://example.com/a", last_modified_at: Time.utc(2026, 7, 5))
+
+    patch request_indexing_sitemap_page_path(page)
+
+    expect(response).to redirect_to(new_session_path)
+    expect(page.reload.index_request).to be_nil
+  end
+
   it "keeps the health check public" do
     get rails_health_check_path
     expect(response).to have_http_status(:ok)

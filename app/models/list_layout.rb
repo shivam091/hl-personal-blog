@@ -89,8 +89,10 @@ class ListLayout < ScreenLayout
 
   private
 
+  # A report's figures are defined beside its breakdowns, so the file names
+  # the report rather than repeating them.
   def item_definitions(definition)
-    definition.fetch(:columns)
+    definition[:columns_from] ? definition[:columns_from].constantize.layout_columns : definition.fetch(:columns)
   end
 
   def build_item(key, column)

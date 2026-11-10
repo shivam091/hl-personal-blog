@@ -26,6 +26,29 @@ shared:
           icon: list-tree
           route: sitemap_pages
 
+    - label: Google
+      icon: globe
+      items:
+        - label: Search Console
+          icon: search
+          items:
+            - label: Performance
+              full_label: Search performance
+              icon: trending-up
+              route: google_search_console_performance
+            - label: Sitemaps
+              full_label: Sitemaps
+              icon: map
+              route: google_search_console_sitemaps
+            - label: URL inspection
+              full_label: URL inspection
+              icon: file-search
+              route: google_search_console_url_inspections
+            - label: Image search
+              full_label: Image search
+              icon: image
+              route: google_search_console_images
+
     - label: Monitoring
       icon: activity
       items:
