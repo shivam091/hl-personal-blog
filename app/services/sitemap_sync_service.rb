@@ -1,8 +1,10 @@
 # encoding: UTF-8
 
 # Exists so new posts show up and last-modified dates stay current without
-# entering them by hand. Pages missing from the sitemap are kept, since a
-# page dropping out is worth noticing rather than silently forgetting.
+# entering them by hand. Images are kept too, so each can be followed in
+# image search. Indexed status is left alone: only Google's crawl report
+# knows it. Pages missing from the sitemap are kept, since a page dropping
+# out is worth noticing rather than silently forgetting.
 class SitemapSyncService
   OPEN_TIMEOUT = 5
   READ_TIMEOUT = 20

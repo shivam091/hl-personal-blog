@@ -36,6 +36,31 @@ class SitemapPagesController < ApplicationController
     end
   end
 
+  # Straight away rather than in a later batch, so a page just published or
+  # fixed can be checked while it's being worked on.
+  def inspect_url
+    page = SitemapPage.find(params[:id])
+    result = Google::SearchConsole::UrlInspectionSyncService.new.inspect_now(page)
+    if result.errors.any?
+      redirect_back_or_to google_search_console_url_inspections_path, alert: "Couldn't inspect #{page}: #{result.errors.to_sentence}", status: :see_other
+    else
+      redirect_to google_search_console_url_inspection_path(page.reload.url_inspection), notice: "Inspected #{page} just now.", status: :see_other
+    end
+  end
+
+  # Only remembered, since the request itself is made in Search Console:
+  # Google offers no API for it, and resubmitting the sitemap instead is a
+  # far weaker nudge. Google can take days to index a page, so the mark is
+  # what puts it first in the daily inspections until it's found.
+  def request_indexing
+    page = SitemapPage.find(params[:id])
+    return redirect_back_or_to google_search_console_url_inspections_path, notice: "#{page} is already indexed.", status: :see_other if page.url_inspection&.indexed?
+
+    (page.index_request || page.build_index_request).update!(requested_at: Time.current)
+    redirect_back_or_to google_search_console_url_inspections_path, status: :see_other,
+      notice: "Marked #{page} as requested in Search Console. It's marked indexed once an inspection finds it in Google."
+  end
+
   def sync
     SyncRequest.enqueue("sitemap")
     redirect_to sitemap_pages_path,
