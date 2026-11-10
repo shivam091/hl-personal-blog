@@ -1,0 +1,65 @@
+- heads_row = capture do
+  - if @chart
+    %th{scope: "col", class: "w-px py-2.5 pl-3"}
+      = check_box_tag nil, nil, false, id: nil, title: "Chart the first #{DailyReport::CHART_ROWS} rows, or none", class: "size-4 rounded border-slate-300 align-middle",
+        aria: {label: "Chart the first #{DailyReport::CHART_ROWS} rows, or none"}, data: {plot_rows_target: "all", action: "plot-rows#toggleAll"}
+  = row_number_heading(@layout)
+  - sort_keep = [@period, @filtering, @pagination, *kept]
+  - splits = breakdown_splits
+  - columns.each do |metric|
+    - if metric == :breakdown
+      - @breakdown.headings.zip(@breakdown.keys).each_with_index do |(heading, key), index|
+        = sort_header @sorting, heading, key.to_s, keep: sort_keep, class: "px-3 py-2.5 align-top font-semibold" do
+          = split_select(splits) if splits && index.zero?
+    - else
+      = sort_header @sorting, metric.label, metric.field.to_s, keep: sort_keep, title: metric.hint, data: {figure: metric.field},
+        class: "px-3 py-2.5 text-right align-top font-semibold whitespace-nowrap"
+- total_row = capture do
+  - if @totals
+    -# Above the rows, so each row is read against it.
+    -# No border of its own: a collapsed one stays behind when the head
+    -# sticks, leaving a gap rows show through, and the header cells
+    -# already draw the line above it.
+    %tr{class: "bg-white text-slate-900"}
+      - if @chart
+        %td{class: "py-2 pl-3"}
+          = check_box_tag nil, nil, @chart.plotting.total, id: nil, class: "size-4 rounded border-slate-300 align-middle",
+            aria: {label: "Chart the total"}, data: {plot_rows_target: "total", action: "plot-rows#change"}
+      = row_number_blank(@layout)
+      - columns.each do |metric|
+        - if metric == :breakdown
+          %th{scope: "row", colspan: @breakdown.keys.size, class: "px-3 py-2 font-semibold"} Total
+        - else
+          - total = @totals.value(metric.field)
+          %td{class: "px-3 py-2 text-right whitespace-nowrap tabular-nums", data: {figure: metric.field}}
+            %div{class: "font-semibold", style: ("color: #{metric.color}" if metric.color)}= metric_value(total, metric.format)
+            - if comparing? && @previous_totals
+              %div{class: "text-xs font-normal"}= row_change(total, @previous_totals.value(metric.field), metric)
+            - elsif report_shares? && !metric.row_change && metric.format == :count && total.to_i.positive?
+              %div{class: "text-xs font-normal text-slate-500"} 100% of total
+-# Rows to chart are picked, since a chart can only tell a few
+-# lines apart.
+= list_table(@layout, heads: heads_row, total: total_row,
+  data: ({controller: "plot-rows", plot_rows_plotted_value: @chart.rows.map(&:values).to_json, plot_rows_limit_value: DailyReport::CHART_ROWS} if @chart)) do
+  - @rows.each.with_index(@pagination.first_item) do |row, number|
+    %tr{class: "group/row border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+      - if @chart
+        - values = @breakdown.keys.map { |key| row[key] }
+        %td{class: "py-2 pl-3"}
+          = check_box_tag nil, values.to_json, @chart.plotted?(values), id: nil, class: "size-4 rounded border-slate-300 align-middle disabled:opacity-40",
+            aria: {label: "Chart #{values.compact.join(" · ")}"}, data: {plot_rows_target: "row", action: "plot-rows#change"}
+      = layout_row_number(@layout, number)
+      - columns.each do |metric|
+        - if metric == :breakdown
+          - @breakdown.keys.each do |key|
+            -# Out of the way until the row is pointed at; always there on
+            -# a touch screen, which can't point.
+            %td{class: "px-3 py-2"}
+              - actions = breakdown_actions(row, key)
+              %div{class: "flex items-center justify-between gap-4"}
+                %span= breakdown_value(row, key)
+                - if actions
+                  %span{class: "-my-1 flex shrink-0 gap-0.5 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100"}= actions
+        - else
+          %td{class: "px-3 py-2 text-right whitespace-nowrap tabular-nums", data: {figure: metric.field}}= safe_join([tag.span(metric_value(row.value(metric.field), metric.format),
+            style: ("color: #{metric.color}" if metric.color)), report_cell_aside(row, metric)].compact, " ")

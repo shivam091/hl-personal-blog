@@ -22,9 +22,18 @@ RSpec.configure do |config|
 
   # Examples must not see each other's documents; :deletion because
   # database_cleaner-mongoid has no :truncation.
+  # Views are emptied through the buckets they read, and refuse deletes.
   config.before(:suite) do
-    DatabaseCleaner[:mongoid].strategy = :deletion
-    DatabaseCleaner[:mongoid].clean_with(:deletion)
+    Google::SearchConsole::Bucketed.create_views(replace: true)
+    views = Google::SearchConsole::Bucketed.view_names
+    DatabaseCleaner[:mongoid].strategy = DatabaseCleaner::Mongoid::Deletion.new(except: views)
+    DatabaseCleaner[:mongoid].clean
+  end
+
+  # A view left behind breaks the cleaner of a commit from before views
+  # existed, when commits are checked one by one.
+  config.after(:suite) do
+    Google::SearchConsole::Bucketed.view_names.each { |name| Mongoid.default_client[name].drop }
   end
 
   config.around(:each) do |example|

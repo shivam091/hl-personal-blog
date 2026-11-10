@@ -12,6 +12,9 @@ class SitemapPage
   # went.
   field :removed_from_sitemap_at, type: Time
 
+  has_one :url_inspection, class_name: "Google::SearchConsole::UrlInspection", dependent: :destroy
+  has_one :index_request, class_name: "Google::SearchConsole::IndexRequest", dependent: :destroy
+
   index({url: 1}, {unique: true})
 
   MAX_URL_LENGTH = 2048

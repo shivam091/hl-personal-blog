@@ -1,7 +1,7 @@
 # encoding: UTF-8
 
-# Rows sorted in Ruby rather than in the database, wrapped so they page like
-# a query's.
+# Rows sorted or merged in Ruby rather than in the database, wrapped so they
+# page and export like a query's.
 class LoadedRows
   include Enumerable
 
@@ -25,5 +25,9 @@ class LoadedRows
 
   def limit(count)
     self.class.new(@rows.first(count))
+  end
+
+  def to_csv(columns, comparison = {})
+    GroupedScope.csv(self, columns, comparison)
   end
 end
