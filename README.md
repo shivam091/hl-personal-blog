@@ -1,7 +1,7 @@
 # Personal Blog
 
 Rails 8 backend for the blog: serves the blog's content API and pulls in
-external data for an admin dashboard. Full-stack app
+external data from Google's APIs for an admin dashboard. Full-stack app
 (HAML views, Hotwire/Turbo + Stimulus, Tailwind CSS).
 
 ## Stack
@@ -77,10 +77,15 @@ signs everyone out. See
 
 The blog's pages (`SitemapPage`, a backend-only collection keyed on URL),
 holding only what the sitemap says: URL, last modified and when a page left
-it. Pages come from the sitemap and can't be added or edited.
+it. Google's figures for a page live in its own database, linked by page:
+its URL inspection and index request. Pages come from the sitemap and
+can't be added or edited; whether one is indexed follows its latest URL
+inspection.
 **Blog → Sitemap** lists the pages, and on its **Images** tab the images
 listed under them (`SitemapImage`), each with its own search, sorting,
-columns and CSV export.
+columns and CSV export. URL inspection shows every page with Google's
+verdict, and lists the pages not inspected yet with an **Inspect URL now**
+button.
 
 ### Sitemap sync
 
@@ -272,7 +277,7 @@ ipinfo:
     - https://ipinfo.io/%{ip}/json
     - https://api.ipinfo.io/lite/%{ip}
 
-# The blog's address. Its Atom feed and logo, and the links to it
+# The blog's address. Its sitemap, Atom feed and logo, and the links to it
 # in mail and on pages here, are all taken from it. ATOM_FEED_URL still
 # overrides the feed.
 blog:
@@ -287,6 +292,9 @@ and the blog's address.
 | Concern | Where it's configured |
 |---|---|
 | MongoDB Atlas | [config/mongoid.yml](config/mongoid.yml) |
+
+Each service class has setup instructions (what credential to generate,
+where to grant access) in its file header.
 
 ## Tests
 
