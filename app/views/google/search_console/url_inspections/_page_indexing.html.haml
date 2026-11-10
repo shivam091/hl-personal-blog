@@ -1,0 +1,34 @@
+- select_class = "h-8 max-w-56 rounded-md border border-slate-300 bg-white px-2.5 py-0 text-sm font-normal text-slate-900 shadow-sm focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none"
+- actions = capture do
+  %div{class: toolbar_class}
+    = label_tag "indexing-pages", "Pages charted", class: "sr-only"
+    - sitemap_options = indexing.sitemaps.map { |url| [IndexCoverage.path_of(url) || url, url] }
+    - page_options = options_for_select(Google::SearchConsole::PageIndexing::PAGES.invert.to_a, indexing.pages)
+    - if sitemap_options.any?
+      - page_options += tag.optgroup(options_for_select(sitemap_options, indexing.pages), label: "Filter to sitemaps")
+    = picker_select_tag nil, page_options,
+      id: "indexing-pages", class: select_class,
+      data: {controller: "chart-granularity", chart_granularity_param_value: "indexing_pages", action: "chart-granularity#change"}
+
+= render layout: "shared/card", locals: {id: "page-indexing", title: "Page indexing", icon: "search-check", actions: actions} do
+  - if !indexing.any?
+    %p{class: empty_note_class}
+      No inspected pages
+      = indexing.pages == "all" ? "yet." : "in this pick."
+  - else
+    - reasons = indexing.reasons
+    %div{class: "px-4 py-3"}
+      = ranking_chart([["Not indexed", indexing.not_indexed, "bg-[#a8a7a1]", "#a8a7a1"], ["Indexed", indexing.indexed, "bg-[#1baf7a]", "#1baf7a"]],
+        total: indexing.not_indexed + indexing.indexed, x_title: "Pages", y_title: "Status", label: "Pages indexed and not indexed, as their latest inspection found them")
+      %p{class: "mt-2 text-xs text-slate-500"}
+        Each page counts as its latest inspection found it. Sitemaps are as the latest inspection found them.
+    - if reasons.any?
+      %div{class: "border-t border-slate-200 px-4 py-3"}
+        %h3{class: "mb-1 flex justify-between text-xs font-medium text-slate-500"}
+          %span Why pages aren't indexed
+          %span Pages
+        %ul{class: "divide-y divide-slate-200 text-sm", aria: {label: "Why pages aren't indexed"}}
+          - reasons.each do |reason|
+            %li{class: "flex justify-between gap-3 py-1.5"}
+              = link_to reason.coverage_state, google_search_console_url_inspections_path(coverage: reason.coverage_state), class: "truncate hover:underline"
+              %span{class: "shrink-0 tabular-nums"}= number_with_delimiter(reason.count)

@@ -7,6 +7,15 @@ module ApplicationHelper
     url_for(states.compact.map(&:query).reduce({}, :merge).merge(overrides).compact)
   end
 
+  # In a new tab, so the report here stays open to read against it.
+  def open_in_button(label, url)
+    return unless url
+
+    link_to url, target: "_blank", rel: "noopener", class: outline_button_class do
+      safe_join([label, icon("external-link", size: 14)])
+    end
+  end
+
   # URLs the frontend stores aren't validated here, and a javascript: one
   # would run in the admin's session when clicked.
   def http_url(url)

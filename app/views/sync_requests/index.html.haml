@@ -91,7 +91,7 @@
                 %div{class: "flex items-center justify-end gap-1"}
                   -# Not offered while it's still running, since a second run
                   -# would only be skipped by the sync lock.
-                  - unless sync_request.in_progress?
+                  - unless sync_request.in_progress? || sync_request.retired?
                     = button_to resync_sync_request_path(sync_request), title: "Resync",
                       form: {data: {turbo_confirm: "Run the #{sync_request} again (#{sync_scope(sync_request)})?"}},
                       class: "inline-flex rounded-md p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900",

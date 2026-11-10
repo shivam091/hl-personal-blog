@@ -1,0 +1,47 @@
+-# Beside the rows it narrows, apart from the search above, since it leaves
+-# the totals and the trend as they are. Active filters stay in view as
+-# chips, so a short table is never taken for the whole one.
+- control_class = "h-8 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none"
+
+%div{class: "mb-3 flex flex-wrap items-center gap-2"}
+  - row_filter.conditions.each do |condition|
+    %span{class: "inline-flex items-center gap-1 rounded-full bg-slate-100 py-0.5 pr-1 pl-2.5 text-xs font-medium text-slate-700"}
+      = condition.chip
+      = link_to list_url(row_filter, *keep, **row_filter.removal(condition.column)), aria: {label: "Remove #{condition.chip}"},
+        class: "rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-900" do
+        = icon("x", size: 12)
+
+  %div{class: "relative ml-auto inline-flex", data: {controller: "dropdown", action: "keydown->dropdown#closeWithKeyboard turbo:before-cache@document->dropdown#close"}}
+    %button{type: "button", class: "#{outline_button_class} aria-expanded:bg-slate-50",
+      aria: {expanded: "false", controls: "row-filter-menu", haspopup: "true"}, data: {action: "dropdown#toggle", dropdown_target: "button"}}
+      = icon("list-filter", size: 14)
+      Filter rows
+      - if row_filter.any?
+        %span{class: "rounded-full bg-slate-900 px-1.5 text-xs leading-5 text-white tabular-nums"}= row_filter.conditions.size
+    %div{id: "row-filter-menu", hidden: true, data: {dropdown_target: "menu"},
+      class: "absolute top-full z-20 mt-2 w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-slate-200 bg-white shadow-lg"}
+      = form_with url: request.path, method: :get do
+        = hidden_query_fields(keep.compact.map(&:query).reduce({}, :merge))
+        %div{class: "grid grid-cols-[auto_auto_1fr] items-center gap-x-2 gap-y-2.5 p-4 text-sm"}
+          - row_filter.columns.each do |column|
+            - condition = row_filter.condition_for(column)
+            = label_tag column.param, column.label, class: "pr-1 font-medium text-slate-700"
+            = label_tag column.operator_param, "How #{column.label.downcase} is matched", class: "sr-only"
+            = picker_select_tag column.operator_param, options_for_select(column.operators.invert, condition&.operator || column.default_operator),
+              class: control_class
+            - if column.kind == :text
+              = text_field_tag column.param, condition&.value, class: "#{control_class} w-full min-w-0", autocomplete: "off"
+            - else
+              %div{class: "relative"}
+                = text_field_tag column.param, condition&.typed, inputmode: "decimal", autocomplete: "off",
+                  class: "#{control_class} w-full min-w-0 #{"pr-7" if column.unit}"
+                - if column.unit
+                  %span{class: "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400"}= column.unit
+        %div{class: "flex items-center justify-end gap-2 border-t border-slate-100 px-4 py-3"}
+          - if row_filter.any?
+            = link_to list_url(*keep), class: "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" do
+              = icon("rotate-ccw", size: 14)
+              Clear
+          %button{type: "submit", class: primary_button_class}
+            = icon("list-filter", size: 14)
+            Apply

@@ -7,6 +7,8 @@
 - views_by_day = page_view.views_by_day
 - likes_by_day = page_like&.likes_by_day || {}
 - counts = ->(by_day, within) { within.map { |date| by_day[date.iso8601].to_i } }
+- search_totals = search.page_totals(slug)
+- search_before = search.page_totals(slug, previous) if search.previous_synced?
 - rows_class = "flex justify-between gap-3 px-4 py-2 text-sm"
 - change = ->(current, before, metric = DashboardHelper::HIGHER_IS_BETTER) { tag.span(metric_change(current, before, metric), class: "ml-2 text-xs", title: "Compared with #{previous}") if comparing? }
 
@@ -30,6 +32,14 @@
               per: granularity.per)
 
   %div{class: "grid gap-6"}
+    = render layout: "shared/card", locals: {id: "page-search", title: "Google search", icon: "search"} do
+      %ul{class: "divide-y divide-slate-100"}
+        - google_search_metrics.each do |metric|
+          %li{class: rows_class}
+            %span{class: "text-slate-500"}= metric.label
+            %span{class: "font-medium tabular-nums"}
+              = metric_value(search_totals.value(metric.field), metric.format)
+              = change.(search_totals.value(metric.field), search_before&.value(metric.field), metric)
     = render layout: "shared/card", locals: {id: "page-status", title: "Feed and index", icon: "search-check"} do
       %ul{class: "divide-y divide-slate-100"}
         %li{class: rows_class}
@@ -42,3 +52,46 @@
           %li{class: rows_class}
             %span{class: "text-slate-500"} Updated
             %span= l(feed_entry.last_modified_at.to_date)
+        %li{class: rows_class}
+          %span{class: "text-slate-500"} In the sitemap
+          %span{class: "font-medium"}= crawled_page ? "Yes" : "No"
+        - if crawled_page
+          %li{class: rows_class}
+            %span{class: "text-slate-500"} Indexed
+            %span
+              - if (inspection = crawled_page.url_inspection)
+                = link_to verdict_badge(inspection.verdict), google_search_console_url_inspection_path(inspection)
+              - else
+                = crawled_page.indexed ? "Yes" : "No"
+
+= render layout: "shared/card", locals: {id: "page-search-trend", title: "Google search over time", icon: "trending-up", class: "mb-6"} do
+  - daily = search.page_daily(slug)
+  - if daily[:impressions].compact.sum.zero?
+    %p{class: empty_note_class} Google didn't show this page in the period.
+  - else
+    %div{class: "px-4 py-3"}
+      = measures_chart days, page_search_measures(daily),
+        label: "Clicks, impressions and average position of #{slug} per day, each on its own scale"
+
+= render layout: "shared/card", locals: {id: "page-queries", title: "Search queries for this page", icon: "search", class: "mb-6"} do
+  - queries = search.page_queries(slug)
+  - if queries.empty?
+    %p{class: empty_note_class} No queries brought this page up in the period.
+  - else
+    %div{class: "overflow-x-auto"}
+      %table{class: table_class}
+        %thead{class: "text-slate-500"}
+          %tr
+            %th{scope: "col", class: "px-4 py-1.5 text-left font-medium"} Query
+            %th{scope: "col", class: "px-3 py-1.5 text-right font-medium"} Clicks
+            %th{scope: "col", class: "px-3 py-1.5 text-right font-medium"} Impressions
+            %th{scope: "col", class: "px-3 py-1.5 text-right font-medium"} CTR
+            %th{scope: "col", class: "px-4 py-1.5 text-right font-medium"} Position
+        %tbody
+          - queries.each do |row|
+            %tr{class: table_row_class}
+              %td{class: "px-4 py-1.5 font-medium"}= row[:query]
+              %td{class: cell_class}= number_with_delimiter(row.clicks)
+              %td{class: cell_class}= number_with_delimiter(row.impressions)
+              %td{class: cell_class}= metric_value(row.ctr, :percent)
+              %td{class: "px-4 py-1.5 text-right tabular-nums"}= metric_value(row.position, :position)
