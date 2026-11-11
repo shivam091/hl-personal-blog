@@ -39,6 +39,17 @@
             %span{class: "font-medium tabular-nums"}
               = metric_value(search_totals.value(metric.field), metric.format)
               = change.(search_totals.value(metric.field), search_before&.value(metric.field), metric)
+        -# Google's total over the latest upload's range rather than the
+        -# period's, since it gives pages no days, so the range is named.
+        - if ai.covered
+          %li{class: rows_class, id: "page-ai-impressions"}
+            %span{class: "text-slate-500", title: "From the latest upload of Search Console's Generative AI report (#{ai.search_type})"}
+              AI impressions, #{ai_upload_dates(ai.covered)}
+            %span{class: "font-medium tabular-nums"}= number_with_delimiter(ai.pages.fetch(slug, 0))
+          %li{class: rows_class, id: "page-ai-clicks"}
+            %span{class: "text-slate-500", title: "From the latest upload of Search Console's Generative AI report (#{ai.search_type})"}
+              AI clicks, #{ai_upload_dates(ai.covered)}
+            %span{class: "font-medium tabular-nums"}= ai_clicks_figure(ai.page_clicks, slug)
     = render layout: "shared/card", locals: {id: "page-status", title: "Feed and index", icon: "search-check"} do
       %ul{class: "divide-y divide-slate-100"}
         %li{class: rows_class}
@@ -72,5 +83,25 @@
       = measures_chart days, page_search_measures(daily),
         label: "Clicks, impressions and average position of #{slug} per day, each on its own scale"
 
-= render layout: "shared/card", locals: {id: "page-queries", title: "Google queries for this page", icon: "search", class: "mb-6"} do
-  = render "page_views/queries", queries: search.page_queries(slug), metrics: google_search_metrics, empty: "No queries brought this page up in the period."
+= render layout: "shared/card", locals: {id: "page-queries", title: "Search queries for this page", icon: "search", class: "mb-6"} do
+  - queries = search.page_queries(slug)
+  - if queries.empty?
+    %p{class: empty_note_class} No queries brought this page up in the period.
+  - else
+    %div{class: "relative overflow-x-auto"}
+      %table{class: table_class}
+        %thead{class: "text-slate-500"}
+          %tr
+            %th{scope: "col", class: "px-4 py-1.5 text-left font-medium"} Query
+            %th{scope: "col", class: "px-3 py-1.5 text-left font-medium"} Clicks
+            %th{scope: "col", class: "px-3 py-1.5 text-left font-medium"} Impressions
+            %th{scope: "col", class: "px-3 py-1.5 text-left font-medium"} CTR
+            %th{scope: "col", class: "px-4 py-1.5 text-left font-medium"} Position
+        %tbody
+          - queries.each do |row|
+            %tr{class: table_row_class}
+              %td{class: "px-4 py-1.5 font-medium"}= row[:query]
+              %td{class: cell_class}= number_with_delimiter(row.clicks)
+              %td{class: cell_class}= number_with_delimiter(row.impressions)
+              %td{class: cell_class}= metric_value(row.ctr, :percent)
+              %td{class: "px-4 py-1.5 tabular-nums"}= metric_value(row.position, :position)
