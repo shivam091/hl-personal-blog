@@ -22,6 +22,11 @@ module SearchConsoleHelper
     "#{SEARCH_CONSOLE_URL}/#{report}?#{{resource_id: site, **query}.to_query}" if site
   end
 
+  def search_console_generative_ai_url(search_type)
+    view = search_type.to_s.start_with?("Discover") ? "discover" : "search-analytics"
+    search_console_url("performance/#{view}/ai")
+  end
+
   def verdict_chart_color(verdict)
     VERDICT_CHART_COLORS.fetch(verdict, [ChartsHelper::SHARE_OTHER_SWATCH, ChartsHelper::SHARE_OTHER_COLOR])
   end
