@@ -13,11 +13,29 @@ module Google
         @country = country
       end
 
+      # Nil on days not synced, so a gap in the import isn't drawn as no clicks.
+      # Google gives a country no row for a day it had nothing on, so the
+      # site's own rows say which days were synced.
+      def daily(field, within = period)
+        @daily_rows ||= {}
+        rows = @daily_rows[within.key] ||= begin
+          grouped = Stat.grouped(totals_criteria(within), by: [:date])
+          days_with_data(within).index_with { grouped.zero }.merge(grouped.index_by(&:date))
+        end
+        (within.from..within.to).map { |date| rows[date]&.value(field) }
+      end
+
       def previous_synced?
         return @previous_synced if defined?(@previous_synced)
 
         @previous_synced = period.compare_countries? ||
                              Stat.where(:date.lte => period.previous.from).exists?
+      end
+
+      def pages(within = period)
+        @pages ||= {}
+        @pages[within.key] ||= Stat.grouped(within.apply(Stat.page_totals), by: [:page_path])
+                                 .index_by { |row| row[:page_path] }
       end
 
       def page_queries(page_path, within = period, limit: 10)
@@ -48,8 +66,27 @@ module Google
         end
       end
 
+      def countries(within = period)
+        criteria = within.apply(CountryStat.site_wide)
+        CountryStat.grouped(criteria, by: [:country]).index_by do |row|
+          row[:country]
+        end
+      end
+
       def days_with_data(within = period)
         within.apply(Stat.site_totals).distinct(:date).map(&:to_date)
+      end
+
+      private
+
+      def totals_criteria(within)
+        code = within.country || country
+        criteria = if code
+          CountryStat.site_wide.where(country: code)
+        else
+          Stat.site_totals
+        end
+        within.apply(criteria)
       end
     end
   end
