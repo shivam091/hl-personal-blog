@@ -37,6 +37,11 @@ shared:
     period: true
     route: google_search_console_performance
     columns_from: Google::SearchConsole::PerformanceController
+  search_console_generative_ai:
+    label: Generative AI performance
+    period: true
+    route: google_search_console_generative_ai
+    columns_from: Google::SearchConsole::GenerativeAiController
   sitemaps:
     label: Sitemaps
     route: google_search_console_sitemaps
