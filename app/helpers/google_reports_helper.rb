@@ -28,6 +28,11 @@ module GoogleReportsHelper
     "#{SEARCH_CONSOLE_URL}/#{report}?#{{resource_id: site, **query}.to_query}" if site
   end
 
+  def search_console_generative_ai_url(search_type)
+    view = search_type.to_s.start_with?("Discover") ? "discover" : "search-analytics"
+    search_console_url("performance/#{view}/ai")
+  end
+
   def search_console_performance_url(search_type)
     search_console_url("performance/#{SEARCH_CONSOLE_PERFORMANCE_VIEWS.fetch(search_type, "search-analytics")}")
   end
