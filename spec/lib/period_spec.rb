@@ -319,6 +319,14 @@ RSpec.describe Period do
       expect(period({**dates}).exclude).to be_nil
     end
 
+    it "leaves the gap's days out of dated rows and timed ones" do
+      gapped = period({from: "2026-10-01", to: "2026-10-10", exclude: "custom", ex_from: "2026-10-04", ex_to: "2026-10-05"})
+      [3, 4, 5, 6].each { |day| Google::Recaptcha::Stat.create!(date: Date.new(2026, 10, day)) }
+
+      expect(gapped.apply(Google::Recaptcha::Stat.all).pluck(:date)).to contain_exactly(Date.new(2026, 10, 3), Date.new(2026, 10, 6))
+      expect(gapped.apply_times(Message, :created_at).selector["$or"].size).to eq(2)
+    end
+
     it "leaves out every weekend, comparing whole weeks back so the weekdays match" do
       dates = {exclude: "weekends", from: "2026-10-07", to: "2026-10-13"}
       weekdays = period(dates)
@@ -342,5 +350,11 @@ RSpec.describe Period do
     it "ignores an exclusion it doesn't know" do
       expect(period({exclude: "year"}).exclude).to be_nil
     end
+  end
+
+  it "narrows daily stats to the days it covers, both ends included" do
+    [Date.new(2026, 9, 13), Date.new(2026, 9, 14), Date.new(2026, 10, 11), today].each { |date| Google::Recaptcha::Stat.create!(date: date) }
+
+    expect(period.apply(Google::Recaptcha::Stat.all).pluck(:date)).to contain_exactly(Date.new(2026, 9, 14), Date.new(2026, 10, 11))
   end
 end
