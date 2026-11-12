@@ -72,6 +72,15 @@ class SyncRequest
         Google::SearchConsole::SyncJob.perform_later(only: ["url_inspections"],
           limit: request.limit, request_id: request.id.to_s)
       }
+    ),
+    Kind.new(
+      key: "recaptcha_metrics",
+      section: "reCAPTCHA scores",
+      source: "reCAPTCHA",
+      page: :google_recaptcha_scores_path,
+      enqueue: ->(request) {
+        Google::Recaptcha::MetricsSyncJob.perform_later(request_id: request.id.to_s)
+      }
     )
   ].index_by(&:key).freeze
 
