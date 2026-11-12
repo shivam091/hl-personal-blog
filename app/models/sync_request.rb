@@ -75,6 +75,15 @@ class SyncRequest
           request_id: request.id.to_s
         )
       }
+    ),
+    Kind.new(
+      key: "recaptcha_metrics",
+      section: "reCAPTCHA scores",
+      source: "reCAPTCHA",
+      page: :google_recaptcha_scores_path,
+      enqueue: ->(request) {
+        Google::Recaptcha::MetricsSyncJob.perform_later(request_id: request.id.to_s)
+      }
     )
   ].index_by(&:key).freeze
 

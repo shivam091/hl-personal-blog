@@ -42,6 +42,19 @@ shared:
     period: true
     route: google_search_console_generative_ai
     columns_from: Google::SearchConsole::GenerativeAiController
+  recaptcha_scores:
+    label: reCAPTCHA scores
+    period: true
+    route: google_recaptcha_scores
+    sort: date
+    row_numbers: false
+    columns:
+      date: {label: Date, sort: desc, required: true}
+      requests: {label: Requests}
+      low_score_share: {label: Below low score}
+      average_score: {label: Average}
+      scores: {label: Scores}
+      failed_challenges: {label: Challenges failed}
   sitemaps:
     label: Google sitemaps
     route: google_search_console_sitemaps
