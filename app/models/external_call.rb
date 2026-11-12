@@ -14,7 +14,9 @@ class ExternalCall
     "oauth2.googleapis.com" => "Google sign-in",
     "searchconsole.googleapis.com" => "Search Console",
     "www.googleapis.com/pagespeedonline" => "PageSpeed Insights",
-    "chromeuxreport.googleapis.com" => "Chrome UX Report"
+    "chromeuxreport.googleapis.com" => "Chrome UX Report",
+    "recaptchaenterprise.googleapis.com" => "reCAPTCHA",
+    "www.google.com/recaptcha" => "reCAPTCHA"
   }.freeze
   # Credentials can ride in the query string, and a stored URL is shown to
   # anyone who can open the admin.
