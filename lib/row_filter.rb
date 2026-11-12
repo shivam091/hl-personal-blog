@@ -15,8 +15,9 @@ class RowFilter
 
   # A text column with candidates is matched in Ruby against the names each
   # candidate is shown or known by, since what's stored (a country code)
-  # isn't what's read.
-  Column = Struct.new(:field, :label, :kind, :format, :candidates, :names, keyword_init: true) do
+  # isn't what's read. A figure worked out when it's shown, rather than
+  # stored, is matched by its expression.
+  Column = Struct.new(:field, :label, :kind, :format, :candidates, :names, :expression, keyword_init: true) do
     def param
       "#{PREFIX}#{field}"
     end
@@ -68,7 +69,10 @@ class RowFilter
   end
 
   def selector
-    conditions.to_h { |condition| [condition.column.field.to_s, match(condition)] }
+    worked_out, stored = conditions.partition { |condition| condition.column.expression }
+    selector = stored.to_h { |condition| [condition.column.field.to_s, match(condition)] }
+    selector["$expr"] = {"$and" => worked_out.flat_map { |condition| expression_match(condition) }} if worked_out.any?
+    selector
   end
 
   # The default operator needs no param, so a plain filter's URL stays short.
@@ -124,6 +128,20 @@ class RowFilter
     when "lt" then {"$lt" => low}
     else {"$gte" => low, "$lt" => high}
     end
+  end
+
+  # A figure that can't be worked out (no clicks to divide) is left out,
+  # since an expression ranks it below every number and "less than" would
+  # take it in.
+  def expression_match(condition)
+    low, high = bounds(condition)
+    figure = condition.column.expression
+    compared = case condition.operator
+    when "gt" then [{"$gte" => [figure, high]}]
+    when "lt" then [{"$lt" => [figure, low]}]
+    else [{"$gte" => [figure, low]}, {"$lt" => [figure, high]}]
+    end
+    [{"$ne" => [figure, nil]}, *compared]
   end
 
   # Where the shown, rounded figure changes, so "equals 4.7" catches every

@@ -157,6 +157,13 @@ Active Job, because the process exits when it's done. A run with no entries
 synced and errors exits non-zero, so it shows as failed; the logs list each
 skipped entry.
 
+## Domain move
+
+The blog moved from harshal-ladhe.vercel.app on 5 December 2026. Views and
+Search Console figures from before then are kept with the rest, under the new
+address, so pick a period from that day on to see the new domain alone. Google
+keeps finding the old address for a while, but only the new one is synced.
+
 ## Request logs
 
 Every request (except `/up` and assets) is saved as a

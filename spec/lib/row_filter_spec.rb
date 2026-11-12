@@ -49,6 +49,18 @@ RSpec.describe RowFilter do
     expect(filter(row_country: "india", row_country_op: "excludes").selector).to eq({"country" => {"$nin" => %w[IN]}})
   end
 
+  it "matches a figure worked out when shown by its expression, leaving out rows it can't be worked out for" do
+    ratio = {"$divide" => ["$clicks", "$impressions"]}
+    worked_out = described_class.new(ActionController::Parameters.new(row_ctr: "10", row_ctr_op: "lt", row_clicks: "1"),
+      columns: [RowFilter::Column.new(field: :clicks, label: "Clicks", kind: :number, format: :count),
+                RowFilter::Column.new(field: :ctr, label: "CTR", kind: :number, format: :percent, expression: ratio)])
+
+    selector = worked_out.selector
+    expect(selector["clicks"]).to eq({"$gte" => 1.5})
+    expect(selector["$expr"]["$and"].first).to eq({"$ne" => [ratio, nil]})
+    expect(selector["$expr"]["$and"].second["$lt"].last).to be_within(1e-9).of(0.0995)
+  end
+
   it "judges a figure as the table rounds it, CTR in percent" do
     expect(filter(row_clicks: "5").selector).to eq({"clicks" => {"$gte" => 5.5}})
     expect(filter(row_clicks: "5", row_clicks_op: "lt").selector).to eq({"clicks" => {"$lt" => 4.5}})
