@@ -26,6 +26,11 @@ module GoogleReportsHelper
     "#{SEARCH_CONSOLE_URL}/#{report}?#{{resource_id: site, **query}.to_query}" if site
   end
 
+  def search_console_generative_ai_url(search_type)
+    view = search_type.to_s.start_with?("Discover") ? "discover" : "search-analytics"
+    search_console_url("performance/#{view}/ai")
+  end
+
   # With the trend, since the row filters only hold for the figures
   # ticked on it.
   def report_exports
