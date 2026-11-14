@@ -1,0 +1,154 @@
+- content_for :title, "reCAPTCHA scores"
+- low_score = Google::Recaptcha::Stat::LOW_SCORE
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} reCAPTCHA scores
+    %p{class: subtitle_class}
+      How reCAPTCHA scored the blog's visitors each day, from 1.0 (very likely human) down to 0.0 (very likely a bot).
+    = last_sync_status("recaptcha_metrics")
+  %div{class: toolbar_class}
+    = open_in_button("Open in reCAPTCHA", recaptcha_admin_url)
+    = columns_button(@layout)
+    = render "google/shared/export_menu", exports: [["Daily scores", list_url(@period, @sorting, format: :csv), "One row per day, with a column per score bucket"],
+      ["Scores by action", list_url(@period, @sorting, format: :csv, export: "actions"), "One row per day and form, since each is scored on its own"]]
+    = button_to sync_google_recaptcha_scores_path, form_class: "inline-flex",
+      title: "Google returns every day it still holds, so there's no range to choose",
+      class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync scores
+
+= render "google/shared/period", period: @period, keep: [@sorting, @pagination, @report]
+
+= render "google/shared/totals", metrics: recaptcha_summary_metrics, totals: @summary, previous_totals: @previous_summary,
+  previous_period: @period.previous
+
+- report = @report
+- if @pagination.total_count.positive?
+  - scope = report.action ? "the #{report.action} action" : "all actions"
+  - shown = capture do
+    = label_tag "recaptcha-action", "Show", class: "text-xs font-medium text-slate-500"
+    = picker_select_tag :recaptcha_action, options_for_select(report.actions, report.action), include_blank: "Overall traffic", id: "recaptcha-action",
+      class: select_class,
+      data: {controller: "chart-granularity", chart_granularity_param_value: "recaptcha_action", action: "chart-granularity#change"}
+  - empty = capture do
+    %p{class: "py-10 text-center text-sm text-slate-500"} No scores for #{scope} in #{@period}.
+  %div{class: "mb-6 grid gap-4 lg:grid-cols-2"}
+    -# Only with actions to pick, since Google doesn't always split them out
+    -# and overall traffic alone is no choice.
+    = render layout: "shared/card", locals: {id: "recaptcha-requests", title: "Number of requests", icon: "bar-chart",
+      actions: (tag.div(shown, class: "flex items-center gap-2") if report.actions.any?)} do
+      %div{class: "px-4 py-3"}
+        - if report.requests.positive?
+          = stacked_chart(report.daily.map(&:first),
+            [ChartsHelper::Series.new(name: "High risk (below #{low_score})", values: report.daily.map(&:second), color: "#0d366b"),
+             ChartsHelper::Series.new(name: "Low risk", values: report.daily.map(&:third), color: "#3987e5")],
+            label: "Requests per day for #{scope}, split by risk", y_title: "Requests",
+            previous: report.previous_daily, previous_name: Period::COMPARES[@period.compare])
+        - else
+          = empty
+    = render layout: "shared/card", locals: {id: "recaptcha-scores", title: "Score distribution", icon: "bar-chart"} do
+      %div{class: "px-4 py-3"}
+        - if report.requests.positive?
+          = time_chart(report.histogram.to_a, label: "Requests by score for #{scope}, 0 likely a bot, 1 likely a person",
+            x_title: "Score", y_title: "Requests", legend: "Requests",
+            previous: report.previous_histogram, previous_name: Period::COMPARES[@period.compare])
+        - else
+          = empty
+    - if report.actions.any?
+      - [["recaptcha-top-actions", "Top #{Google::Recaptcha::Report::TOP_ACTIONS} actions", report.top_actions, report.previous_actions, "bg-[#3987e5]", "#3987e5", false],
+         ["recaptcha-suspicious-actions", "Top #{Google::Recaptcha::Report::TOP_ACTIONS} suspicious actions", report.top_suspicious_actions, report.previous_suspicious_actions,
+          "bg-[#0d366b]", "#0d366b", true]].each do |id, title, (rows, total), previous, swatch, color, lower_is_better|
+        = render layout: "shared/card", locals: {id: id, title: title, icon: "list", class: "flex flex-col"} do
+          %div{class: "flex flex-1 flex-col px-4 py-3"}
+            - if rows.any?
+              - change = Google::DailyReport::Metric.new(lower_is_better: lower_is_better)
+              = ranking_chart(rows.map { |name, count| [name, count, swatch, color] }, label: "#{title} by requests in #{@period}",
+                total: total, x_title: "Requests", y_title: "Action", previous: previous, previous_name: @period.previous.to_s,
+                changes: (rows.to_h { |name, count| [name, row_change(count, previous[name], change)] } if previous) || {})
+            - else
+              %p{class: "py-10 text-center text-sm text-slate-500"} No #{"suspicious " if id.include?("suspicious")}requests by action in #{@period}.
+    - if report.challenged?
+      - challenges = report.daily_challenges
+      - pass_rate = report.challenge_pass_rate
+      = render layout: "shared/card", locals: {id: "recaptcha-challenges", title: "Challenges", icon: "shield-check", class: "lg:col-span-2",
+        actions: (tag.span(safe_join(["#{metric_value(pass_rate, :percent)} of challenges passed",
+          (row_change(pass_rate, report.previous_challenge_pass_rate, Google::DailyReport::Metric.new(format: :percent)) if report.previous_challenge_pass_rate)].compact, " "),
+          class: "text-right text-xs font-medium text-slate-600") if pass_rate)} do
+        %div{class: "px-4 py-3"}
+          = stacked_chart(challenges.map(&:first),
+            [ChartsHelper::Series.new(name: "No challenge needed", values: challenges.map(&:second), color: "#9ec5f4"),
+             ChartsHelper::Series.new(name: "Passed", values: challenges.map(&:third), color: "#2a78d6"),
+             ChartsHelper::Series.new(name: "Failed", values: challenges.map(&:fourth), color: "#eb6834")],
+            label: "Checkbox challenges per day for the whole site: cleared without one, passed and failed", y_title: "Requests",
+            previous: report.previous_daily_challenges, previous_name: Period::COMPARES[@period.compare])
+
+- if @pagination.total_count.zero?
+  = render "shared/empty_state", icon: "inbox", message: "No scores for #{@period}. Sync to fetch them from Google."
+- else
+  - columns = @layout.visible_keys
+  - day_metrics = recaptcha_summary_metrics.index_by(&:field)
+  - figure_class = "px-3 py-2 text-right tabular-nums"
+  -# Above the rows, so each day is read against the period. Scores has
+  -# no total, since a spread of buckets doesn't add up into one figure.
+  - total_row = layout_total_row(@layout, leading: 1) do |column|
+    - field = column.to_sym
+    - if column == "date"
+      %th{scope: "row", class: "px-3 py-2 font-semibold"} Total
+    - elsif day_metrics[field]
+      %td{class: "px-3 py-2 text-right whitespace-nowrap tabular-nums"}
+        %div{class: "font-semibold"}= metric_value(@summary.value(field), day_metrics[field].format)
+        - if @previous_summary
+          %div{class: "text-xs font-normal"}= row_change(@summary.value(field), @previous_summary.value(field), day_metrics[field])
+  = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: [@period, @pagination, @report], leading: expand_heading,
+    labels: {"low_score_share" => "Below #{low_score}"}), total: total_row, bodies: true) do
+    - @stats.each.with_index(@pagination.first_item) do |stat, number|
+      - details_id = dom_id(stat, :details)
+      -# Only days Google split actions out for open, so none opens on nothing.
+      - actions = stat.action_scores.present?
+      - before_day = @report.previous_day(stat.date)
+      - figures = recaptcha_day_figures(stat)
+      - before = recaptcha_day_figures(before_day) if before_day
+      - day_change = ->(field) { row_change(figures[field], before[field], day_metrics[field]) if before && !figures[field].nil? && !before[field].nil? }
+      %tbody{class: "border-b border-slate-100 last:border-b-0", data: {controller: "disclosure"}}
+        %tr{class: "hover:bg-slate-50"}
+          %td{class: "px-3 py-2"}
+            = expand_button(details_id, "Show actions for #{l(stat.date)}") if actions
+          = layout_row_number(@layout, number)
+          - columns.each do |column|
+            - case column
+            - when "date"
+              %td{class: "px-3 py-2 font-medium whitespace-nowrap"}
+                %time{datetime: stat.date.iso8601}= l(stat.date)
+            - when "requests"
+              %td{class: figure_class}
+                = number_with_delimiter(stat.requests)
+                = day_change.(:requests)
+            - when "low_score_share"
+              %td{class: figure_class}
+                = stat.requests.positive? ? number_to_percentage(stat.low_score_requests * 100.0 / stat.requests, precision: 1) : "—"
+                = day_change.(:low_score_share)
+            - when "average_score"
+              %td{class: figure_class}
+                = stat.average_score ? number_with_precision(stat.average_score, precision: 2) : "—"
+                = day_change.(:average_score)
+            - when "scores"
+              %td{class: "px-3 py-2"}
+                %ul{class: "flex flex-wrap gap-1.5"}
+                  - stat.scores.select { |bucket| bucket["count"].positive? }.each do |bucket|
+                    %li{class: ["rounded-full px-2 py-0.5 text-xs", bucket["score"] < low_score ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"]}
+                      %span{class: "font-medium"}= number_with_precision(bucket["score"], precision: 1)
+                      %span{class: "tabular-nums"}= number_with_delimiter(bucket["count"])
+            - when "failed_challenges"
+              %td{class: figure_class}
+                = stat.challenges.key?("failed") ? number_with_delimiter(stat.challenges["failed"]) : "—"
+                = day_change.(:failed_challenges)
+        - if actions
+          %tr{id: details_id, hidden: true, class: "bg-slate-50", data: {disclosure_target: "panel"}}
+            %td{colspan: layout_colspan(@layout, leading: 1), class: "px-3 pt-1 pb-4 whitespace-normal"}
+              = render "shared/breakdown", counts: recaptcha_action_counts(stat), previous: (recaptcha_action_counts(before_day) if before_day),
+                heading: "Action", count_heading: "Requests", empty: "Google split out no actions this day."
+
+= pagination_nav @pagination, keep: [@period, @sorting, @report]
+
+= turbo_frame_tag "modal"

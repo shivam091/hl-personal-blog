@@ -23,6 +23,19 @@ shared:
     period: true
     route: google_search_console_generative_ai
     columns_from: Google::SearchConsole::GenerativeAiController
+  recaptcha_scores:
+    label: reCAPTCHA scores
+    period: true
+    route: google_recaptcha_scores
+    sort: date
+    row_numbers: false
+    columns:
+      date: {label: Date, sort: desc, required: true}
+      requests: {label: Requests, align: right}
+      low_score_share: {label: Below low score, align: right}
+      average_score: {label: Average, align: right}
+      scores: {label: Scores}
+      failed_challenges: {label: Challenges failed, align: right}
   sitemaps:
     label: Sitemaps
     route: google_search_console_sitemaps
