@@ -33,7 +33,9 @@ class SyncRequest
       enqueue: ->(request) {
         Google::SearchConsole::SyncJob.perform_later(only: ["url_inspections"],
           limit: request.limit || Google::SearchConsole::UrlInspectionSyncService::DEFAULT_LIMIT, request_id: request.id.to_s)
-      })
+      }),
+    Kind.new(key: "recaptcha_metrics", section: "reCAPTCHA scores", source: "reCAPTCHA", page: :google_recaptcha_scores_path,
+      enqueue: ->(request) { Google::Recaptcha::MetricsSyncJob.perform_later(request_id: request.id.to_s) })
   ].index_by(&:key).freeze
 
   TRIGGERS = {"admin" => "Admin", "resync" => "Resync", "rake" => "Rake task", "job" => "Background job"}.freeze
