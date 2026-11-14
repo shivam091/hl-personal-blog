@@ -40,6 +40,9 @@ RSpec.configure do |config|
 
   config.before do
     stub_admin_credentials
+    # Off unless a spec turns it on, so a reCAPTCHA key in the local
+    # credentials doesn't turn away the token-less test sign-in.
+    allow(Rails.application.credentials).to receive(:recaptcha) { nil }
   end
 
   config.before(type: :request) do |example|
