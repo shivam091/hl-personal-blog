@@ -9,10 +9,10 @@ external data from Google's APIs for an admin dashboard. Full-stack app
 - Ruby 4.0 ([.ruby-version](.ruby-version)), Rails 8.1
 - **Mongoid / MongoDB Atlas** — the only datastore: the blog's one live
   database (credentials `mongodb.blog`), shared with the blog frontend.
-  The copies of Google's data live on a database of their own, so they don't
-  use up the live one's storage. See [config/mongoid.yml](config/mongoid.yml).
-  No Active Record, so no Active Storage, Action Cable, or Solid
-  Queue/Cache/Cable.
+  The copies of Mixpanel's and Google's data each live on a database of their
+  own, so they don't use up the live one's storage. See
+  [config/mongoid.yml](config/mongoid.yml). No Active Record, so no Active
+  Storage, Action Cable, or Solid Queue/Cache/Cable.
 - **Active Job** with the in-process `:async` adapter (see
   [Background jobs](#background-jobs))
 - **HAML** instead of ERB (`haml-rails`)
@@ -157,6 +157,70 @@ Active Job, because the process exits when it's done. A run with no entries
 synced and errors exits non-zero, so it shows as failed; the logs list each
 skipped entry.
 
+When **Sync feed** brings in a new entry, it also submits the sitemap to
+Search Console, inspects new entries and marks recent ones on Mixpanel's
+charts as annotations
+([`Mixpanel::AnnotationService`](app/services/mixpanel/annotation_service.rb)),
+skipping any already marked. The daily run doesn't mark them. For that, the service account needs the
+Analyst role or above on the project. **Sync… → Mark recent posts** on any
+Mixpanel page does the same by hand.
+
+## Mixpanel
+
+The blog sends its events to Mixpanel (from the reader's browser, once they
+accept cookies or where none are needed). [`Mixpanel::SyncService`](app/services/mixpanel/sync_service.rb)
+copies them back through the raw export API, one day a request, into
+[`Mixpanel::Event`](app/models/mixpanel/event.rb). An event keeps its
+page, session and view ids, visitor, country, device and consent answer,
+and its own properties (reading time, scroll depth, form, search term…). A
+Web Vitals reading keeps only its page, session, device, value and rating,
+and Mixpanel's own bookkeeping and events nothing here reads aren't kept.
+Only a page view keeps what the page is (title, type, content
+group, category and tags), and only a page view or `session_started` keeps
+where the visit came from and what it ran on (referrer, source and UTM tags,
+city, browser, OS, screen, theme and system preferences), since only its
+session reads them. Bots' events are kept but marked, so reports leave them
+out; other hosts' aren't kept.
+
+Bots that run a real browser and never say so are marked as likely bots
+([`Mixpanel::LikelyBot`](app/models/mixpanel/likely_bot.rb)): a headless
+browser's screen size, or under 10 seconds of reading from a town known for
+its data centres. A visit with a second page or anything done is never one.
+Reports leave them out and Overview counts them, with a link to the visits.
+After a change to the rule, run `bin/rails mixpanel:rebuild_sessions`.
+
+- **No duplicates.** An event's Mixpanel insert id is its document id, so
+  syncing a day again updates rather than adds. Events gone from Mixpanel
+  stay here.
+- **Retries.** A timeout, a dropped connection, a stream cut off mid-line,
+  or a 408, 429 or 5xx is asked again after 2, 4, 8 and 16 seconds
+  ([`Mixpanel::Client`](app/services/mixpanel/client.rb)). A refusal (401,
+  403, 429 after the retries) stops the run, since the days after it would be
+  refused too.
+- **Sessions.** Each sync rebuilds the sessions it touched into
+  [`Mixpanel::Session`](app/models/mixpanel/session.rb), by the session id
+  the blog sends: landing and exit page, source, every page in order with
+  its reading time, scroll depth and the last heading reached, goals
+  reached, and trouble met (rage and dead clicks, script errors, poor Web
+  Vitals). `bin/rails mixpanel:rebuild_sessions` rebuilds them all.
+
+**Mixpanel** in the nav opens Overview, with a tab each for Explore, Pages,
+Acquisition, Conversions, Retention, Interactions, Search, Web Vitals, Issues,
+Sessions (each opening onto its pages, and each page onto its events),
+Visitors and Events. **Monitoring → Mixpanel** has Quota (API calls against
+Mixpanel's hourly limits) and Usage (the
+month's events and replays against the plan's allowance, counted from each
+day's whole export, since Mixpanel has no API for its billing).
+
+```bash
+bin/rails 'mixpanel:sync[7]'          # the last 7 days (default 3, at most 45)
+bin/rails mixpanel:rebuild_sessions   # after a change to how sessions are built
+```
+
+Each day synced is one of the project's 60 export queries an hour; the
+**Mixpanel quota** page counts them from the external calls recorded, and a
+sync keeps within 48 of them.
+
 ## Domain move
 
 The blog moved from harshal-ladhe.vercel.app on 5 December 2026. Views and
@@ -268,10 +332,12 @@ mongodb:
     database: personal-blog
     # auth_source: admin       # optional, defaults shown
     # max_pool_size: 10
-  # Google's copies, on a database of their own such as on a second free
+  # Each source's copies, on a database of their own such as on a second free
   # cluster. Same optional keys as blog; the database defaults to the name
   # here (personal-blog-<name>-dev in development). bin/copy-db-to-dev,
   # bin/dump-db and bin/restore-db follow them.
+  mixpanel:
+    uri: mongodb+srv://user:password@other-cluster.mongodb.net/?appName=my-app
   google:
     uri: mongodb+srv://user:password@cluster.mongodb.net
 
@@ -295,6 +361,16 @@ ipinfo:
 # overrides the feed.
 blog:
   url: https://harshal-ladhe.in
+
+# Mixpanel's raw export and app APIs, through a service account
+# (Organization settings → Service accounts) with access to the project.
+mixpanel:
+  project_id: "4088180"
+  service_account_username: name.mp-service-account
+  service_account_secret: ...
+  data_host: data.mixpanel.com   # data-eu.mixpanel.com or data-in.mixpanel.com for those residencies
+  monthly_events: 1000000        # the plan's allowance, for Monitoring → Mixpanel → Usage (Free plan if left out)
+  monthly_replays: 10000
 
 # A service account with access to the Search Console property.
 google:
@@ -323,8 +399,9 @@ On Render, set the `RAILS_MASTER_KEY` environment variable to the contents of
 Tests don't need a key: they use a local mongod and stub the admin login
 and the blog's address.
 
-Each service class has setup instructions (what credential to generate,
-where to grant access) in its file header.
+Where a service's setup isn't covered above, look for it in the comments of
+its API client, such as
+[`Mixpanel::Client`](app/services/mixpanel/client.rb).
 
 ## Tests
 

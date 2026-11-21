@@ -1,0 +1,23 @@
+- add_breadcrumb @name
+
+= render "mixpanel/header", title: @name,
+  subtitle: "What this event's properties held over the period, and its latest occurrences with the visits they belong to."
+
+- if @latest.empty?
+  = render "shared/empty_state", message: "No #{@name} events in this period."
+- else
+  = render layout: "shared/card", locals: {id: "daily", title: "Per day", icon: "trending-up", class: "mb-6"} do
+    %div{class: "px-4 py-3"}
+      = line_chart(@report.dates, [ChartsHelper::Series.new(name: @name, values: @report.daily_events(@name))], y_title: "Events", label: "#{@name} per day")
+
+  = render "properties", name: @name, properties: @properties, previous: @previous_properties, selected: @property
+
+  = render layout: "shared/card", locals: {id: "latest", title: "Latest #{@latest.size}", icon: "list-tree"} do
+    = report_table([report_th("When"), report_th("Detail"), report_th("Page"), report_th("Session"), report_th("Visitor")]) do
+      - @latest.each do |event|
+        %tr{class: table_row_class}
+          %td{class: muted_cell_class}= l(event.time, format: :short) if event.time
+          %td{class: name_cell_class}= event.detail
+          %td{class: "#{muted_cell_class} font-mono text-xs"}= event.path
+          %td{class: muted_cell_class}= event.session_id ? link_to("Open", mixpanel_session_path(event.session_id), class: "hover:underline") : "—"
+          %td{class: muted_cell_class}= mixpanel_visitor_link(event.device_id)
