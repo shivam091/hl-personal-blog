@@ -372,6 +372,21 @@ Without that address the task fails, so the workflow run shows as failed
 rather than quietly sending nothing. Run it by hand with
 `RAILS_ENV=production bin/rails sync_requests:digest`.
 
+### Monitoring review and clear
+
+Request logs, external calls and sync requests aren't deleted by anything
+else, so two workflows keep them from filling the database:
+
+| Workflow | When (UTC) | Task | Covers |
+|---|---|---|---|
+| [Scheduled monitoring review](.github/workflows/scheduled-monitoring-review.yml) | Saturday 04:00 | `admin_mail:monitoring_review` | Mails `mailer.notify_to` a reminder to review the week's logs, with the counts of server errors, failed calls and failed syncs |
+| [Scheduled monitoring clear](.github/workflows/scheduled-monitoring-clear.yml) | Monday 00:00 | `monitoring:clear` | Deletes every request log and external call from before today (IST), so all of Sunday goes, and sync requests from before yesterday |
+
+Sunday's sync requests stay a week longer, as Monday's digest still reports
+them. Each sync also keeps its last completed run and any after it, which
+"Last synced" and the alert for a sync that keeps failing are read from. The
+Sync health report only goes back as far as the last clear.
+
 ## Dates and times
 
 Shown as `12 Mar, 2026`, and times as `12 Mar, 2026 12:00 IST`

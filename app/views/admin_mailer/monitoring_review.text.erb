@@ -1,0 +1,11 @@
+Review the monitoring data
+
+Request logs and external calls up to Sunday, and sync requests up to Saturday, are cleared on Monday at 00:00 UTC.
+
+- <%= pluralize(@review.requests.count, "request") %> in the last 7 days, <%= @review.server_errors.count %> with a server error
+- <%= pluralize(@review.external_calls.count, "external call") %>, <%= @review.failed_external_calls.count %> failed
+- <%= pluralize(@review.syncs.count, "sync") %>, <%= @review.problem_syncs.count %> failed or with errors
+
+Request logs: <%= request_logs_url %>
+External calls: <%= external_calls_url %>
+Sync requests: <%= sync_requests_url %>
