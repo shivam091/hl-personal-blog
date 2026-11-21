@@ -1,0 +1,33 @@
+-# Changes show only beside an earlier period holding data, so a first period
+-# doesn't read as all new.
+- filter = local_assigns[:filter]
+- name = local_assigns[:name]
+- previous = local_assigns[:previous]
+- compared = !previous.nil?
+- before = previous ? previous[:rows].index_by(&:key) : {}
+- earlier = previous&.dig(:total)
+- reading = CompareHelper::Measure.new(false, :duration)
+- if rows.empty?
+  %p{class: empty_note_class} None in this period.
+- else
+  = report_table([report_th(label), report_th("Sessions"), report_th("Visitors"), report_th("Engaged"),
+    report_th("Reading/session"), report_th("Goals")],
+    total: mixpanel_total_row([mixpanel_count_cell(total.sessions, earlier&.sessions),
+      mixpanel_count_cell(total.visitors, earlier&.visitors),
+      mixpanel_rate_cell(total.engagement_rate, earlier&.engagement_rate),
+      [mixpanel_seconds(total.seconds_per_session), total.seconds_per_session, earlier&.seconds_per_session, reading],
+      mixpanel_count_cell(total.goals, earlier&.goals)], compared: compared)) do
+    - rows.each do |row|
+      - was = before[row.key]
+      %tr{class: table_row_class}
+        %td{class: "#{name_cell_class} max-w-56 truncate", title: row.key}
+          - text = name ? name.(row.key) : row.key
+          = filter && row.key != "(none)" ? link_to(text, mixpanel_sessions_path(filter => row.key, **@period.query), class: "hover:underline") : text
+        %td{class: cell_class}= count_figure(row.sessions, was&.sessions, compared: compared)
+        %td{class: cell_class}= count_figure(row.visitors, was&.visitors, compared: compared)
+        %td{class: cell_class}= mixpanel_rate_figure(row.engagement_rate, was&.engagement_rate, compared: compared)
+        %td{class: cell_class}= mixpanel_figure(mixpanel_seconds(row.seconds_per_session), row.seconds_per_session, was&.seconds_per_session, reading, compared: compared)
+        %td{class: cell_class}
+          = count_figure(row.goals, was&.goals, compared: compared)
+          - if row.goals.positive?
+            %span{class: "block text-xs text-slate-500"}= metric_value(row.goal_rate, :percent)

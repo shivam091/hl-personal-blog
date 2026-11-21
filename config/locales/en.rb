@@ -37,6 +37,10 @@
         "google/search_console/hour_clearance": {
           from: "Start date",
           to: "End date"
+        },
+        "mixpanel/issue_clearance": {
+          from: "Start date",
+          to: "End date"
         }
       }
     },
