@@ -58,4 +58,29 @@ RSpec.describe AdminMailer, type: :mailer do
       expect(described_class.attention(anomalies).message.subject).to eq("Needs attention: Views spiked yesterday")
     end
   end
+
+  # Sent on Saturday, so it names the day of the clear rather than "tomorrow".
+  describe "#monitoring_review" do
+    it "counts the last 7 days' requests and failures and says the logs go on Monday" do
+      travel_to Time.zone.parse("2026-11-28 09:30") do
+        RequestLog.create!(uri: "/boom", request_method: "GET", status: 500, created_at: 1.day.ago)
+        RequestLog.create!(uri: "/old", request_method: "GET", status: 200, created_at: 9.days.ago)
+        ExternalCall.create!(
+          service: "Search Console",
+          http_method: "GET",
+          url: "https://a.test/",
+          status: 503,
+          created_at: 2.days.ago
+        )
+
+        message = described_class.monitoring_review.message
+
+        expect(message.subject).to eq("Review the monitoring data before Monday's clear")
+        [message.html_part.body.to_s, message.text_part.body.to_s].each do |body|
+          expect(body).to include("cleared on Monday at 00:00 UTC", "1 request in the last 7 days, 1 with a server error", "1 external call, 1 failed")
+          expect(body).not_to include("tomorrow")
+        end
+      end
+    end
+  end
 end
