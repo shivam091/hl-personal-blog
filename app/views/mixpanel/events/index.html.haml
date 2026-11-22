@@ -1,0 +1,47 @@
+- report = @report
+- rows = @rows
+- total = @total
+- earlier = @previous_total
+- compared = !report.previous.nil?
+- before = (@previous_rows || []).index_by { |row| row[:name] }
+- ratio = CompareHelper::Measure.new(false, :ratio)
+
+= render "mixpanel/header", title: "Events", keep: [@filtering, @sorting], actions: columns_button(@layout),
+  subtitle: "Every event Mixpanel received in the period, the blog's own and those Mixpanel captures itself ($mp_…). Open one for what its properties held and its latest occurrences."
+
+= search_panel @filtering, keep: [@period, @sorting]
+
+- if rows.empty?
+  = render "shared/empty_state", message: (@filtering.searching? ? "No events match." : "No events in this period."),
+    icon: (@filtering.searching? ? "search" : "inbox")
+- else
+  - columns = @layout.visible_keys
+  - total_per_session = mixpanel_events_per_session(total)
+  - total_cells = {"name" => :label,
+    "count" => mixpanel_count_cell(total[:count], earlier&.dig(:count)),
+    "sessions" => mixpanel_count_cell(total[:sessions], earlier&.dig(:sessions)),
+    "visitors" => mixpanel_count_cell(total[:visitors], earlier&.dig(:visitors)),
+    "per_session" => [mixpanel_decimal(total_per_session), total_per_session, (mixpanel_events_per_session(earlier) if earlier), ratio]}
+  %div{class: table_card_class}
+    = report_table([mixpanel_layout_heads(@layout, @sorting, keep: [@period, @filtering, @pagination])], head_class: table_head_class, layout: @layout,
+      total: mixpanel_layout_total_row(@layout, total_cells, compared: compared)) do
+      - @pagination.records.each.with_index(@pagination.first_item) do |row, number|
+        - was = before[row[:name]]
+        %tr{class: table_row_class}
+          = layout_row_number(@layout, number)
+          - columns.each do |column|
+            - case column
+            - when "name"
+              %td{class: name_cell_class}= mixpanel_event_badge(row[:name])
+            - when "count", "sessions", "visitors"
+              - key = column.to_sym
+              %td{class: cell_class}= mixpanel_count_figure(row[key], was&.dig(key), compared: compared)
+            - when "per_session"
+              %td{class: cell_class}
+                - per_session = mixpanel_events_per_session(row)
+                = mixpanel_figure(mixpanel_decimal(per_session), per_session, (mixpanel_events_per_session(was) if was), ratio, compared: compared)
+    = csv_footer(mixpanel_export_url("events"))
+
+  = pagination_nav @pagination, keep: [@period, @filtering, @sorting]
+
+= turbo_frame_tag "modal"

@@ -1,0 +1,162 @@
+- report = @report
+- before = report.previous
+-# Without an earlier period holding data nothing is compared, so a first period's rows don't all read as new.
+- compared = !before.nil?
+- more = CompareHelper::MORE_IS_BETTER
+- rate = CompareHelper::HIGHER_RATE_IS_BETTER
+- reading = CompareHelper::Measure.new(false, :duration)
+- match = @page_match
+- keep_page = match && ->(page) { match.(page.path) }
+
+= render "mixpanel/header", title: "Pages", keep: [@filtering, @sorting], actions: columns_button(@layout),
+  subtitle: "How each page was read: active time, how far down readers got, where they stopped, and how often it began or ended a visit."
+= search_panel @filtering, keep: [@period, @sorting]
+
+- pages = keep_page ? report.pages.select(&keep_page) : report.pages
+- if pages.empty?
+  = render "shared/empty_state", icon: (match ? "search" : "inbox"), message: (match ? "No page matches in #{@period}." : "No page views in this period.")
+- else
+  - total = report.page_total(&keep_page)
+  - total_before = before&.page_total(&keep_page)
+  - earlier = before ? before.pages.index_by(&:path) : {}
+  = render layout: "shared/card", locals: {id: "pages", title: "Pages", icon: "files", class: "mb-6"} do
+    - columns = @layout.visible_keys
+    - titles = {"entrances" => "Visits that began on this page", "exit_rate" => "Views that were the visit's last",
+      "seconds_per_view" => "Mean active seconds per view read", "mean_scroll" => "Mean furthest point reached",
+      "read_through_rate" => "Views that reached #{Mixpanel::Report::READ_THROUGH_PERCENT}%"}
+    - total_cells = {"path" => :label,
+      "views" => mixpanel_count_cell(total.views, total_before&.views),
+      "visitors" => mixpanel_count_cell(total.visitors, total_before&.visitors),
+      "entrances" => mixpanel_count_cell(total.entrances, total_before&.entrances),
+      "exit_rate" => mixpanel_rate_cell(total.exit_rate, total_before&.exit_rate, CompareHelper::HIGHER_RATE_IS_WORSE),
+      "seconds_per_view" => [mixpanel_seconds(total.seconds_per_view), total.seconds_per_view, total_before&.seconds_per_view, reading],
+      "mean_scroll" => [mixpanel_scroll(total), mixpanel_scroll_share(total), mixpanel_scroll_share(total_before), rate],
+      "read_through_rate" => mixpanel_rate_cell(total.read_through_rate, total_before&.read_through_rate)}
+    = report_table([mixpanel_layout_heads(@layout, @sorting, keep: [@period, @filtering, @pagination], titles: titles)], head_class: table_head_class, layout: @layout,
+      total: mixpanel_layout_total_row(@layout, total_cells, compared: compared)) do
+      - @pagination.records.each.with_index(@pagination.first_item) do |page, number|
+        - was = earlier[page.path]
+        %tr{class: table_row_class}
+          = layout_row_number(@layout, number)
+          - columns.each do |column|
+            - case column
+            - when "path"
+              %td{class: name_cell_class}
+                = mixpanel_page_link(page.path, title: page.title)
+                - if page.content_group.present?
+                  %span{class: "text-xs text-slate-400"}= page.content_group
+            - when "views", "visitors", "entrances"
+              - figure = page.public_send(column)
+              %td{class: cell_class}= mixpanel_count_figure(figure, was&.public_send(column), compared: compared)
+            - when "exit_rate"
+              %td{class: cell_class}= mixpanel_rate_figure(page.exit_rate, was&.exit_rate, compared: compared, measure: CompareHelper::HIGHER_RATE_IS_WORSE)
+            - when "seconds_per_view"
+              %td{class: cell_class}= mixpanel_figure(mixpanel_seconds(page.seconds_per_view), page.seconds_per_view, was&.seconds_per_view, reading, compared: compared)
+            - when "mean_scroll"
+              %td{class: cell_class}= mixpanel_figure(mixpanel_scroll(page), mixpanel_scroll_share(page), mixpanel_scroll_share(was), rate, compared: compared)
+            - when "read_through_rate"
+              %td{class: cell_class}= mixpanel_rate_figure(page.read_through_rate, was&.read_through_rate, compared: compared)
+    = csv_footer(mixpanel_export_url("pages"), "Every page as CSV")
+  -# Pulled up to the card, which spaces itself from the cards below.
+  %div{class: "-mt-6 mb-6"}
+    = pagination_nav @pagination, keep: [@period, @filtering, @sorting]
+
+  - read = pages.select { |page| page.engaged_views.positive? }.first(15)
+  - if read.any?
+    = render layout: "shared/card", locals: {id: "drop-off", title: "Where readers drop off", icon: "arrow-down", class: "mb-6"} do
+      %p{class: lead_note_class}
+        Share of each page's read views that got at least so far down, and the section most of those who stopped short were in.
+      - milestones = Mixpanel::Report::SCROLL_MILESTONES
+      = report_table([report_th("Page"), report_th("Read views", :right), *milestones.map { |percent| report_th("#{percent}%", :right) }, report_th("Stopped most at")],
+        total: mixpanel_total_row([mixpanel_count_cell(total.engaged_views, total_before&.engaged_views),
+          *milestones.map { |percent| mixpanel_rate_cell(total.reached_share(percent), total_before&.reached_share(percent)) },
+          nil], compared: compared)) do
+        - read.each do |page|
+          - was = earlier[page.path]
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= mixpanel_page_link(page.path, title: page.title)
+            %td{class: cell_class}= mixpanel_count_figure(page.engaged_views, was&.engaged_views, compared: compared)
+            - milestones.each do |percent|
+              - share = page.reached_share(percent)
+              %td{class: cell_class}
+                = mixpanel_figure(heat_cell(metric_value(share, :percent), share.to_f * 100, 100, class: "min-w-12 text-xs", tip: chart_tip(page.path, [{value: metric_value(share, :percent), name: "reached #{percent}%"}])),
+                  share, was&.reached_share(percent), rate, compared: compared)
+            %td{class: "#{muted_cell_class} font-mono text-xs"}
+              - heading, count = page.headings.max_by(&:last)
+              = heading ? "##{heading} (#{count})" : "—"
+      = csv_footer(mixpanel_export_url("drop-off"), "Every read page as CSV")
+
+  -# Rows are picked from every page before the top 20 is cut, so a search finds a page however few sessions it has.
+  - by_page = ->(rows) { match ? rows.select { |row| match.(row.key) } : rows }
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "landing", title: "Landing pages", icon: "log-in"} do
+      - landed = match && ->(session) { match.(session.landing_path) }
+      - all, all_before = report.total(&landed), before&.total(&landed)
+      - earlier_rows = before ? before.landing_pages(limit: nil).index_by(&:key) : {}
+      - per_session = CompareHelper::Measure.new(false, :score)
+      = report_table([report_th("Page"), report_th("Sessions", :right), report_th("Bounce", :right), report_th("Pages/session", :right), report_th("Goals", :right)],
+        total: mixpanel_total_row([mixpanel_count_cell(all.sessions, all_before&.sessions),
+          mixpanel_rate_cell(all.bounce_rate, all_before&.bounce_rate, CompareHelper::HIGHER_RATE_IS_WORSE),
+          [metric_value(all.pages_per_session, :score), all.pages_per_session, all_before&.pages_per_session, per_session],
+          mixpanel_count_cell(all.goals, all_before&.goals)], compared: compared)) do
+        - by_page.(report.landing_pages(limit: nil)).first(20).each do |row|
+          - was = earlier_rows[row.key]
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= mixpanel_page_link(row.key, title: report.page(row.key)&.title, filter: :landing)
+            %td{class: cell_class}= mixpanel_count_figure(row.sessions, was&.sessions, compared: compared)
+            %td{class: cell_class}= mixpanel_rate_figure(row.bounce_rate, was&.bounce_rate, compared: compared, measure: CompareHelper::HIGHER_RATE_IS_WORSE)
+            %td{class: cell_class}= mixpanel_figure(metric_value(row.pages_per_session, :score), row.pages_per_session, was&.pages_per_session, per_session, compared: compared)
+            %td{class: cell_class}= mixpanel_count_figure(row.goals, was&.goals, compared: compared)
+      = csv_footer(mixpanel_export_url("landing-pages"), "Every landing page as CSV")
+
+    = render layout: "shared/card", locals: {id: "exits", title: "Where visits end", icon: "log-out"} do
+      - left = match && ->(session) { match.(session.exit_path) }
+      - exits, exits_before = report.total(&left), before&.total(&left)
+      - earlier_rows = before ? before.exit_pages(limit: nil).index_by(&:key) : {}
+      = report_table([report_th("Page"), report_th("Exits", :right), report_th("Of its views", :right)],
+        total: mixpanel_total_row([mixpanel_count_cell(exits.sessions, exits_before&.sessions),
+          mixpanel_rate_cell(total.exit_rate, total_before&.exit_rate, CompareHelper::HIGHER_RATE_IS_WORSE)], compared: compared)) do
+        - by_page.(report.exit_pages(limit: nil)).first(20).each do |row|
+          - exit_page = report.page(row.key)
+          - exit_rate = exit_page&.exit_rate
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= mixpanel_page_link(row.key, title: exit_page&.title)
+            %td{class: cell_class}= mixpanel_count_figure(row.sessions, earlier_rows[row.key]&.sessions, compared: compared)
+            %td{class: cell_class}= mixpanel_rate_figure(exit_rate, earlier[row.key]&.exit_rate, compared: compared, measure: CompareHelper::HIGHER_RATE_IS_WORSE)
+      = csv_footer(mixpanel_export_url("exits"), "Every exit page as CSV")
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "least-read", title: "Least read through", icon: "arrow-down"} do
+      %p{class: lead_note_class}
+        Pages with #{Mixpanel::Report::MIN_VIEWS} or more read views that readers most often leave before the end; a session on one shows why.
+      - least = report.least_read(limit: report.pages.size).select { |page| !keep_page || keep_page.(page) }.first(10)
+      - if least.empty?
+        %p{class: empty_note_class} No page has enough read views in this period.
+      - else
+        -# Over every page read enough to be listed, not just the ten read least.
+        - enough = ->(page) { page.engaged_views >= Mixpanel::Report::MIN_VIEWS && (!keep_page || keep_page.(page)) }
+        - listed, listed_before = report.page_total(&enough), before&.page_total(&enough)
+        = report_table([report_th("Page"), report_th("Read through", :right), report_th("Scroll", :right), report_th("Reading", :right)],
+          total: mixpanel_total_row([mixpanel_rate_cell(listed.read_through_rate, listed_before&.read_through_rate),
+            [mixpanel_scroll(listed), mixpanel_scroll_share(listed), mixpanel_scroll_share(listed_before), rate],
+            [mixpanel_seconds(listed.seconds_per_view), listed.seconds_per_view, listed_before&.seconds_per_view, reading]], compared: compared)) do
+          - least.each do |page|
+            - was = earlier[page.path]
+            %tr{class: table_row_class}
+              %td{class: name_cell_class}= mixpanel_page_link(page.path, title: page.title)
+              %td{class: cell_class}= mixpanel_rate_figure(page.read_through_rate, was&.read_through_rate, compared: compared)
+              %td{class: cell_class}= mixpanel_figure(mixpanel_scroll(page), mixpanel_scroll_share(page), mixpanel_scroll_share(was), rate, compared: compared)
+              %td{class: cell_class}= mixpanel_figure(mixpanel_seconds(page.seconds_per_view), page.seconds_per_view, was&.seconds_per_view, reading, compared: compared)
+        = csv_footer(mixpanel_export_url("least-read"), "Every listed page as CSV")
+
+    = render layout: "shared/card", locals: {id: "dwell", title: "How long entries hold readers", icon: "timer"} do
+      %p{class: lead_note_class} Views of posts, tutorials and snippets by active reading time, added up over each view's page leaves.
+      - buckets = report.dwell_buckets
+      - if buckets.sum(&:last).zero?
+        %p{class: empty_note_class} No entry was read for 3 seconds or more in this period.
+      - else
+        %div{class: "px-4 py-3"}
+          = funnel_chart(buckets, label: "Entry views by active reading time", unit: "view")
+        = csv_footer(mixpanel_export_url("dwell"))
+
+= turbo_frame_tag "modal"
