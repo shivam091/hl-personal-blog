@@ -42,6 +42,64 @@ shared:
     period: true
     route: google_search_console_generative_ai
     columns_from: Google::SearchConsole::GenerativeAiController
+  mixpanel_sessions:
+    label: Mixpanel sessions
+    period: true
+    route: mixpanel_sessions
+    sort: started_at
+    tabs: Mixpanel::SessionsController::TABS
+    columns:
+      started_at: {label: Session, sort: desc, required: true}
+      visitor: {label: Visitor}
+      source: {label: Source}
+      where: {label: Where}
+      device: {label: Device}
+      page_views: {label: Pages, sort: desc, align: right}
+      engaged_seconds: {label: Reading, sort: desc, align: right}
+      duration_seconds: {label: Length, sort: desc, align: right}
+      did: {label: Did}
+  mixpanel_visitors:
+    label: Mixpanel visitors
+    period: true
+    route: mixpanel_visitors
+    sort: last_seen
+    per_page: 50
+    columns:
+      visitor: {label: Visitor, required: true}
+      sessions: {label: Visits, sort: desc, align: right}
+      page_views: {label: Pages, sort: desc, align: right}
+      engaged_seconds: {label: Reading, sort: desc, align: right}
+      last_seen: {label: Last seen, sort: desc, align: right}
+      first_seen: {label: First seen, sort: desc, align: right}
+      where: {label: Where}
+      did: {label: Did}
+  mixpanel_pages:
+    label: Mixpanel pages
+    period: true
+    route: mixpanel_pages
+    sort: views
+    per_page: 100
+    columns:
+      path: {label: Page, sort: asc, required: true}
+      views: {label: Views, sort: desc, align: right}
+      visitors: {label: Visitors, sort: desc, align: right}
+      entrances: {label: Entrances, sort: desc, align: right}
+      exit_rate: {label: Exit rate, sort: desc, align: right}
+      seconds_per_view: {label: Reading, sort: desc, align: right}
+      mean_scroll: {label: Scroll, sort: desc, align: right}
+      read_through_rate: {label: Read through, sort: desc, align: right}
+  mixpanel_events:
+    label: Mixpanel events
+    period: true
+    route: mixpanel_events
+    sort: count
+    per_page: 100
+    columns:
+      name: {label: Event, sort: asc, required: true}
+      count: {label: Count, sort: desc, align: right}
+      sessions: {label: Sessions, sort: desc, align: right}
+      visitors: {label: Visitors, sort: desc, align: right}
+      per_session: {label: Per session, sort: desc, align: right}
   recaptcha_scores:
     label: reCAPTCHA scores
     period: true

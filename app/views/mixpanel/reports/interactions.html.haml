@@ -1,0 +1,17 @@
+- report = @report
+
+= render "mixpanel/header", title: "Interactions",
+  subtitle: "What readers do on a page beyond reading: sharing, copying code, opening sandboxes and demos, downloading and following links."
+
+- counted = Mixpanel::Exports::Interactions::COUNTED
+- titles = Mixpanel::Exports::Interactions::TABLES
+
+- previous = report.previous
+
+%div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+  - counted.each do |id, (name, by, label)|
+    = render layout: "shared/card", locals: {id: id, title: titles.fetch(id).first, icon: MixpanelHelper::INTERACTION_ICONS.fetch(id)} do
+      = render "mixpanel/reports/counted", rows: report.counted(name, by: by), label: label, total: report.counted_total(name),
+        measure: (name == "page_not_found" ? CompareHelper::LESS_IS_BETTER : CompareHelper::MORE_IS_BETTER),
+        previous: ({rows: previous.counted(name, by: by, limit: nil), total: previous.counted_total(name)} if previous)
+      = csv_footer(mixpanel_export_url(id), beside: mixpanel_event_badge(name))
