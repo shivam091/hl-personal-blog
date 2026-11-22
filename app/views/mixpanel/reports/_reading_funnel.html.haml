@@ -1,0 +1,7 @@
+= render layout: "shared/card", locals: {id: "reading-funnel", title: "From reading to subscribing", icon: "funnel"} do
+  %p{class: lead_note_class} Sessions at each step that also took every step before it in the same visit.
+  %div{class: "px-4 py-3"}
+    = funnel_chart(report.reading_funnel, label: "Sessions at each step from visiting to subscribing", unit: "session",
+      previous: before&.reading_funnel, previous_name: (before_name if before))
+  - if local_assigns[:export]
+    = csv_footer(local_assigns[:export])
