@@ -1,0 +1,36 @@
+-# A breakdown of sessions by one value, with how its readers read and
+-# converted, each value opening onto its sessions where it can be filtered.
+-# total is the Row of every session the breakdown covers (report.total, with a block for one listing only some),
+-# and previous the same breakdown's rows and total from report.previous, when there is one, so each figure and the
+-# total show their change as on the list pages.
+- filter = local_assigns[:filter]
+- name = local_assigns[:name]
+- previous = local_assigns[:previous]
+- compared = !previous.nil?
+- before = previous ? previous[:rows].index_by(&:key) : {}
+- earlier = previous&.dig(:total)
+- reading = CompareHelper::Measure.new(false, :duration)
+- if rows.empty?
+  %p{class: empty_note_class} None in this period.
+- else
+  = report_table([report_th(label), report_th("Sessions", :right), report_th("Visitors", :right), report_th("Engaged", :right),
+    report_th("Reading/session", :right), report_th("Goals", :right)],
+    total: mixpanel_total_row([[number_with_delimiter(total.sessions), total.sessions, earlier&.sessions, CompareHelper::MORE_IS_BETTER],
+      [number_with_delimiter(total.visitors), total.visitors, earlier&.visitors, CompareHelper::MORE_IS_BETTER],
+      [metric_value(total.engagement_rate, :percent), total.engagement_rate, earlier&.engagement_rate, CompareHelper::HIGHER_RATE_IS_BETTER],
+      [mixpanel_seconds(total.seconds_per_session), total.seconds_per_session, earlier&.seconds_per_session, reading],
+      [number_with_delimiter(total.goals), total.goals, earlier&.goals, CompareHelper::MORE_IS_BETTER]], compared: compared)) do
+    - rows.each do |row|
+      - was = before[row.key]
+      %tr{class: table_row_class}
+        %td{class: "#{name_cell_class} max-w-56 truncate", title: row.key}
+          - text = name ? name.(row.key) : row.key
+          = filter && row.key != "(none)" ? link_to(text, mixpanel_sessions_path(filter => row.key, **@period.query), class: "hover:underline") : text
+        %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.sessions), row.sessions, was&.sessions, CompareHelper::MORE_IS_BETTER, compared: compared)
+        %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.visitors), row.visitors, was&.visitors, CompareHelper::MORE_IS_BETTER, compared: compared)
+        %td{class: cell_class}= mixpanel_figure(metric_value(row.engagement_rate, :percent), row.engagement_rate, was&.engagement_rate, CompareHelper::HIGHER_RATE_IS_BETTER, compared: compared)
+        %td{class: cell_class}= mixpanel_figure(mixpanel_seconds(row.seconds_per_session), row.seconds_per_session, was&.seconds_per_session, reading, compared: compared)
+        %td{class: cell_class}
+          = mixpanel_figure(number_with_delimiter(row.goals), row.goals, was&.goals, CompareHelper::MORE_IS_BETTER, compared: compared)
+          - if row.goals.positive?
+            %span{class: "block text-xs text-slate-500"}= metric_value(row.goal_rate, :percent)

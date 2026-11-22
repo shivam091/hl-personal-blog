@@ -1,0 +1,60 @@
+- report = @report
+- before = report.previous
+- higher = DashboardHelper::HIGHER_IS_BETTER
+- lower = DashboardHelper::Kpi.new(lower_is_better: true)
+
+= render "mixpanel/header", title: "Site search",
+  subtitle: "What readers type into the blog's search, and what they look for but don't find."
+
+- terms = report.search_terms
+- if terms.empty?
+  = render "shared/empty_state", message: "No searches in this period."
+- else
+  %dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
+    = render "dashboard/tile", label: "Searches", tile_icon: "search", value: number_with_delimiter(report.searches),
+      change: metric_change(report.searches, before&.searches, higher), compared_with: @period.previous
+    = render "dashboard/tile", label: "Terms", tile_icon: "list", value: number_with_delimiter(terms.size),
+      change: metric_change(terms.size, before&.search_terms&.size, higher), compared_with: @period.previous
+    = render "dashboard/tile", label: "Found nothing", tile_icon: "alert-circle", value: metric_value(report.not_found_share, :percent),
+      change: metric_change(report.not_found_share, before&.not_found_share, lower, format: :percent), compared_with: @period.previous
+    = render "dashboard/tile", label: "Sessions searching", tile_icon: "route", change: nil,
+      value: metric_value((report.sessions.count { |session| session.search_terms.any? }.fdiv(report.sessions.size) if report.sessions.any?), :percent)
+
+  -# Rows outside the top 30 still count in the totals, and the earlier terms are kept whole so a term outside them
+  -# isn't shown as new.
+  - compared = !before.nil?
+  - was_terms = before ? before.search_terms.index_by(&:term) : {}
+  - total = report.search_total
+  - earlier = before&.search_total
+  - results = CompareHelper::Measure.new(false, :position)
+  %div{class: "grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "terms", title: "Top search terms", icon: "text-search"} do
+      = report_table([report_th("Term"), report_th("Searches", :right), report_th("Sessions", :right), report_th("Results", :right, title: "Mean results shown"), report_th("Found nothing", :right)],
+        total: mixpanel_total_row([[number_with_delimiter(total.searches), total.searches, earlier&.searches, CompareHelper::MORE_IS_BETTER],
+          [number_with_delimiter(total.sessions), total.sessions, earlier&.sessions, CompareHelper::MORE_IS_BETTER],
+          [total.results ? number_with_precision(total.results, precision: 1) : "—", total.results, earlier&.results, results],
+          [metric_value(total.not_found_share, :percent), total.not_found_share, earlier&.not_found_share, CompareHelper::HIGHER_RATE_IS_WORSE]], compared: compared)) do
+        - terms.first(30).each do |term|
+          - was = was_terms[term.term]
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= term.term
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(term.searches), term.searches, was&.searches, CompareHelper::MORE_IS_BETTER, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(term.sessions), term.sessions, was&.sessions, CompareHelper::MORE_IS_BETTER, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(term.results ? number_with_precision(term.results, precision: 1) : "—", term.results, was&.results, results, compared: compared)
+            %td{class: "#{cell_class} #{"text-amber-700" if term.not_found.positive?}"}
+              = mixpanel_figure(metric_value(term.not_found_share, :percent), term.not_found_share, was&.not_found_share, CompareHelper::HIGHER_RATE_IS_WORSE, compared: compared)
+      = csv_footer(mixpanel_export_url("terms"))
+    = render layout: "shared/card", locals: {id: "not-found", title: "Searched for but not found", icon: "alert-circle"} do
+      %p{class: lead_note_class} Posts worth writing, or words worth adding to existing ones.
+      - missing = terms.select { |term| term.not_found.positive? }.sort_by { |term| -term.not_found }
+      - if missing.empty?
+        %p{class: empty_note_class} Every search found something.
+      - else
+        = report_table([report_th("Term"), report_th("Found nothing", :right)],
+          total: mixpanel_total_row([[number_with_delimiter(total.not_found), total.not_found, earlier&.not_found, CompareHelper::LESS_IS_BETTER]], compared: compared)) do
+          - missing.first(30).each do |term|
+            - was = was_terms[term.term]
+            %tr{class: table_row_class}
+              %td{class: name_cell_class}= term.term
+              %td{class: cell_class}= mixpanel_figure(number_with_delimiter(term.not_found), term.not_found, was&.not_found, CompareHelper::LESS_IS_BETTER, compared: compared)
+        = csv_footer(mixpanel_export_url("not-found"))

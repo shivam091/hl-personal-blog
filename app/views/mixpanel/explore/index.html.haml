@@ -1,0 +1,78 @@
+- explore = @explore
+- breakdown = @breakdown
+- chart = @chart
+- previous = explore.previous
+-# Without an earlier period holding data nothing is compared, so a first period's rows don't all read as new.
+- compared = !previous.nil?
+- limit = BreakdownChart::ROWS
+- keep = [@period, @sorting, @plotting]
+
+= render "mixpanel/header", title: "Explore", keep: [@sorting, @plotting],
+  subtitle: "One breakdown at a time, as GA's reports are: the leading rows over time and side by side. Tick rows in the table to chart others."
+
+%nav{class: "mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 text-sm [scrollbar-width:none]", aria: {label: "Breakdown"}}
+  - Mixpanel::Explore::BREAKDOWNS.each_value do |tab|
+    - current = tab == breakdown
+    = link_to tab.label, url_for(action: :index, breakdown: tab.key, **@period.query),
+      class: ["-mb-px border-b-2 px-3 py-2 whitespace-nowrap", current ? "border-slate-900 font-medium text-slate-900" : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"],
+      aria: {current: (current ? "page" : nil)}
+
+- if breakdown.note
+  %p{class: "mb-4 flex items-start gap-2 text-sm text-slate-500"}
+    = icon("info", size: 16, class: "mt-0.5 shrink-0 text-slate-400")
+    %span= breakdown.note
+
+- if !@report.any?
+  = render "shared/empty_state", message: "No Mixpanel events yet. Set the mixpanel credentials (project id, service account) and sync."
+- elsif @rows.empty?
+  = render "shared/empty_state", icon: "inbox", message: "Nothing for #{breakdown.label.downcase} in #{@period}."
+- else
+  - metrics = explore.metrics
+  - totals = explore.totals
+  - earlier = previous&.totals
+  - shown = ->(value, metric) { value.nil? && metric.format != :count ? "—" : metric_value(value, metric.format) }
+  = render "shared/breakdown_charts", chart: chart, headings: breakdown.headings, total: totals[chart.metric.field]
+
+  %div{class: table_card_class, data: {controller: "plot-rows", plot_rows_plotted_value: chart.rows.map(&:values).to_json, plot_rows_limit_value: limit}}
+    - box_class = "size-4 rounded border-slate-300 align-middle"
+    - all_box = check_box_tag(nil, nil, false, id: nil, title: "Chart the first #{limit} rows, or none", class: box_class,
+      aria: {label: "Chart the first #{limit} rows, or none"}, data: {plot_rows_target: "all", action: "plot-rows#toggleAll"})
+    - heads = [tag.th(all_box, scope: "col", class: "w-px py-2.5 pl-3"),
+      mixpanel_list_heads(@sorting, [*breakdown.headings.zip(breakdown.keys).map { |heading, key| [heading, key.to_s] },
+        *metrics.map { |metric| [metric.label, metric.field.to_s, :right, metric.hint] }], keep: [@period, @plotting, @pagination])]
+    - total_box = check_box_tag(nil, nil, @plotting.total, id: nil, class: box_class, aria: {label: "Chart the total"},
+      data: {plot_rows_target: "total", action: "plot-rows#change"})
+    - total_cells = metrics.map { |metric| tag.td(mixpanel_figure(tag.span(shown.(totals[metric.field], metric), class: "font-semibold"),
+      totals[metric.field], earlier&.dig(metric.field), metric.measure, compared: compared), class: "px-3 py-2 text-right whitespace-nowrap tabular-nums") }
+    - total_row = tag.tr(safe_join([tag.td(total_box, class: "py-2 pl-3"), tag.td,
+      tag.th("Total", scope: "row", colspan: breakdown.keys.size, class: "px-3 py-2 text-left font-semibold"), *total_cells]), class: "bg-white text-slate-900")
+    = report_table(heads, head_class: table_head_class, total: total_row) do
+      - @pagination.records.each.with_index(@pagination.first_item) do |row, number|
+        - was = previous&.row(row.values)
+        %tr{class: table_row_class}
+          %td{class: "py-2 pl-3"}
+            = check_box_tag nil, row.values.to_json, chart.plotted?(row.values), id: nil, class: "#{box_class} disabled:opacity-40",
+              aria: {label: "Chart #{explore.label(row.values)}"}, data: {plot_rows_target: "row", action: "plot-rows#change"}
+          %td{class: muted_number_cell_class}= number_with_delimiter(number)
+          - breakdown.keys.zip(row.values).each do |key, value|
+            %td{class: "#{name_cell_class} max-w-72 truncate", title: value}
+              - if value.nil?
+                %span{class: "text-slate-400"}= Mixpanel::Explore::NONE
+              - elsif key == :country
+                = country_label(value)
+              - elsif key == :name
+                = mixpanel_event_badge(value)
+              - elsif key == :path
+                = mixpanel_page_link(value)
+              - else
+                = value
+          - metrics.each do |metric|
+            - current = row.figures[metric.field]
+            -# A row the earlier period lacked had none of a count there, so it reads as new rather than unchanged.
+            - before = was ? was.figures[metric.field] : (0 if metric.format == :count)
+            %td{class: cell_class}= mixpanel_figure(shown.(current, metric), current, before, metric.measure, compared: compared)
+    = csv_footer(url_for(action: :index, breakdown: breakdown.key, **@period.query, **@sorting.query, format: :csv))
+
+  = pagination_nav @pagination, keep: keep
+
+= turbo_frame_tag "modal"
