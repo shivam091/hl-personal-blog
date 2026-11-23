@@ -29,6 +29,18 @@ class SyncRequest
       page: :google_search_console_sitemaps_path,
       enqueue: ->(request) { Google::SearchConsole::SitemapSubmitJob.perform_later(request_id: request.id.to_s) }
     ),
+    Kind.new(key: "index_now", section: "IndexNow", source: "IndexNow", page: :bing_index_now_path,
+      enqueue: ->(request) { IndexNowSubmitJob.perform_later(since: request.from_date&.iso8601, request_id: request.id.to_s) }),
+    Kind.new(key: "bing_performance", section: "Bing search performance", source: "Bing Webmaster Tools", page: :bing_performance_path,
+      enqueue: ->(request) { Bing::SyncJob.perform_later(only: ["performance"], request_id: request.id.to_s) }),
+    Kind.new(key: "bing_url_inspections", section: "Bing URL inspection", source: "Bing Webmaster Tools", page: :bing_url_inspections_path,
+      enqueue: ->(request) { Bing::SyncJob.perform_later(only: ["url_inspections"], limit: request.limit, request_id: request.id.to_s) }),
+    Kind.new(key: "bing_url_submission", section: "Bing URL submission", source: "Bing Webmaster Tools", page: :bing_url_submissions_path,
+      enqueue: ->(request) { Bing::UrlSubmitJob.perform_later(request_id: request.id.to_s) }),
+    Kind.new(key: "bing_sitemaps", section: "Bing sitemaps", source: "Bing Webmaster Tools", page: :bing_sitemaps_path,
+      enqueue: ->(request) { Bing::SyncJob.perform_later(only: ["sitemaps"], request_id: request.id.to_s) }),
+    Kind.new(key: "bing_sitemap_submission", section: "Bing sitemap submission", source: "Bing Webmaster Tools", page: :bing_sitemaps_path,
+      enqueue: ->(request) { Bing::FeedSubmitJob.perform_later(request_id: request.id.to_s) }),
     Kind.new(key: "url_inspections", section: "URL inspection", source: "Search Console", page: :google_search_console_url_inspections_path,
       enqueue: ->(request) {
         Google::SearchConsole::SyncJob.perform_later(only: ["url_inspections"],

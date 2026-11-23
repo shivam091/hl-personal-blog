@@ -1,0 +1,130 @@
+- content_for :title, "Bing AI performance"
+- tab_label, tab_description = Bing::AiPerformanceController::TABS.fetch(@tab)
+- input_class = "block rounded-md border border-slate-300 px-3 py-1.5 text-sm shadow-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+- cell = "px-3 py-2"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} AI performance
+    %p{class: subtitle_class}
+      How often the blog was shown as a source in Microsoft Copilot, Bing's AI summaries and partner AI answers.
+      Bing offers no API for it, so its figures come from AI Performance's Export, uploaded here.
+      = tab_description
+  %div{class: toolbar_class}
+    = open_in_button("Open in Bing Webmaster Tools", bing_webmaster_url("aiperformance"))
+    = columns_button(@layout) unless @tab == "days"
+    = link_to url_for(params.permit(:tab, :span, :q, :from, :to, :preset).merge(format: :csv)), class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+
+= form_with url: bing_ai_performance_path, multipart: true, data: date_picker_data,
+  class: "mb-6 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm" do |form|
+  = hidden_field_tag :tab, @tab
+  %div
+    = form.label :file, "Upload export", class: "mb-1 block text-sm font-medium text-slate-700"
+    = form.file_field :file, accept: ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", required: true,
+      class: "text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+  %div
+    = form.label :from, "Pages or queries from", class: "mb-1 block text-xs font-medium text-slate-600"
+    = form.date_field :from, class: input_class, max: Date.current, data: date_picker_field(:from)
+  %div
+    = form.label :to, "to", class: "mb-1 block text-xs font-medium text-slate-600"
+    = form.date_field :to, class: input_class, max: Date.current, data: date_picker_field(:to)
+  = render "shared/date_picker", id: "ai-upload-calendar"
+  = form.button type: "submit", name: nil, class: primary_button_class do
+    = icon("upload", size: 14)
+    Upload
+  %p{class: "w-full text-xs text-slate-500"}
+    The .csv or .xlsx from Bing Webmaster Tools › AI Performance › Export: the daily, pages or grounding queries download, unfiltered.
+    The daily one carries its dates, and replaces the days it covers. Pages and queries are totals with no dates in them, so give the
+    dates picked before exporting; an upload replaces an earlier one of the same dates.
+
+%nav{class: "mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 text-sm", aria: {label: "Breakdown"}}
+  - Bing::AiPerformanceController::TABS.each do |key, (label, _)|
+    - current = key == @tab
+    = link_to label, bing_ai_performance_path(tab: key),
+      class: ["-mb-px border-b-2 px-3 py-2 whitespace-nowrap", current ? "border-slate-900 font-medium text-slate-900" : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"],
+      aria: {current: (current ? "page" : nil)}
+
+- if @tab == "days"
+  = render "google/shared/period", period: @period, keep: [@kept]
+  %section{class: "mb-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm", aria: {label: "Citations over time"}}
+    %dl{class: "grid grid-cols-2"}
+      %div{class: "border-t-4 px-4 py-3", style: "border-color: #{Bing::AiPerformanceController::CITATIONS_COLOR}"}
+        %dt{class: "text-xs font-medium text-slate-600"} Total citations
+        %dd{class: "mt-1 text-2xl font-semibold tabular-nums", style: "color: #{Bing::AiPerformanceController::CITATIONS_COLOR}"}= number_with_delimiter(@total_citations)
+      %div{class: "border-t-4 px-4 py-3", style: "border-color: #{Bing::AiPerformanceController::CITED_PAGES_COLOR}"}
+        %dt{class: "text-xs font-medium text-slate-600"} Average cited pages a day
+        %dd{class: "mt-1 text-2xl font-semibold tabular-nums", style: "color: #{Bing::AiPerformanceController::CITED_PAGES_COLOR}"}
+          = @average_cited_pages ? number_with_precision(@average_cited_pages, precision: 1) : "—"
+    - if @days.any?
+      %div{class: "border-t border-slate-200 px-4 py-3"}
+        - counted = {whole: true, tick: ->(value) { axis_value(value, :count) }, reading: ->(value) { metric_value(value, :count) }}
+        - measures = [ChartsHelper::Measure.new(name: "Citations", values: @series[:citations], color: Bing::AiPerformanceController::CITATIONS_COLOR, **counted)]
+        - measures << ChartsHelper::Measure.new(name: "Cited pages", values: @series[:cited_pages], color: Bing::AiPerformanceController::CITED_PAGES_COLOR, dashed: true, **counted) if @average_cited_pages
+        = measures_chart(@dates, measures, label: "#{measures.map(&:name).to_sentence} per day, each on its own scale", per: :day)
+
+  - if @days.empty?
+    = render "shared/empty_state", icon: "inbox", message: "No days uploaded for #{@period}. Upload AI Performance's daily export."
+  - else
+    %div{class: "overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm"}
+      %table{class: "min-w-full text-sm"}
+        %thead{class: "border-b border-slate-200 bg-slate-50 text-left text-slate-700"}
+          %tr
+            %th{scope: "col", class: "#{cell} font-semibold"} Date
+            %th{scope: "col", class: "#{cell} text-right font-semibold"} Citations
+            %th{scope: "col", class: "#{cell} text-right font-semibold"} Cited pages
+        %tbody
+          - @days.each do |day|
+            %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+              %td{class: cell}= l(day.date)
+              %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(day.citations)
+              %td{class: "#{cell} text-right tabular-nums"}= day.cited_pages ? number_with_delimiter(day.cited_pages) : "—"
+- else
+  - if @spans.empty?
+    = render "shared/empty_state", icon: "inbox", message: "No #{tab_label.downcase} uploaded yet. Upload AI Performance's #{tab_label.downcase} export with the dates it covers."
+  - else
+    - options = @spans.map { |span| ["#{l(span.from)} – #{l(span.to)}", bing_ai_performance_path(tab: @tab, span: span.key)] }
+    %div{class: "mb-4"}
+      = label_tag "ai-span", "Uploaded span", class: "mb-1 block text-xs font-medium text-slate-600"
+      = picker_select_tag(nil, options_for_select(options, bing_ai_performance_path(tab: @tab, span: @span.key)), id: "ai-span",
+        class: input_class, data: {controller: "visit-select", action: "visit-select#change"})
+    = search_panel @filtering, keep: [@kept]
+    %p{class: "mb-3 text-sm text-slate-600"}
+      #{number_with_delimiter(@total)} citations from #{l(@span.from)} to #{l(@span.to)}.
+      - if @tab == "queries"
+        Citation share is the blog's part of every site's citations for that query, worked out query by query, so it isn't added up.
+    - if @pagination.total_count.zero?
+      = render "shared/empty_state", icon: "search", message: "Nothing matches."
+    - else
+      %div{class: "overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm"}
+        %table{class: "min-w-full text-sm"}
+          -# Intent, topic and citation share are the queries export's alone.
+          - columns = @layout.visible_columns.reject { |column| @tab == "pages" && Bing::AiPerformanceController::QUERY_COLUMNS.include?(column.key) }
+          %thead{class: "border-b border-slate-200 bg-slate-50 text-left text-slate-700"}
+            %tr
+              - columns.each do |column|
+                %th{scope: "col", class: ["#{cell} font-semibold", ("text-right" if column.align == "right")]}
+                  = column.key == "label" ? (@tab == "pages" ? "Page" : "Grounding query") : column.label
+          %tbody
+            - @citations.each do |citation|
+              %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+                - columns.each do |column|
+                  - case column.key
+                  - when "label"
+                    %td{class: "#{cell} max-w-md"}
+                      - if @tab == "pages"
+                        = blog_page_link(citation.page_path || citation.label, nil, live: citation.label, truncate: true)
+                      - else
+                        = citation.label
+                  - when "citations"
+                    %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(citation.citations)
+                  - when "share"
+                    %td{class: "#{cell} text-right tabular-nums text-slate-500"}= @total.positive? ? number_to_percentage(citation.citations * 100.0 / @total, precision: 1) : "—"
+                  - when "intent"
+                    %td{class: cell}= citation.intent || "—"
+                  - when "topic"
+                    %td{class: cell}= citation.topic || "—"
+                  - when "citation_share"
+                    %td{class: "#{cell} text-right tabular-nums"}= citation.citation_share ? number_to_percentage(citation.citation_share * 100, precision: 1) : "—"
+      = pagination_nav @pagination, keep: [@kept, @filtering]

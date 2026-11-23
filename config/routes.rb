@@ -96,6 +96,29 @@ Rails.application.routes.draw do
     end
   end
 
+  # Bing Webmaster Tools' reports, and IndexNow, which Google doesn't read,
+  # so it sits with them. A breakdown is a required segment, as Google's are.
+  namespace :bing do
+    get "performance", to: "performance#index", defaults: {breakdown: "pages"}, as: :performance
+    get "performance/:breakdown", to: "performance#index", as: :performance_breakdown
+    post "performance/:breakdown/sync", to: "performance#sync", as: :performance_sync
+    get "ai-performance", to: "ai_performance#index", as: :ai_performance
+    post "ai-performance", to: "ai_performance#create"
+    resource :index_now, only: :show, path: "index-now", controller: "index_now" do
+      post :submit
+      post :submit_selected, path: "submit-selected"
+    end
+    resources :sitemaps, only: :index do
+      post :sync, on: :collection
+      post :submit, on: :collection
+    end
+    resources :url_inspections, only: :index, path: "url-inspections" do
+      post :sync, on: :collection
+      post :inspect_selected, on: :collection, path: "inspect-selected"
+    end
+    resources :url_submissions, only: %i[index create], path: "url-submission"
+  end
+
   resources :request_logs, only: %i[index show destroy], path: "request-logs" do
     collection do
       post :clear

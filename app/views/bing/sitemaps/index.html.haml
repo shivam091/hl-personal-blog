@@ -1,0 +1,58 @@
+- content_for :title, "Bing sitemaps"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Sitemaps
+    %p{class: subtitle_class} Each sitemap or feed as Bing Webmaster Tools last read it.
+    = last_sync_status("bing_sitemaps")
+  %div{class: toolbar_class}
+    = open_in_button("Open in Bing Webmaster Tools", bing_webmaster_url("sitemaps"))
+    = columns_button(@layout)
+    = link_to list_url(@filtering, format: :csv),
+      class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+    = button_to sync_bing_sitemaps_path, form_class: "inline-flex",
+      class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync sitemaps
+    = button_to submit_bing_sitemaps_path, form_class: "inline-flex", title: "Bing reads a submitted sitemap again by itself",
+      class: primary_button_class do
+      = icon("send", size: 14)
+      Submit sitemap
+
+= search_panel @filtering
+= filter_tabs @filtering, counts: @tab_counts
+
+- if @feeds.empty?
+  = render "shared/empty_state", icon: (@filtering.filtered? ? "search" : "inbox"),
+    message: (@filtering.filtered? ? "No sitemaps match." : "No sitemaps yet. Sync to fetch them from Bing, or submit the blog's.")
+- else
+  - columns = @layout.visible_keys
+  = list_table(@layout, heads: layout_heads(@layout, nil, keep: [])) do
+    - @feeds.each.with_index(1) do |feed, number|
+      %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - case column
+          - when "url"
+            %td{class: "px-3 py-2 whitespace-nowrap"}
+              = blog_page_link(feed.url, nil)
+              - if feed.feed_type.present?
+                %span{class: "ml-1 text-xs text-slate-500"}= feed.feed_type
+          - when "status"
+            %td{class: "px-3 py-2 whitespace-nowrap"}
+              - if feed.status.present?
+                %span{class: ["rounded-full px-2 py-0.5 text-xs font-medium", feed.success? ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"]}= feed.status
+              - else
+                %span{class: "text-slate-400"} —
+          - when "submitted_at"
+            %td{class: muted_cell_class}= time_or_dash(feed.submitted_at)
+          - when "last_crawled_at"
+            %td{class: muted_cell_class}= time_or_dash(feed.last_crawled_at)
+          - when "url_count"
+            %td{class: "px-3 py-2 text-right tabular-nums"}= number_with_delimiter(feed.url_count)
+          - when "file_size"
+            %td{class: "px-3 py-2 text-right tabular-nums text-slate-500"}= number_to_human_size(feed.file_size)
+
+= turbo_frame_tag "modal"

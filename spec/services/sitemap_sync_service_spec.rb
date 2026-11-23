@@ -39,13 +39,33 @@ RSpec.describe SitemapSyncService do
     )
   end
 
-  it "keeps pages that dropped out of the sitemap" do
-    CrawledPage.create!(url: "https://blog.example.com/old-post", last_modified_at: Time.utc(2026, 7, 5))
+  it "keeps pages that dropped out of the sitemap, marked removed until they come back" do
+    old = CrawledPage.create!(url: "https://blog.example.com/old-post", last_modified_at: Time.utc(2026, 7, 5))
     stubs.get(sitemap_url) { [200, {}, urlset(["https://blog.example.com/new", "2026-07-05"])] }
+
+    expect(sync.summary).to eq("1 created, 1 updated, 0 unchanged, 0 failed")
+    expect(CrawledPage.pluck(:url)).to contain_exactly(old.url, "https://blog.example.com/new")
+    removed_at = old.reload.removed_from_sitemap_at
+    expect(removed_at).to be_present
+
+    travel 1.day do
+      expect(sync.summary).to eq("0 created, 0 updated, 1 unchanged, 0 failed")
+      expect(old.reload.removed_from_sitemap_at).to eq(removed_at)
+    end
+
+    back = Faraday::Adapter::Test::Stubs.new
+    back.get(sitemap_url) { [200, {}, urlset([old.url, "2026-07-05"], ["https://blog.example.com/new", "2026-07-05"])] }
+    described_class.call(url: sitemap_url, connection: Faraday.new { |faraday| faraday.adapter :test, back })
+    expect(old.reload.removed_from_sitemap_at).to be_nil
+  end
+
+  it "marks nothing removed when the sitemap lists no pages" do
+    page = CrawledPage.create!(url: "https://blog.example.com/post", last_modified_at: Time.utc(2026, 7, 5))
+    stubs.get(sitemap_url) { [200, {}, urlset] }
 
     sync
 
-    expect(CrawledPage.pluck(:url)).to contain_exactly("https://blog.example.com/old-post", "https://blog.example.com/new")
+    expect(page.reload.removed_from_sitemap_at).to be_nil
   end
 
   it "accepts day-only lastmod dates" do

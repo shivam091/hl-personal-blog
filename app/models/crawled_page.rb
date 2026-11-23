@@ -9,8 +9,19 @@ class CrawledPage
   field :indexed, type: Boolean, default: false
   # So a request is followed until an inspection finds the page indexed.
   field :index_requested_at, type: Time
+  # When IndexNow last accepted the page, so one changed after that, or
+  # refused since, is sent again.
+  field :index_now_submitted_at, type: Time
+  field :index_now_attempted_at, type: Time
+  field :index_now_status, type: Integer
+  # Kept until a later submission is accepted, so a refusal stays in view.
+  field :index_now_error, type: String
+  # Kept rather than deleting the page, so IndexNow can be told it went;
+  # cleared if it comes back.
+  field :removed_from_sitemap_at, type: Time
 
   has_one :url_inspection, class_name: "Google::SearchConsole::UrlInspection", dependent: :destroy
+  has_one :bing_url_info, class_name: "Bing::UrlInfo", dependent: :destroy
 
   index({url: 1}, {unique: true})
   # So unindexed pages can be listed newest first, and queued for inspection
@@ -33,8 +44,42 @@ class CrawledPage
   scope :not_indexed, -> { where(indexed: false) }
   scope :index_requested, -> { not_indexed.where(:index_requested_at.ne => nil) }
 
+  # A constant so the Waiting tab and a submission agree on what's waiting.
+  INDEX_NOW_WAITING = {"$or" => [
+    {index_now_submitted_at: nil},
+    {"$expr" => {"$gt" => %w[$last_modified_at $index_now_submitted_at]}},
+    {"$expr" => {"$gt" => %w[$removed_from_sitemap_at $index_now_submitted_at]}}
+  ]}.freeze
+
+  scope :index_now_waiting, -> { where(INDEX_NOW_WAITING) }
+  scope :in_sitemap, -> { where(removed_from_sitemap_at: nil) }
+  scope :removed_from_sitemap, -> { where(:removed_from_sitemap_at.ne => nil) }
+
+  class << self
+    # A day is IST's, as dates are everywhere here.
+    def for_index_now(ids: nil, since: nil, every: false)
+      return where(:_id.in => ids) if ids.present?
+      # Removed pages go once, as waiting ones, not with every send after.
+      return in_sitemap if every
+      return index_now_waiting unless since
+
+      day = since.to_date.in_time_zone.beginning_of_day
+      any_of({:last_modified_at.gte => day}, {:removed_from_sitemap_at.gte => day})
+    end
+  end
+
   def to_s
     url
+  end
+
+  def index_now_state
+    if index_now_error.present? then :refused
+    elsif removed_from_sitemap_at
+      index_now_submitted_at && index_now_submitted_at >= removed_from_sitemap_at ? :removal_sent : :removed
+    elsif index_now_submitted_at.nil? then :not_sent
+    elsif last_modified_at && last_modified_at > index_now_submitted_at then :changed
+    else :accepted
+    end
   end
 
   # A concurrent save of the same URL can slip past the uniqueness

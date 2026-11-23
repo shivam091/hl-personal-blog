@@ -90,7 +90,9 @@ button.
 sitemap (`/sitemap.xml` at credentials `blog.url`, following a sitemap
 index if there is one), creates a crawled page for each new URL, and updates last modified on
 known ones. It never changes indexed status (only Google's crawl report
-knows that) and never deletes pages that dropped out of the sitemap.
+knows that) and never deletes pages that dropped out of the sitemap: it
+marks them removed, and clears that if they come back. An empty sitemap
+marks nothing, so a broken deploy can't flag every page.
 
 `bin/rails crawled_pages:sync_sitemap` runs the sync in its own process,
 not through Active Job, because the process exits when it's done. **Sync
@@ -99,6 +101,95 @@ sitemap** on URL inspection queues
 
 A run with no pages synced and errors exits non-zero, so it shows as failed;
 the logs list each skipped URL.
+
+### IndexNow
+
+[`IndexNowSubmitService`](app/services/index_now_submit_service.rb) sends
+crawled pages to [IndexNow](https://www.indexnow.org), which passes them on
+to Bing, Yandex, Seznam, Naver and Yep. Each page keeps when IndexNow last
+accepted it, so one changed after that, or refused, is sent again. A page
+that left the sitemap is sent once too, as Bing asks to be told of removals
+and finds the 404 when it fetches it. The key
+is credentials `blog.index_now_key`, and the blog must serve it as
+`/<key>.txt`; it's checked before every submission.
+
+`bin/rails index_now:submit` sends the pages new, changed or removed since
+last accepted, in its own process like the sitemap sync.
+`bin/rails 'index_now:submit[2026-12-01]'` sends the pages changed or
+removed on or after a day, and `bin/rails 'index_now:submit[all]'` every
+page still in the sitemap. **Bing → IndexNow** lists every page with its
+status, and sends the waiting pages, those changed on or after a day, every
+page, or the ones ticked.
+
+IndexNow asks for changed pages only, so every page is best kept for when
+something went wrong.
+
+## Bing Webmaster Tools
+
+The **Bing** menu reads [Bing Webmaster Tools](https://www.bing.com/webmasters)
+through its JSON API, with the key from Settings → API access (credentials
+`bing.api_key`). The site is `blog.url` with its trailing slash, as Bing
+names it, unless `bing.site_url` says otherwise. Bing's copies live on a
+database of their own (credentials `mongodb.bing`).
+
+### Search performance
+
+**Bing → Search performance** reads like Search Console's: the site's
+daily totals (Days), and pages and queries with their average position.
+Bing refreshes pages and queries once a week and gives no country or
+device split, and it takes no range of days, so every sync copies all the
+days it keeps and updates the ones it revised.
+
+- **On demand:** **Sync** on the report.
+
+### AI performance
+
+**Bing → AI performance** shows how often the blog was cited as a source in
+Microsoft Copilot, Bing's AI summaries and partner AI answers. Bing offers
+no API for it, so its figures are uploaded: the CSV or Excel file from
+AI Performance → Export. Microsoft publishes none of the exports' column
+names, so the upload tells them apart by their header row:
+
+- **Daily:** a row a day, with citations and cited pages. An upload
+  replaces the days it covers.
+- **Pages** and **grounding queries:** totals over the dates picked before
+  exporting, which the file doesn't hold, so they're given with the upload.
+  An upload replaces an earlier one of the same dates. Queries keep their
+  intent, topic and citation share where the export has them.
+
+A file that isn't one of these changes nothing and says why.
+
+### URL inspection
+
+**Bing → URL inspection** lists what Bing knows of each page in the
+sitemap: the HTTP status it got, when it last crawled and first discovered
+the page, and how many links point at it. Bing's API gives no indexing
+verdict, so each page links to a `url:` search on Bing for that.
+
+- **On demand:** **Check next 100**, or tick pages and **Check selected
+  again**.
+
+Lookups go a second apart, as Bing throttles a run of them back to back
+(`ThrottleHost`). A run stops at the first throttle and leaves the page it
+was on, and the rest, for the next run.
+
+### URL submission
+
+**Bing → URL submission** asks Bing to crawl pages soon through its own
+URL Submission API. Its quota is small and daily, and Bing now prefers
+IndexNow, so it's on demand only: paste URLs, or fill in the waiting pages
+(changed since Bing last accepted them, or never sent), and only as many
+as today's quota allows are sent. Every URL sent is listed with Bing's
+answer. `bin/rails bing:submit_urls` sends the waiting pages from a shell.
+
+### Sitemaps
+
+**Bing → Sitemaps** lists each sitemap or feed as Bing last read it, with
+its status, URL count and when it was last crawled.
+
+- **On demand:** **Sync sitemaps** copies them again, and **Submit sitemap**
+  (or `bin/rails bing:submit_sitemap`) adds the blog's sitemap. Bing reads a
+  submitted sitemap again by itself, so it needs submitting only once.
 
 ## Feed entries
 
@@ -316,6 +407,11 @@ mongodb:
   mixpanel:
     uri: mongodb+srv://user:password@other-cluster.mongodb.net/?appName=my-app
     database: mixpanel
+  # Bing's copies. Same optional keys as blog; the database defaults to bing
+  # (personal-blog-bing-dev in development).
+  bing:
+    uri: mongodb+srv://user:password@cluster.mongodb.net
+    database: bing
 
 admin:
   username: ...
@@ -338,6 +434,13 @@ ipinfo:
 # overrides the feed.
 blog:
   url: https://harshal-ladhe.in
+  # IndexNow's key, public by design: the blog serves it back as /<key>.txt.
+  index_now_key: ...
+
+# Bing Webmaster Tools (Settings → API access → API Key).
+bing:
+  api_key: ...
+  # site_url: https://harshal-ladhe.in/   # optional, as Webmaster Tools names the site
 
 # Mixpanel's raw export and app APIs, through a service account
 # (Organization settings → Service accounts) with access to the project.
