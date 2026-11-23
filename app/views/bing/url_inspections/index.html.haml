@@ -1,0 +1,86 @@
+- content_for :title, "Bing URL inspection"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} URL inspection
+    %p{class: subtitle_class}
+      What Bing knows of each page in the blog's sitemap: whether and when it crawled it, and what it got back.
+      Bing's API gives no indexing verdict, so check a page in Bing's index for that.
+    = last_sync_status("bing_url_inspections")
+  %div{class: toolbar_class}
+    = open_in_button("Open in Bing Webmaster Tools", bing_webmaster_url("urlinspection"))
+    = columns_button(@layout)
+    = link_to list_url(@filtering, @sorting, format: :csv),
+      class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+    = button_to sync_bing_url_inspections_path, form_class: "inline-flex", class: primary_button_class,
+      title: "Never-checked pages first, then the stalest" do
+      = icon("refresh", size: 14)
+      Check next #{Bing::UrlInfoSyncService::DEFAULT_LIMIT}
+
+- if @unfetched_count.positive?
+  %section{class: "mb-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm", aria: {labelledby: "not-checked"}}
+    %h2{id: "not-checked", class: "mb-2 text-sm font-semibold text-slate-900"}
+      Not checked yet (#{number_with_delimiter(@unfetched_count)})
+    %ul{class: "space-y-1 relative overflow-x-auto text-sm"}
+      - @unfetched.each do |page|
+        %li{class: "flex items-center gap-2"}
+          = blog_page_link(page.url, nil)
+          = bing_index_link(page.url, label: "Check #{page.url} in Bing's index")
+    - if @unfetched_count > @unfetched.size
+      %p{class: "mt-2 text-xs text-slate-500"} And #{number_with_delimiter(@unfetched_count - @unfetched.size)} more, checked in later batches.
+
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "pages-by-state", title: "Pages by state", icon: "history"} do
+    - if @daily_states[:dates].empty?
+      %p{class: empty_note_class} No history yet. Each check from now on adds its day here.
+    - else
+      %div{class: "px-4 py-3"}
+        = stacked_chart(@daily_states[:dates], url_info_state_series(@daily_states[:states]), total_name: "Pages",
+          y_title: "Pages", label: "Pages per state each day, as their latest check by then found them")
+      %p{class: footnote_class}
+        Each page counts as its latest check by that day found it, since a day's batch checks only some of the pages.
+        The last #{Bing::UrlInfoSnapshot::CHART_DAYS} days at most.
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = empty_list_state(@filtering, match: "No pages match.", none: "No pages checked yet. Check the next batch to ask Bing about them.")
+- else
+  -# Laid out like the other lists, whose rows hold forms of their own and
+  -# forms can't nest.
+  = bing_bulk_pages(inspect_selected_bing_url_inspections_path, id: "bulk-inspect", button_icon: "refresh", label: "Check selected again") do
+    - columns = @layout.visible_keys
+    = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: [@filtering, @pagination], leading: select_all_heading("pages"))) do
+      - @url_infos.each.with_index(@pagination.first_item) do |info, number|
+        %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50 has-checked:bg-slate-100"}
+          = select_page_cell(info.crawled_page_id, info.url, form: "bulk-inspect")
+          = layout_row_number(@layout, number)
+          - columns.each do |column|
+            - case column
+            - when "url"
+              %td{class: "px-3 py-2 whitespace-nowrap"}
+                %span{class: "flex items-center gap-1.5"}
+                  = blog_page_link(info.url, bing_url_inspection_path(info))
+                  = bing_index_link(info.url, label: "Check #{info.url} in Bing's index")
+            - when "http_status"
+              %td{class: "px-3 py-2 whitespace-nowrap"}
+                = url_info_badge(info)
+                - if info.error.present?
+                  = bing_error_line(info.error)
+            - when "last_crawled_at"
+              %td{class: muted_cell_class}= time_or_dash(info.last_crawled_at)
+            - when "discovered_at"
+              %td{class: muted_cell_class}= time_or_dash(info.discovered_at)
+            - when "anchor_count"
+              %td{class: "px-3 py-2 text-right tabular-nums"}= info.anchor_count ? number_with_delimiter(info.anchor_count) : "—"
+            - when "document_size"
+              %td{class: "px-3 py-2 text-right tabular-nums text-slate-500"}= info.document_size.to_i.positive? ? number_to_human_size(info.document_size) : "—"
+            - when "fetched_at"
+              %td{class: muted_cell_class}= time_or_dash(info.fetched_at)
+
+  = pagination_nav @pagination, keep: [@filtering, @sorting]
+
+= turbo_frame_tag "modal"

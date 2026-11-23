@@ -15,6 +15,12 @@ class Blog
       URI(url).host if url
     end
 
+    # Public by design: IndexNow checks it by fetching it back from the blog,
+    # which serves it as /<key>.txt.
+    def index_now_key
+      Rails.application.credentials.blog&.[](:index_now_key).presence
+    end
+
     def sitemap_url
       "#{url}/sitemap.xml" if url
     end

@@ -1,0 +1,81 @@
+- content_for :title, "Bing crawl issues"
+- cell = "px-3 py-2"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Crawl issues
+    %p{class: subtitle_class}
+      The pages Bing had trouble crawling, the URLs blocked from its results, and how fast it's set to crawl.
+      Bing shows only how these stand now and takes a few days to drop a fixed issue, so a copy is kept each day the sync runs.
+    = last_sync_status("bing_crawl_issues")
+  %div{class: toolbar_class}
+    = open_in_button("Open in Bing Webmaster Tools", bing_webmaster_url("crawlinformation"))
+    = button_to sync_bing_crawl_issues_path, form_class: "inline-flex", class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync crawl issues
+
+- if @date.nil? && @setting.nil? && @blocked_date.nil?
+  = render "shared/empty_state", icon: "inbox", message: "No crawl issues synced yet. Sync to fetch them from Bing."
+- else
+  %div{class: "mb-6"}
+    = render layout: "shared/card", locals: {id: "crawl-issues", title: ["Pages with crawl issues", (l(@date) if @date)].compact.join(" · "), icon: "alert-triangle"} do
+      - if @issues.empty?
+        %p{class: empty_note_class} Bing lists no crawl issues.
+      - else
+        %div{class: "overflow-x-auto"}
+          %table{class: "min-w-full text-sm"}
+            %thead{class: table_head_class}
+              %tr
+                %th{scope: "col", class: "#{cell} text-left font-semibold"} Page
+                %th{scope: "col", class: "#{cell} text-left font-semibold"} Issues
+                %th{scope: "col", class: "#{cell} text-right font-semibold"} HTTP code
+                %th{scope: "col", class: "#{cell} text-right font-semibold"} Inbound links
+            %tbody
+              - @issues.each do |issue|
+                %tr{class: "border-b border-slate-100 last:border-b-0"}
+                  %td{class: "#{cell} break-all"}= issue.url
+                  %td{class: "#{cell} text-red-700"}= issue.issue_labels.join(", ").presence || "None"
+                  %td{class: "#{cell} text-right tabular-nums"}= log_value(issue.http_code)
+                  %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(issue.in_links)
+
+  %div{class: split_grid_class}
+    = render layout: "shared/card", locals: {id: "issue-days", title: "Days with issues", icon: "calendar"} do
+      - if @issue_days.empty?
+        %p{class: empty_note_class} No day synced so far had an issue.
+      - else
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Date
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Pages with issues
+          %tbody
+            - @issue_days.each do |date, pages|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: cell}= l(date)
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(pages)
+        %p{class: footnote_class} A day synced with no issues has no row.
+
+    = render "shared/details", id: "crawl-settings", title: "Crawl settings", icon: "sliders",
+      rows: bing_crawl_setting_rows(@setting), empty: "Not synced yet."
+
+  = render layout: "shared/card", locals: {id: "blocked-urls", title: ["Blocked URLs", (l(@blocked_date) if @blocked_date)].compact.join(" · "), icon: "eye-off"} do
+    - if @blocked_urls.empty?
+      %p{class: empty_note_class} Nothing is blocked from Bing's results.
+    - else
+      %div{class: "overflow-x-auto"}
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} URL
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Blocks
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Removes
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Blocked on
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Days left
+          %tbody
+            - @blocked_urls.each do |blocked|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: "#{cell} break-all"}= blocked.url
+                %td{class: cell}= log_value(blocked.entity_type&.humanize)
+                %td{class: cell}= log_value(blocked.request_type&.humanize)
+                %td{class: cell}= blocked.blocked_on ? l(blocked.blocked_on) : log_value(nil)
+                %td{class: "#{cell} text-right tabular-nums"}= log_value(blocked.days_to_expire)

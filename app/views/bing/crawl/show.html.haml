@@ -1,0 +1,65 @@
+- content_for :title, "Bing crawl and indexing"
+- cell = "px-3 py-2"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Crawl and indexing
+    %p{class: subtitle_class}
+      How often Bing crawled the blog, what went wrong, and how many pages it has indexed, over the days Bing keeps now.
+      A day Bing stops showing is dropped here too, so this is always how things stand.
+    = last_sync_status("bing_crawl")
+  %div{class: toolbar_class}
+    = open_in_button("Open in Bing Webmaster Tools", bing_webmaster_url("searchperf"))
+    - if @days.any?
+      = link_to bing_crawl_path(format: :csv), class: outline_button_class do
+        = icon("download", size: 14)
+        Export CSV
+    = button_to sync_bing_crawl_path, form_class: "inline-flex", class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync crawl stats
+
+- if @days.empty?
+  = render "shared/empty_state", icon: "inbox", message: "No crawl figures yet. Sync to fetch them from Bing."
+- else
+  - first, latest = @days.first, @days.last
+  - span = "#{l(first.date)} – #{l(latest.date)}"
+  - tiles = [["Crawl requests", @days.sum(&:crawled_pages), Bing::CrawlController::CRAWLED_COLOR, span],
+    ["Crawl errors", @days.sum(&:crawl_errors), Bing::CrawlController::ERRORS_COLOR, span],
+    ["Indexed pages", latest.in_index, Bing::CrawlController::INDEXED_COLOR, "On #{l(latest.date)}"],
+    ["Inbound links", latest.in_links, Bing::CrawlController::IN_LINKS_COLOR, "On #{l(latest.date)}"]]
+  %section{class: "mb-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm", aria: {label: "Crawl and indexing over the days Bing keeps"}}
+    %dl{class: "grid grid-cols-2 sm:grid-cols-4"}
+      - tiles.each do |label, value, color, note|
+        %div{class: "border-t-4 px-4 py-3", style: "border-color: #{color}"}
+          %dt{class: "text-xs font-medium text-slate-600"}= label
+          %dd{class: "mt-1 text-2xl font-semibold tabular-nums", style: "color: #{color}"}= number_with_delimiter(value)
+          %dd{class: "text-xs text-slate-500"}= note
+    %div{class: "border-t border-slate-200 px-4 py-3"}
+      - measures = bing_crawl_measures(@days)
+      = measures_chart(@days.map(&:date), measures, label: "#{measures.map(&:name).to_sentence} per day, each on its own scale", per: :day)
+
+  -# The latest day alone, as each day counts every page again, so adding
+  -# days up would count a page once for every day.
+  %div{class: split_grid_class}
+    = render "shared/details", id: "responses", title: "Pages by Bing's last response · #{l(latest.date)}", icon: "server",
+      rows: Bing::CrawlStat::RESPONSES.map { |field, label| [label, number_with_delimiter(latest[field])] }
+    = render "shared/details", id: "failures", title: "Pages Bing couldn't fetch · #{l(latest.date)}", icon: "alert-triangle",
+      rows: Bing::CrawlStat::FAILURES.map { |field, label| [label, number_with_delimiter(latest[field])] }
+
+  %div{class: table_card_class}
+    %table{class: "min-w-full text-sm"}
+      %thead{class: "border-b border-slate-200 bg-slate-50 text-left text-slate-700"}
+        %tr
+          %th{scope: "col", class: "#{cell} font-semibold"} Date
+          %th{scope: "col", class: "#{cell} text-right font-semibold"} Crawl requests
+          %th{scope: "col", class: "#{cell} text-right font-semibold"} Crawl errors
+          %th{scope: "col", class: "#{cell} text-right font-semibold"} Indexed pages
+          %th{scope: "col", class: "#{cell} text-right font-semibold"} Inbound links
+      %tbody
+        - @days.reverse_each do |day|
+          %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+            %td{class: cell}= l(day.date)
+            %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(day.crawled_pages)
+            %td{class: ["#{cell} text-right tabular-nums", ("font-medium text-red-700" if day.crawl_errors.positive?)]}= number_with_delimiter(day.crawl_errors)
+            %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(day.in_index)
+            %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(day.in_links)

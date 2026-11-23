@@ -81,6 +81,66 @@ shared:
       sessions: {label: Sessions, sort: desc, align: right}
       visitors: {label: Visitors, sort: desc, align: right}
       per_session: {label: Per session, sort: desc, align: right}
+  index_now:
+    label: IndexNow
+    route: bing_index_now
+    sort: last_modified_at
+    tabs: Bing::IndexNowController::STATUS_TABS
+    columns:
+      url: {label: Page, sort: asc, required: true}
+      status: {label: Status}
+      last_modified_at: {label: Last modified, sort: desc}
+      submitted_at: {label: Last accepted}
+  bing_performance:
+    label: Bing search performance
+    period: true
+    route: bing_performance
+    columns_from: Bing::PerformanceController
+  bing_ai_performance:
+    label: Bing AI performance
+    period: true
+    route: bing_ai_performance
+    columns:
+      label: {label: Page or query, required: true}
+      citations: {label: Citations, align: right}
+      share: {label: Share of citations, align: right}
+      intent: {label: Intent}
+      topic: {label: Topic}
+      citation_share: {label: Citation share, align: right}
+  bing_url_inspections:
+    label: Bing URL inspection
+    route: bing_url_inspections
+    sort: fetched_at
+    tabs: Bing::UrlInspectionsController::STATE_TABS
+    columns:
+      url: {label: URL, sort: asc, required: true}
+      http_status: {label: State, sort: asc}
+      last_crawled_at: {label: Last crawled, sort: desc}
+      discovered_at: {label: Discovered, sort: desc}
+      anchor_count: {label: Anchors, sort: desc, align: right}
+      document_size: {label: Size, sort: desc, align: right}
+      fetched_at: {label: Checked, sort: desc}
+  bing_url_submissions:
+    label: Bing URL submission
+    route: bing_url_submissions
+    sort: submitted_at
+    tabs: Bing::UrlSubmissionsController::STATUS_TABS
+    columns:
+      url: {label: URL, sort: asc, required: true}
+      status: {label: Status}
+      submitted_at: {label: Submitted, sort: desc}
+  bing_sitemaps:
+    label: Bing sitemaps
+    route: bing_sitemaps
+    paged: false
+    tabs: Bing::SitemapsController::STATUS_TABS
+    columns:
+      url: {label: URL, required: true}
+      status: {label: Status}
+      submitted_at: {label: Submitted}
+      last_crawled_at: {label: Last crawled}
+      url_count: {label: URLs, align: right}
+      file_size: {label: Size, align: right}
   recaptcha_scores:
     label: reCAPTCHA scores
     period: true

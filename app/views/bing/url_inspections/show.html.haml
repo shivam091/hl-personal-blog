@@ -1,0 +1,46 @@
+- info = @url_info
+- content_for :title, "#{info} – Bing URL inspection"
+
+= back_link("URL inspection", bing_url_inspections_path)
+
+%div{class: page_header_class}
+  %div{class: "min-w-0"}
+    %h1{class: "text-xl font-semibold tracking-tight break-all"}= info
+    %p{class: "mt-1 flex flex-wrap items-center gap-x-2 text-sm text-slate-500"}
+      = url_info_badge(info)
+      %span Checked #{time_or_dash(info.fetched_at)}
+  %div{class: toolbar_class}
+    = bing_index_link(info.url, label: "Check #{info.url} in Bing's index")
+    - if @snapshots.any?
+      = link_to bing_url_inspection_path(info, format: :csv), class: outline_button_class do
+        = icon("download", size: 14)
+        Export CSV
+    = button_to inspect_selected_bing_url_inspections_path, params: {ids: [info.crawled_page_id.to_s]}, form_class: "inline-flex",
+      class: primary_button_class do
+      = icon("refresh", size: 14)
+      Check again
+
+%div{class: "grid items-start gap-6 lg:grid-cols-3"}
+  = render "shared/details", id: "latest-check", title: "Latest check", icon: "search-check",
+    rows: [["State", url_info_badge(info)], ["HTTP status", info.http_status], ["Last crawled", time_or_dash(info.last_crawled_at)],
+      ["Discovered", time_or_dash(info.discovered_at)], ["Size", (number_to_human_size(info.document_size) if info.document_size.to_i.positive?)],
+      ["Anchors", info.anchor_count], ["Child URLs", info.child_url_count], ["Error", info.error]]
+
+  %div{class: "lg:col-span-2"}
+    = render layout: "shared/card", locals: {id: "history", title: "History", icon: "history"} do
+      - if @snapshots.empty?
+        %p{class: empty_note_class} No history yet. Each check from now on adds its day here.
+      - else
+        = report_table([report_th("Checked"), report_th("State"), report_th("Last crawled"), report_th("What changed")]) do
+          - @snapshots.zip([nil, *@snapshots]).reverse_each do |snapshot, previous|
+            - changes = url_info_changes(snapshot, previous)
+            %tr{class: [table_row_class, ("bg-slate-50" if previous && snapshot.state != previous.state)]}
+              %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-500"}= l(snapshot.date)
+              %td{class: "px-3 py-1.5 whitespace-nowrap"}
+                = url_info_badge(snapshot)
+                - if snapshot.error.present?
+                  = bing_error_line(snapshot.error)
+              %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-500"}= time_or_dash(snapshot.last_crawled_at)
+              %td{class: ["px-3 py-1.5 text-xs", changes.any? ? "font-medium text-slate-900" : "text-slate-400"]}= changes.any? ? changes.join(" · ") : "No change"
+        %p{class: footnote_class}
+          One row per day checked, newest first, with the day's last answer. A change of state is shaded.

@@ -1,0 +1,78 @@
+# encoding: UTF-8
+
+module Bing
+  # IndexNow's last answer for one page. A page never sent has none.
+  class IndexNowPage
+    include Mongoid::Document
+
+    # Apart from the blog's live database, so Bing's copies can't crowd it
+    # out of its storage (see config/mongoid.yml).
+    store_in client: :bing, collection: "bing_index_now_pages"
+
+    belongs_to :crawled_page
+
+    # When IndexNow last accepted the page, so one changed after that, or
+    # refused since, is sent again.
+    field :submitted_at, type: Time
+    field :attempted_at, type: Time
+    field :status, type: Integer
+    # Kept until a later submission is accepted, so a refusal stays in view.
+    field :error, type: String
+
+    index({crawled_page_id: 1}, {unique: true})
+    index({error: 1})
+
+    scope :refused, -> { where(:error.ne => nil) }
+
+    class << self
+      # Worked out here rather than in a query, since the pages are in the
+      # blog's database and MongoDB can't compare fields across databases.
+      def waiting_page_ids
+        sent = pluck(:crawled_page_id, :submitted_at, :error).to_h { |id, submitted, error| [id, (submitted unless error)] }
+        CrawledPage.pluck(:_id, :last_modified_at, :removed_from_sitemap_at).filter_map do |id, modified, removed|
+          submitted = sent[id]
+          id if submitted.nil? || [modified, removed].any? { |time| time && time > submitted }
+        end
+      end
+
+      def waiting_pages
+        CrawledPage.where(:_id.in => waiting_page_ids)
+      end
+
+      def refused_page_ids
+        refused.distinct(:crawled_page_id)
+      end
+
+      # A day is IST's, as dates are everywhere here.
+      def pages_for(ids: nil, since: nil, every: false)
+        return CrawledPage.where(:_id.in => ids) if ids.present?
+        # Removed pages go once, as waiting ones, not with every send after.
+        return CrawledPage.in_sitemap if every
+        return waiting_pages unless since
+
+        day = since.to_date.in_time_zone.beginning_of_day
+        CrawledPage.any_of({:last_modified_at.gte => day}, {:removed_from_sitemap_at.gte => day})
+      end
+
+      # Upserted, since a page sent the first time has no answer to update.
+      def record(pages, **fields)
+        now = Time.current
+        collection.bulk_write(pages.map do |page|
+          {update_one: {filter: {crawled_page_id: page.id}, update: {"$set" => {attempted_at: now, **fields}}, upsert: true}}
+        end)
+      end
+
+      # The page's own dates decide it too; a page never sent has no answer.
+      def state(page, sent)
+        submitted = sent&.submitted_at
+        if sent&.error.present? then :refused
+        elsif page.removed_from_sitemap_at
+          submitted && submitted >= page.removed_from_sitemap_at ? :removal_sent : :removed
+        elsif submitted.nil? then :not_sent
+        elsif page.last_modified_at && page.last_modified_at > submitted then :changed
+        else :accepted
+        end
+      end
+    end
+  end
+end

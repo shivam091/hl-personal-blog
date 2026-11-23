@@ -6,9 +6,15 @@ class CrawledPage
 
   field :url, type: String
   field :last_modified_at, type: Time
+  # Kept rather than deleting the page, so search engines can be told it
+  # went; cleared if it comes back.
+  field :removed_from_sitemap_at, type: Time
 
   has_one :url_inspection, class_name: "Google::SearchConsole::UrlInspection", dependent: :destroy
   has_one :index_request, class_name: "Google::SearchConsole::IndexRequest", dependent: :destroy
+  has_one :bing_url_info, class_name: "Bing::UrlInfo", dependent: :destroy
+  has_many :bing_url_info_snapshots, class_name: "Bing::UrlInfoSnapshot", dependent: :delete_all
+  has_one :index_now_page, class_name: "Bing::IndexNowPage", dependent: :destroy
 
   index({url: 1}, {unique: true})
 
@@ -19,6 +25,9 @@ class CrawledPage
   validates :url, presence: true, uniqueness: true, length: {maximum: MAX_URL_LENGTH}
   validate :url_must_be_http
   validate :last_modified_at_must_be_valid_past_time
+
+  scope :in_sitemap, -> { where(removed_from_sitemap_at: nil) }
+  scope :removed_from_sitemap, -> { where(:removed_from_sitemap_at.ne => nil) }
 
   def to_s
     url

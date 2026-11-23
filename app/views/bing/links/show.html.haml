@@ -1,0 +1,79 @@
+- content_for :title, "Bing inbound links"
+- cell = "px-3 py-2"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Inbound links
+    %p{class: subtitle_class}
+      The pages elsewhere that Bing knows link to the blog. Bing shows only how they stand now,
+      so a copy is kept each day the sync runs, and the days below show links won and lost.
+    = last_sync_status("bing_links")
+  %div{class: toolbar_class}
+    = open_in_button("Open in Bing Webmaster Tools", bing_webmaster_url("backlinks"))
+    = button_to sync_bing_links_path, form_class: "inline-flex", class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync inbound links
+
+- if @date.nil?
+  - message = @synced ? "Bing knows of no links to the blog yet." : "No inbound links synced yet. Sync to fetch them from Bing."
+  = render "shared/empty_state", icon: "inbox", message: message
+- else
+  - tiles = [["Pages linked to", @counts.count { |count| count.count.positive? }], ["Inbound links", @counts.sum(&:count)],
+    ["Linking pages", @links.map(&:source_url).uniq.size]]
+  %section{class: "mb-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm", aria: {label: "Inbound links on #{l(@date)}"}}
+    %dl{class: "grid grid-cols-3"}
+      - tiles.each do |label, value|
+        %div{class: "px-4 py-3"}
+          %dt{class: "text-xs font-medium text-slate-600"}= label
+          %dd{class: "mt-1 text-2xl font-semibold tabular-nums"}= number_with_delimiter(value)
+          %dd{class: "text-xs text-slate-500"}= "On #{l(@date)}"
+
+  %div{class: split_grid_class}
+    = render layout: "shared/card", locals: {id: "linked-pages", title: "Blog pages by inbound links · #{l(@date)}", icon: "file-text"} do
+      - if @counts.empty?
+        %p{class: empty_note_class} Bing knows of no links to any page of the blog yet.
+      - else
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Page
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Links
+          %tbody
+            - @counts.each do |count|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: "#{cell} break-all"}= count.url
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(count.count)
+
+    = render layout: "shared/card", locals: {id: "link-days", title: "Days synced", icon: "calendar"} do
+      %table{class: "min-w-full text-sm"}
+        %thead{class: table_head_class}
+          %tr
+            %th{scope: "col", class: "#{cell} text-left font-semibold"} Date
+            %th{scope: "col", class: "#{cell} text-right font-semibold"} Pages linked to
+            %th{scope: "col", class: "#{cell} text-right font-semibold"} Links
+        %tbody
+          - @days.each do |date, pages, links|
+            %tr{class: "border-b border-slate-100 last:border-b-0"}
+              %td{class: cell}= l(date)
+              %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(pages)
+              %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(links)
+      %p{class: footnote_class} A day the sync found no links at all has no row.
+
+  = render layout: "shared/card", locals: {id: "linking-pages", title: "Pages linking to the blog · #{l(@date)}", icon: "external-link"} do
+    - if @links.empty?
+      %p{class: empty_note_class} None yet.
+    - else
+      %div{class: "overflow-x-auto"}
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Linking page
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Anchor text
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Links to
+          %tbody
+            - @links.each do |link|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: "#{cell} break-all"}
+                  = link_to link.source_url, link.source_url, target: "_blank", rel: "noopener nofollow", class: "hover:underline"
+                %td{class: cell}= log_value(link.anchor_text)
+                %td{class: "#{cell} break-all"}= link.target_url

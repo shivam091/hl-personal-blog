@@ -1,0 +1,83 @@
+- content_for :title, "Bing query details"
+- cell = "px-3 py-2"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Query details
+    %p{class: subtitle_class}
+      Bing answers these a query or page at a time, so only the top ones by impressions over the last 90 days are asked about:
+      each query's daily traffic, the pages it brought up, the queries each top page came up for,
+      and how often each query is searched on all of Bing (#{Bing::KeywordSyncService::COUNTRY.upcase}, #{Bing::KeywordSyncService::LANGUAGE}).
+    = last_sync_status("bing_query_details", label: "Query details")
+    = last_sync_status("bing_keywords", label: "Keyword volume", id: "last-keyword-sync")
+  %div{class: toolbar_class}
+    = open_in_button("Open in Bing Webmaster Tools", bing_webmaster_url("searchperf"))
+    = button_to sync_bing_queries_path, form_class: "inline-flex", class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync query details
+
+- if @traffic.empty? && @query_pages.empty? && @keywords.empty?
+  - message = @asked.empty? ? "No Bing queries synced yet to ask about. Sync search performance first." : "No query details yet. Sync to fetch them from Bing."
+  = render "shared/empty_state", icon: "inbox", message: message
+- else
+  %div{class: split_grid_class}
+    = render layout: "shared/card", locals: {id: "query-traffic", title: "Daily traffic of top queries", icon: "chart-line"} do
+      - if @traffic.empty?
+        %p{class: empty_note_class} None yet.
+      - else
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Query
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Clicks
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Impressions
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Days
+          %tbody
+            - @traffic.each do |total|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: cell}= total.query
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(total.clicks)
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(total.impressions)
+                %td{class: "#{cell} whitespace-nowrap text-slate-500"}= "#{l(total.from)} – #{l(total.to)}"
+
+    = render layout: "shared/card", locals: {id: "keyword-volume", title: "Searches on all of Bing, per week", icon: "search"} do
+      - if @keywords.empty?
+        %p{class: empty_note_class} None yet.
+      - else
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Query
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Exact
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Broad
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Weekly average
+          %tbody
+            - @keywords.each do |keyword|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: cell}= keyword.query
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(keyword.impressions)
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(keyword.broad_impressions)
+                %td{class: "#{cell} text-right tabular-nums", title: "Over #{pluralize(keyword.weeks, "week")}"}= number_with_delimiter(keyword.average.round)
+        %p{class: footnote_class}
+          Exact and broad are for the latest week Bing gives; broad also counts searches that contain the query.
+
+  = render layout: "shared/card", locals: {id: "query-pages", title: "Queries by page", icon: "file-text"} do
+    - if @query_pages.empty?
+      %p{class: empty_note_class} None yet.
+    - else
+      %div{class: "overflow-x-auto"}
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Query
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Page
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Clicks
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Impressions
+          %tbody
+            - @query_pages.each do |query, page, clicks, impressions|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: cell}= query
+                %td{class: "#{cell} break-all"}= page
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(clicks)
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(impressions)
+      %p{class: footnote_class} Summed over every week Bing keeps.

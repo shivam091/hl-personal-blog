@@ -1,0 +1,8 @@
+- content_for :title, "Bing search performance"
+
+= render "google/shared/report", title: "Search performance",
+  description: "Clicks and impressions in Bing, as Bing Webmaster Tools counts them.",
+  links: open_in_button("Open in Bing Webmaster Tools", bing_webmaster_url("searchperf")),
+  source: "Bing",
+  sync: button_to(url_for(action: :sync, breakdown: @breakdown.key), form_class: "inline-flex", class: primary_button_class,
+    title: "Bing returns every day it keeps, so there are no dates to choose") { safe_join([icon("refresh", size: 14), "Sync"]) }
