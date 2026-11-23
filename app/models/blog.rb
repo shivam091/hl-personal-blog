@@ -10,6 +10,12 @@ module Blog
     Rails.application.credentials.blog&.[](:url).to_s.chomp("/").presence
   end
 
+  # Mixpanel also receives hits from local development and previews, which
+  # only the hostname tells apart from real traffic.
+  def host
+    URI(url).host if url
+  end
+
   def sitemap_url
     "#{url}/sitemap.xml" if url
   end

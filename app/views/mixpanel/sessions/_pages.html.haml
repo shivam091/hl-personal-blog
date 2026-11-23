@@ -1,0 +1,48 @@
+-# The pages of a visit in the order seen, each opening onto the events that
+-# happened while it was open, across the whole width so they stay readable.
+- start = session.started_at
+%div{class: "inner-table"}
+  %table
+    %thead
+      %tr
+        %th{scope: "col", class: "text-left"} #
+        %th{scope: "col", class: "text-left"} Page
+        %th{scope: "col", class: "text-left"} At
+        %th{scope: "col", class: "text-right"} Reading
+        %th{scope: "col", class: "text-right"} Scroll
+        %th{scope: "col", class: "text-left"} Got to
+        %th{scope: "col", class: "text-left"} Left by
+        %th{scope: "col", class: "text-left"} Events
+    - Mixpanel::SessionPages.new(events).each_with_index do |(page, page_events), index|
+      - shown = page_events.reject { |event| event.name == "page_viewed" }
+      - panel_id = "#{session.id.parameterize}-page-#{index}"
+      %tbody{data: {controller: "disclosure"}}
+        %tr
+          %td{class: "tabular-nums text-slate-400"}= index + 1
+          %td{class: "max-w-xs"}
+            %span{class: "block truncate font-medium text-slate-900", title: page["title"]}= page["title"].presence || page["path"]
+            %span{class: "block truncate font-mono text-xs text-slate-500", title: page["path"]}= page["path"]
+          %td{class: "whitespace-nowrap tabular-nums text-slate-500"}= mixpanel_offset(page["at"], start)
+          %td{class: "text-right tabular-nums"}= mixpanel_seconds(page["engaged_seconds"])
+          %td{class: "text-right tabular-nums"}= page["max_scroll_percent"].to_i.positive? ? "#{page["max_scroll_percent"]}%" : "—"
+          %td{class: "max-w-40 truncate font-mono text-xs text-slate-500", title: page["last_heading"]}= page["last_heading"].presence && "##{page["last_heading"]}"
+          %td{class: "text-xs text-slate-500"}= page["exit_type"]
+          %td{class: "whitespace-nowrap"}
+            - if shown.empty?
+              %span{class: "text-xs text-slate-400"} —
+            - else
+              -# Only the two commonest are named, so the rest are counted and the names add up to the total.
+              - named = shown.map(&:name).tally.sort_by { |_, count| -count }.first(2)
+              - rest = shown.size - named.sum(&:last)
+              %div{class: "flex items-center gap-2"}
+                %button{type: "button", class: "group inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900",
+                  aria: {expanded: "false", controls: panel_id}, data: {action: "disclosure#toggle", disclosure_target: "button"}}
+                  = icon("chevron-down", size: 12, class: "transition-transform group-aria-expanded:rotate-180")
+                  = pluralize(shown.size, "event")
+                %span{class: "text-xs text-slate-400"}
+                  = [*named.map { |name, count| "#{name} ×#{count}" }, ("+#{rest} more" if rest.positive?)].compact.join(", ")
+        - if shown.any?
+          %tr{id: panel_id, hidden: true, data: {disclosure_target: "panel", page_events: page["path"]}}
+            %td
+            %td{colspan: 7, class: "pb-3"}
+              = render "mixpanel/sessions/events", events: shown, start: start

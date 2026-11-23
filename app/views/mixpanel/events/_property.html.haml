@@ -1,0 +1,25 @@
+- if property.numeric?
+  - measure = mixpanel_property_measure(name, property.key)
+  - with_value = total - property.missing
+  = report_table([report_th(property.key), report_th("Value", :right)]) do
+    - Mixpanel::EventProperties::SPREAD.each do |label, share|
+      - now, was = [property, before].map { |one| one&.spread(share) }
+      %tr{class: table_row_class}
+        %td{class: name_cell_class}= label
+        %td{class: cell_class}= mixpanel_figure(mixpanel_property_number(name, property.key, now), now, was, measure, compared: compared && was)
+    %tr{class: table_row_class}
+      %td{class: name_cell_class} Events with a value
+      %td{class: cell_class}= "#{number_with_delimiter(with_value)} of #{number_with_delimiter(total)}"
+- else
+  = report_table([report_th(property.key), report_th("Count", :right), report_th("Share")],
+    total: mixpanel_total_row([mixpanel_count_cell(total, earlier), nil], compared: compared)) do
+    - property.top.each do |value, count|
+      %tr{class: table_row_class}
+        %td{class: "#{name_cell_class} break-all"}= value
+        %td{class: cell_class}= count_figure(count, before&.count(value), compared: compared)
+        %td{class: "w-2/5 px-3 py-1.5"}
+          %div{class: "flex items-center gap-2"}
+            %div{class: "min-w-0 flex-1"}= meter(count, total, label: "#{value}'s share of events")
+            %span{class: "w-12 text-right text-xs tabular-nums text-slate-500"}= number_to_percentage(count * 100.0 / total, precision: 1)
+  - if property.counts.size > property.top.size
+    %p{class: footnote_class} The commonest #{property.top.size} of #{number_with_delimiter(property.counts.size)} values.
