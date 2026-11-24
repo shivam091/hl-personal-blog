@@ -81,6 +81,22 @@ shared:
       sessions: {label: Sessions, sort: desc, align: right}
       visitors: {label: Visitors, sort: desc, align: right}
       per_session: {label: Per session, sort: desc, align: right}
+  page_speed:
+    label: PageSpeed
+    route: google_page_speed_results
+    sort: performance
+    tabs: Google::PageSpeed::ResultsController::DEVICE_TABS
+    columns:
+      url: {label: Page, sort: asc, required: true}
+      device: {label: Device}
+      performance: {label: Performance, sort: asc, align: right}
+      categories: {label: A11y · BP · SEO, align: right}
+      field_lcp_ms: {label: LCP, sort: desc, align: right}
+      field_inp_ms: {label: INP, sort: desc, align: right}
+      field_cls: {label: CLS, sort: desc, align: right}
+      overall: {label: Overall}
+      lab: {label: Lab FCP · SI · TBT · CLS, align: right}
+      fetched_at: {label: Tested, sort: desc}
   index_now:
     label: IndexNow
     route: bing_index_now
