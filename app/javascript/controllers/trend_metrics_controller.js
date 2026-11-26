@@ -85,10 +85,10 @@ export default class extends Controller {
     else draw();
   }
 
-  // With none ticked the table shows every figure, so it never goes empty.
+  // The only figure ticked can be one with no column, which would leave the table empty.
   columns({ html }) {
     const part = this.parse(html);
-    if (this.picked.length) this.prune(part);
+    if (this.picked.some((figure) => part.querySelector(`[data-figure="${figure}"]`))) this.prune(part);
     return part;
   }
 

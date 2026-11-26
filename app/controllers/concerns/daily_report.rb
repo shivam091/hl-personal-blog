@@ -144,7 +144,7 @@ module DailyReport
 
   included do
     before_action :set_breakdown
-    helper_method :breakdown_query, :sync_dialog_locals, :report_metrics, :figure_metrics, :report_breakdowns, :sync_kind, :report_shares?,
+    helper_method :breakdown_query, :sync_dialog_locals, :report_metrics, :figure_metrics, :trend_metrics, :report_breakdowns, :sync_kind, :report_shares?,
                   :unanswerable_search, :empty_rows_message, :table_metrics, :table_columns, :table_follows_trend?,
                   :laid_out_metrics, :every_row_filter_column, :unsettled_from, :query_search
   end
@@ -220,6 +220,12 @@ module DailyReport
     report_metrics
   end
 
+  # A source can give a figure for the whole site that it can't give for each
+  # row.
+  def trend_metrics
+    report_metrics
+  end
+
   def sync_kind
     self.class::SYNC_KIND
   end
@@ -235,9 +241,11 @@ module DailyReport
     metrics = laid_out_metrics
     return metrics unless table_follows_trend? && @trend_selection.fields.any?
 
+    # The only figure ticked can be one with no column, which would leave the
+    # table empty.
     metrics.select do |metric|
       !metric.color || @trend_selection.fields.include?(metric.field)
-    end
+    end.presence || metrics
   end
 
   def table_follows_trend?
@@ -641,7 +649,7 @@ module DailyReport
   # Read from the totals' rows, so the lines add up to the totals. The
   # period compared with only once it was synced, as for the totals.
   def trend_selection
-    fields = report_metrics.select(&:color).map(&:field)
+    fields = trend_metrics.select(&:color).map(&:field)
     TrendSelection.read(params, available: fields, period: @period, least: @breakdown.week_start ? "week" : "day", since: charted_since) if fields.any?
   end
 

@@ -1,0 +1,44 @@
+- content_for :title, "Failed crawls on #{l(@date)}"
+- cell = "px-3 py-2"
+
+= back_link "Crawl and indexing", bing_crawl_path
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Failed crawls on #{l(@date)}
+    %p{class: subtitle_class}
+      The addresses that answered Bingbot with an error, as recorded by the blog, since Bing counts its crawl errors without naming them.
+      The day is Bing's, midnight to midnight Pacific time; the times below are yours.
+
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "crawl-failures", title: "Recorded by the blog · #{number_with_delimiter(@failures.size)}", icon: "alert-triangle"} do
+    - if @failures.empty?
+      %p{class: empty_note_class}
+        - if @first_day.nil?
+          The blog hasn't recorded a failed crawl yet, so there's nothing to show for this day.
+        - elsif @date < @first_day
+          The blog's first recorded failure is from #{l(@first_day)}, so this day may be from before it kept them.
+        - else
+          The blog recorded no failed crawl on this day.
+    - else
+      %div{class: "overflow-x-auto"}
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Address
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} HTTP code
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Found on
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Time
+          %tbody
+            - @failures.each do |failure|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: "#{cell} break-all"}= failure.url
+                %td{class: "#{cell} tabular-nums text-red-700"}= failure.status
+                %td{class: "#{cell} break-all"}= log_value(failure.referrer)
+                %td{class: "#{cell} whitespace-nowrap text-slate-600"}= l(failure.at.in_time_zone, format: :short)
+    %p{class: footnote_class}
+      - if @counted
+        Bing counted #{pluralize(@counted, "crawl error")} on this day.
+      - else
+        Bing's figures for this day haven't been synced.
+      The two can differ: requests that never reach the blog, such as DNS errors and timeouts, aren't recorded.
