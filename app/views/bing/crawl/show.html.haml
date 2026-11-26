@@ -1,0 +1,62 @@
+- content_for :title, "Bing crawl and indexing"
+- cell = "px-3 py-2"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Crawl and indexing
+    %p{class: subtitle_class}
+      How often Bing crawled the blog, what went wrong, and how many pages it has indexed, day by day.
+      Days stay here after Bing stops showing them.
+    = last_sync_status("bing_crawl")
+  %div{class: toolbar_class}
+    - if @days.any?
+      = link_to bing_crawl_path(format: :csv), class: outline_button_class do
+        = icon("download", size: 14)
+        Export CSV
+    = button_to sync_bing_crawl_path, form_class: "inline-flex", class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync crawl stats
+
+- if @days.empty?
+  = render "shared/empty_state", icon: "inbox", message: "No crawl figures yet. Sync to fetch them from Bing."
+- else
+  - first, latest = @days.first, @days.last
+  - span = "#{l(first.date)} – #{l(latest.date)}"
+  - tiles = [["Crawl requests", @days.sum(&:crawled_pages), Bing::CrawlController::CRAWLED_COLOR, span],
+    ["Crawl errors", @days.sum(&:crawl_errors), Bing::CrawlController::ERRORS_COLOR, span],
+    ["Indexed pages", latest.in_index, Bing::CrawlController::INDEXED_COLOR, "On #{l(latest.date)}"],
+    ["Inbound links", latest.in_links, Bing::CrawlController::IN_LINKS_COLOR, "On #{l(latest.date)}"]]
+  = render "shared/measures", title: "Crawl and indexing over the days synced", tiles: tiles, dates: @days.map(&:date),
+    measures: bing_crawl_measures(@days, @granularity), granularity: @granularity, picker: "Crawl and indexing", period: @span
+
+  -# The latest day alone, as each day counts every page again, so adding
+  -# days up would count a page once for every day.
+  %div{class: split_grid_class}
+    = render "shared/details", id: "responses", title: "Pages by Bing's last response · #{l(latest.date)}", icon: "server",
+      rows: Bing::CrawlStat::RESPONSES.map { |field, label| [label, number_with_delimiter(latest[field])] }
+    = render "shared/details", id: "failures", title: "Pages Bing couldn't fetch · #{l(latest.date)}", icon: "alert-triangle",
+      rows: Bing::CrawlStat::FAILURES.map { |field, label| [label, number_with_delimiter(latest[field])] }
+
+  %div{class: table_card_class}
+    %table{class: "min-w-full text-sm"}
+      %thead{class: "border-b border-slate-200 bg-slate-50 text-left text-slate-700"}
+        %tr
+          %th{scope: "col", class: "#{cell} text-left font-semibold"} Date
+          %th{scope: "col", class: "#{cell} text-left font-semibold"} Crawl requests
+          %th{scope: "col", class: "#{cell} text-left font-semibold"} Crawl errors
+          %th{scope: "col", class: "#{cell} text-left font-semibold"} Indexed pages
+          %th{scope: "col", class: "#{cell} text-left font-semibold"} Inbound links
+      %tbody
+        - @days.reverse_each do |day|
+          %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+            %td{class: cell}= l(day.date)
+            %td{class: "#{cell} tabular-nums"}= number_with_delimiter(day.crawled_pages)
+            %td{class: ["#{cell} tabular-nums", ("font-medium text-red-700" if day.crawl_errors.positive?)]}
+              - errors = number_with_delimiter(day.crawl_errors)
+              -# A failure only the blog saw would otherwise have no way to it.
+              - if day.crawl_errors.positive? || @failure_counts.key?(day.date)
+                = link_to errors, bing_crawl_failure_path(day.date.iso8601), class: "underline hover:no-underline", aria: {label: "#{pluralize(errors, "crawl error")} on #{l(day.date)}, see the addresses"}
+              - else
+                = errors
+            %td{class: "#{cell} tabular-nums"}= number_with_delimiter(day.in_index)
+            %td{class: "#{cell} tabular-nums"}= number_with_delimiter(day.in_links)
