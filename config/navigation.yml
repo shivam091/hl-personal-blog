@@ -60,6 +60,34 @@ shared:
           icon: shield
           route: google_recaptcha_scores
 
+    - label: Bing
+      icon: binoculars
+      items:
+        - label: Search performance
+          icon: chart-line
+          route: bing_performance
+        - label: Crawl and indexing
+          icon: file-chart-line
+          route: bing_crawl
+        - label: Crawl issues
+          icon: file-exclamation-point
+          route: bing_crawl_issues
+        - label: AI performance
+          icon: bot
+          route: bing_ai_performance
+        - label: URL inspection
+          icon: scan-eye
+          route: bing_url_inspections
+        - label: URL submission
+          icon: link
+          route: bing_url_submissions
+        - label: IndexNow
+          icon: radar
+          route: bing_index_now
+        - label: Sitemaps
+          icon: network
+          route: bing_sitemaps
+
     - label: Monitoring
       icon: activity
       items:

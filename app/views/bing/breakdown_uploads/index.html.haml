@@ -1,0 +1,88 @@
+- content_for :title, "Bing search performance"
+- countries = @breakdown.key == "countries"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Search performance
+    %p{class: subtitle_class}
+      Clicks and impressions in Bing, as Bing Webmaster Tools counts them.
+      = @breakdown.description
+    - if @upload
+      %p{class: "mt-1 text-xs text-slate-500"}
+        #{@upload.exported_on ? "Exported from Bing on" : "Uploaded on"} #{l(@upload_date)}.
+  %div{class: toolbar_class}
+    = open_in_button("Open in Bing Webmaster Tools", bing_webmaster_url("searchperf", activeTab: @breakdown.key))
+    = columns_button(@layout)
+    - if @upload
+      = link_to list_url(@sorting, format: :csv), class: outline_button_class do
+        = icon("download", size: 14)
+        Export CSV
+
+- add_breadcrumb(@breakdown.label, bing_performance_breakdown_path(@breakdown.key))
+%nav{class: "mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 text-sm [scrollbar-width:none]", aria: {label: "Breakdown"}}
+  - Bing::BreakdownUploadsController.with_uploaded(Bing::PerformanceController::BREAKDOWNS.values).reject(&:parent).each do |breakdown|
+    = mixpanel_tab_link(breakdown.label, bing_performance_breakdown_path(breakdown.key, **@period.query, **@trend.selection.query), breakdown.key == @breakdown.key)
+
+= form_with url: bing_performance_upload_path(@breakdown.key), multipart: true,
+  class: "mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm" do |form|
+  = form.label :file, "Upload export", class: "text-sm font-medium text-slate-700"
+  = form.file_field :file, accept: ".csv,text/csv", required: true,
+    class: "text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+  = form.button type: "submit", name: nil, class: primary_button_class do
+    = icon("upload", size: 14)
+    Upload
+  %p{class: "w-full text-xs text-slate-500"}
+    The country or device .csv from Bing Webmaster Tools › Search Performance. Either can be uploaded here; each goes to its own tab.
+    The file holds totals for the range picked in Bing and no dates, so only the last upload is shown and the graph is the whole site's:
+    export the same range every time to keep uploads comparable.
+
+= render "shared/period", period: @period, keep: [@sorting, @trend.selection]
+= render "shared/period_notes", notes: [Bing::PerformanceController::POSITION_NOTE]
+= render "shared/trend", trend: @trend, metrics: Bing::BreakdownUploadsController::TREND_METRICS, totals: @site_totals,
+  previous_totals: @previous_site_totals, previous_period: @period.previous, base: bing_performance_path
+
+- if @upload
+  -# The graph and the table cover different days, so their totals would seem to disagree.
+  %p{class: "mb-4 flex items-start gap-2 text-sm text-slate-500"}
+    = icon("info", size: 16, class: "mt-0.5 shrink-0 text-slate-400")
+    %span
+      The graph is the whole site's daily figures, for the period picked. #{@breakdown.label} below are totals from the file
+      #{@upload.exported_on ? "exported" : "uploaded"} on #{l(@upload_date)}, over the range it was exported for, whatever period is picked.
+
+- if !@upload
+  = render "shared/empty_state", icon: "inbox", message: "No #{@breakdown.label.downcase} uploaded yet. Upload Bing's #{@breakdown.headings.first.downcase} export to see them here."
+- else
+  - if @breakdown_charts
+    = render "shared/breakdown_cards"
+
+  - metrics = @breakdown.metrics.index_by { |metric| metric.field.to_s }
+  - columns = @layout.visible_keys & ["breakdown", *metrics.keys]
+  - keep = [@period, @pagination, @trend.selection]
+  - heads = capture do
+    = row_number_heading(@layout)
+    - columns.each do |column|
+      - if column == "breakdown"
+        = sort_header @sorting, @breakdown.headings.first, "label", keep: keep, class: "px-3 py-2.5 align-top font-semibold"
+      - else
+        = sort_header @sorting, metrics[column].label, column, keep: keep, title: metrics[column].hint, class: "px-3 py-2.5 align-top font-semibold whitespace-nowrap"
+  - total = capture do
+    %tr{class: "bg-white text-slate-900"}
+      = row_number_blank(@layout)
+      - columns.each do |column|
+        - if column == "breakdown"
+          %th{scope: "row", class: "px-3 py-2 font-semibold"} Total
+        - else
+          %td{class: "px-3 py-2 font-semibold whitespace-nowrap tabular-nums", style: "color: #{metrics[column].color}"}= metric_value(@totals.value(column), metrics[column].format)
+  = list_table(@layout, heads: heads, total: total) do
+    - @rows.each.with_index(@pagination.first_item) do |row, number|
+      %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - if column == "breakdown"
+            %td{class: "px-3 py-2"}= countries ? bing_country_label(row[:label]) : row[:label]
+          - else
+            %td{class: "px-3 py-2 whitespace-nowrap tabular-nums", style: "color: #{metrics[column].color}"}= metric_value(row.value(column), metrics[column].format)
+
+  = pagination_nav @pagination, keep: [@period, @sorting, @trend.selection]
+
+= turbo_frame_tag "modal"

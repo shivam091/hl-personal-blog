@@ -2,7 +2,7 @@
 - metrics = metrics.select(&:color)
 %section{class: "mb-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm", aria: {label: "Figures over time"}}
   %dl{class: "grid grid-cols-2 sm:grid-cols-4", data: {controller: "trend-metrics", trend_metrics_usual_value: selection.available.first(2).join(","),
-    trend_metrics_base_value: url_for(action: :index, breakdown: nil, only_path: true)}}
+    trend_metrics_base_value: local_assigns.fetch(:base) { url_for(action: :index, breakdown: nil, only_path: true) }}}
     - metrics.each do |metric|
       -# The label covers the whole tile, so the hint is lifted above it to stay
       -# clickable.

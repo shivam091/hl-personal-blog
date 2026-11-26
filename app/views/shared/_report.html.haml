@@ -32,7 +32,7 @@
 
 - figures = {metrics: figure_metrics, totals: @totals, previous_totals: @previous_totals, previous_period: @period.previous}
 - if @trend
-  = render "shared/trend", trend: @trend, **figures
+  = render "shared/trend", trend: @trend, **figures, metrics: trend_metrics
 - else
   = render "shared/totals", **figures
 = local_assigns[:extra]
