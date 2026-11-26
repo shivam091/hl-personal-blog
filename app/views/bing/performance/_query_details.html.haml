@@ -1,0 +1,56 @@
+-# Asked a query at a time for the top queries only, so kept beside the
+-# table rather than in it, where blanks for the rest would read as zeros.
+- cell = "px-3 py-2"
+- if days
+  .mb-6
+    = render layout: "shared/card", locals: {id: "query-days", title: "Top queries by day", icon: "activity"} do
+      %div{class: "grid gap-6 px-4 py-3 lg:grid-cols-2"}
+        - {"Impressions" => days.impressions, "Clicks" => days.clicks}.each do |label, figures|
+          %div{class: "min-w-0", data: {controller: "series-highlight", action: "chart-tooltip:show->series-highlight#near chart-tooltip:hide->series-highlight#restore"}}
+            %p{class: "mb-1 text-xs font-medium text-slate-500"} #{label} per day
+            = line_chart(days.dates, query_day_series(figures), y_title: label, label: "#{label} per day for the top queries", selectable: true)
+      %p{class: footnote_class} The top #{Bing::QueryDetailSyncService::MAX_QUERIES} queries only, as Bing gives daily figures a query at a time, without a position.
+%div{class: "#{split_grid_class} mb-6"}
+  = render layout: "shared/card", locals: {id: "keyword-volume", title: "Searches on all of Bing, per week", icon: "search"} do
+    - if keywords.empty?
+      %p{class: empty_note_class} None yet.
+    - else
+      %div{class: "overflow-x-auto"}
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Query
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Exact
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Broad
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Weekly average
+          %tbody
+            - keywords.each do |keyword|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: cell}= keyword.query
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(keyword.impressions)
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(keyword.broad_impressions)
+                %td{class: "#{cell} text-right tabular-nums", title: "Over #{pluralize(keyword.weeks, "week")}"}= number_with_delimiter(keyword.average.round)
+      %p{class: footnote_class}
+        Exact and broad are for the latest week synced for each query, which is older for one no longer among the top #{Bing::KeywordSyncService::MAX_KEYWORDS}, in #{Bing::KeywordSyncService::COUNTRY.upcase} (#{Bing::KeywordSyncService::LANGUAGE});
+        broad also counts searches that contain the query.
+
+  = render layout: "shared/card", locals: {id: "query-traffic", title: "Traffic of top queries", icon: "chart-line"} do
+    - if traffic.empty?
+      %p{class: empty_note_class} None in this period.
+    - else
+      %div{class: "overflow-x-auto"}
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Query
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Clicks
+              %th{scope: "col", class: "#{cell} text-right font-semibold"} Impressions
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} Days
+          %tbody
+            - traffic.each do |total|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: cell}= total.query
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(total.clicks)
+                %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(total.impressions)
+                %td{class: "#{cell} whitespace-nowrap text-slate-500"}= "#{l(total.from)} – #{l(total.to)}"
+      %p{class: footnote_class} Added up from daily figures over the period above, so it can differ from the weekly figures below.

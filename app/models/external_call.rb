@@ -21,7 +21,7 @@ class ExternalCall
   }.freeze
   # Credentials can ride in the query string, and a stored URL is shown to
   # anyone who can open the admin.
-  SECRET_PARAMS = %w[key token access_token secret api_key].freeze
+  SECRET_PARAMS = %w[key token access_token secret api_key apikey].freeze
   FILTERED = "[FILTERED]"
   # Enough to hold Google's explanation of a refusal without storing a page.
   MAX_ERROR_BODY = 1_000
