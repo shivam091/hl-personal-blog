@@ -79,8 +79,9 @@ signs everyone out. See
 
 The blog's pages (`SitemapPage`, a backend-only collection keyed on URL),
 holding only what the sitemap says: URL, last modified and when a page left
-it. Google's figures for a page live in its own database, linked by page:
-its URL inspection and index request. Pages come from the sitemap and
+it. Each search engine's figures for a page live in its own database,
+linked by page: Google's URL inspection and index request, Bing's URL
+information and IndexNow's last answer. Pages come from the sitemap and
 can't be added or edited; whether one is indexed follows its latest URL
 inspection.
 **Blog → Sitemap** lists the pages, and on its **Images** tab the images
@@ -105,6 +106,133 @@ sitemap** on Blog → Sitemap queues
 
 A run with no pages synced and errors exits non-zero, so it shows as failed;
 the logs list each skipped URL.
+
+### IndexNow
+
+[`IndexNowSubmitService`](app/services/index_now_submit_service.rb) sends
+sitemap pages to [IndexNow](https://www.indexnow.org), which passes them on
+to Bing, Yandex, Seznam, Naver and Yep. IndexNow's last answer for each
+page (`Bing::IndexNowPage`) keeps when it last accepted the page, so one
+changed after that, or refused, is sent again. A page
+that left the sitemap is sent once too, as Bing asks to be told of removals
+and finds the 404 when it fetches it. The key
+is credentials `blog.index_now_key`, and the blog must serve it as
+`/<key>.txt`; it's checked before every submission.
+
+`bin/rails index_now:submit` sends the pages new, changed or removed since
+last accepted, in its own process like the sitemap sync.
+`bin/rails 'index_now:submit[2026-12-01]'` sends the pages changed or
+removed on or after a day, and `bin/rails 'index_now:submit[all]'` every
+page still in the sitemap. **Bing → IndexNow** lists every page with its
+status, and sends the waiting pages, those changed on or after a day, every
+page, or the ones ticked.
+
+IndexNow asks for changed pages only, so every page is best kept for when
+something went wrong.
+
+## Bing Webmaster Tools
+
+The **Bing** menu reads [Bing Webmaster Tools](https://www.bing.com/webmasters)
+through its JSON API, with the key from Settings → API access (credentials
+`bing.api_key`). The site is `blog.url` with its trailing slash, as Bing
+names it, unless `bing.site_url` says otherwise. Bing's copies live on a
+database of their own (credentials `mongodb.bing`).
+
+### Search performance
+
+**Bing → Search performance** reads like Search Console's: the site's
+daily totals (Days), and pages and queries with their average position.
+Bing refreshes pages and queries once a week and gives no country or
+device split, and it takes no range of days, so every sync copies all the
+days it keeps and updates the ones it revised.
+
+Bing keeps pages and queries apart except for the site's top 10 queries and
+pages by impressions over the last 90 days, which it answers one at a time.
+For those, **Query pages** pairs each query with the pages it brought up,
+and the **Queries** tab adds each query's daily traffic and its weekly
+search volume on all of Bing (India, English). Calls are spaced ten a minute
+and a run stops when Bing throttles.
+
+- **On demand:** **Sync** on the report queues all three.
+
+### Crawl and indexing
+
+**Bing → Crawl and indexing** shows Bing's crawl requests, crawl errors,
+indexed pages and inbound links day by day, with the pages by Bing's last
+response and the ones it couldn't fetch. Only how things stand now is kept:
+each sync replaces the days with the ones Bing still gives and drops the
+rest, so there is no history beyond Bing's own. Crawl requests and errors
+add up over the days; indexed pages, inbound links and the response counts
+are counts of pages, read off the latest day.
+
+- **On demand:** **Sync crawl stats** on the page.
+
+### Crawl issues
+
+**Bing → Crawl issues** lists the pages Bing had trouble crawling, with
+their HTTP code, Bing's issue flags and inbound links, the URLs blocked
+from Bing's results, and the crawl settings. Bing answers all of these only
+as they stand now, so each sync keeps a copy dated that day, replacing the
+same day's copy if run again, and the days before stay to show issues come
+and go.
+
+- **On demand:** **Sync** on the page.
+
+### AI performance
+
+**Bing → AI performance** shows how often the blog was cited as a source in
+Microsoft Copilot, Bing's AI summaries and partner AI answers. Bing offers
+no API for it, so its figures are uploaded: the CSV or Excel file from
+AI Performance → Export. Microsoft publishes none of the exports' column
+names, so the upload tells them apart by their header row:
+
+- **Daily:** a row a day, with citations and cited pages. An upload
+  replaces the days it covers.
+- **Pages** and **grounding queries:** totals over the range picked before
+  exporting, with no dates in the file, so each upload replaces the last of
+  its kind: export the same range every time. Queries keep their
+  intent, topic and citation share where the export has them.
+
+A file that isn't one of these changes nothing and says why.
+
+### URL inspection
+
+**Bing → URL inspection** lists what Bing knows of each page in the
+sitemap: the HTTP status it got, when it last crawled and first discovered
+the page, and how many links point at it. Bing's API gives no indexing
+verdict, so each page links to a `url:` search on Bing for that. A page
+counts as crawled once Bing gives it a crawl date, whatever the HTTP
+status: Bing answers 0 for the status of many pages it has crawled. A later
+check Bing refuses keeps what it knew, so **Couldn't fetch** holds only
+pages Bing has told nothing about.
+
+- **On demand:** **Check next 100**, or tick pages and **Check selected
+  again**.
+
+Lookups start at least six seconds apart, as Bing throttles faster runs
+(`ThrottleHost`), so 100 pages take 10 minutes or more. A throttled lookup
+is tried again after a minute, and a timeout or server error after 15 and
+then 30 seconds, up to three tries in all. If Bing still throttles the page,
+the run stops and leaves it, and the rest, for the next run. Three pages in
+a row failing for any other reason also stop the run.
+
+### URL submission
+
+**Bing → URL submission** asks Bing to crawl pages soon through its own
+URL Submission API. Its quota is small and daily, and Bing now prefers
+IndexNow, so it's on demand only: paste URLs, or fill in the waiting pages
+(changed since Bing last accepted them, or never sent), and only as many
+as today's quota allows are sent. Every URL sent is listed with Bing's
+answer. `bin/rails bing:submit_urls` sends the waiting pages from a shell.
+
+### Sitemaps
+
+**Bing → Sitemaps** lists each sitemap or feed as Bing last read it, with
+its status, URL count and when it was last crawled.
+
+- **On demand:** **Sync sitemaps** copies them again, and **Submit sitemap**
+  (or `bin/rails bing:submit_sitemap`) adds the blog's sitemap. Bing reads a
+  submitted sitemap again by itself, so it needs submitting only once.
 
 ## Feed entries
 
@@ -322,6 +450,12 @@ mongodb:
   mixpanel:
     uri: mongodb+srv://user:password@other-cluster.mongodb.net/?appName=my-app
     database: mixpanel
+  # Bing's copies. Same optional keys as blog; the database defaults to bing
+  # (personal-blog-bing-dev in development).
+  # bin/copy-db-to-dev, bin/dump-db and bin/restore-db follow it.
+  bing:
+    uri: mongodb+srv://user:password@cluster.mongodb.net
+    database: bing
 
 admin:
   username: ...
@@ -343,6 +477,13 @@ ipinfo:
 # overrides the feed.
 blog:
   url: https://harshal-ladhe.in
+  # IndexNow's key, public by design: the blog serves it back as /<key>.txt.
+  index_now_key: ...
+
+# Bing Webmaster Tools (Settings → API access → API Key).
+bing:
+  api_key: ...
+  # site_url: https://harshal-ladhe.in/   # optional, as Webmaster Tools names the site
 
 # Mixpanel's raw export and app APIs, through a service account
 # (Organization settings → Service accounts) with access to the project.

@@ -29,6 +29,26 @@ class SyncRequest
       page: :google_search_console_sitemaps_path,
       enqueue: ->(request) { Google::SearchConsole::SitemapSubmitJob.perform_later(request_id: request.id.to_s) }
     ),
+    Kind.new(key: "index_now", section: "IndexNow", source: "IndexNow", page: :bing_index_now_path,
+      enqueue: ->(request) { IndexNowSubmitJob.perform_later(since: request.from_date&.iso8601, request_id: request.id.to_s) }),
+    Kind.new(key: "bing_performance", section: "Bing search performance", source: "Bing Webmaster Tools", page: :bing_performance_path,
+      enqueue: ->(request) { Bing::SyncJob.perform_later(only: ["performance"], request_id: request.id.to_s) }),
+    Kind.new(key: "bing_url_inspections", section: "Bing URL inspection", source: "Bing Webmaster Tools", page: :bing_url_inspections_path,
+      enqueue: ->(request) { Bing::SyncJob.perform_later(only: ["url_inspections"], limit: request.limit, request_id: request.id.to_s) }),
+    Kind.new(key: "bing_url_submission", section: "Bing URL submission", source: "Bing Webmaster Tools", page: :bing_url_submissions_path,
+      enqueue: ->(request) { Bing::UrlSubmitJob.perform_later(request_id: request.id.to_s) }),
+    Kind.new(key: "bing_sitemaps", section: "Bing sitemaps", source: "Bing Webmaster Tools", page: :bing_sitemaps_path,
+      enqueue: ->(request) { Bing::SyncJob.perform_later(only: ["sitemaps"], request_id: request.id.to_s) }),
+    Kind.new(key: "bing_crawl", section: "Bing crawl and indexing", source: "Bing Webmaster Tools", page: :bing_crawl_path,
+      enqueue: ->(request) { Bing::SyncJob.perform_later(only: ["crawl"], request_id: request.id.to_s) }),
+    Kind.new(key: "bing_crawl_issues", section: "Bing crawl issues", source: "Bing Webmaster Tools", page: :bing_crawl_issues_path,
+      enqueue: ->(request) { Bing::SyncJob.perform_later(only: ["crawl_issues"], request_id: request.id.to_s) }),
+    Kind.new(key: "bing_query_details", section: "Bing query pages", source: "Bing Webmaster Tools", page: :bing_performance_path,
+      enqueue: ->(request) { Bing::SyncJob.perform_later(only: ["query_details"], request_id: request.id.to_s) }),
+    Kind.new(key: "bing_keywords", section: "Bing keyword volume", source: "Bing Webmaster Tools", page: :bing_performance_path,
+      enqueue: ->(request) { Bing::SyncJob.perform_later(only: ["keywords"], request_id: request.id.to_s) }),
+    Kind.new(key: "bing_sitemap_submission", section: "Bing sitemap submission", source: "Bing Webmaster Tools", page: :bing_sitemaps_path,
+      enqueue: ->(request) { Bing::FeedSubmitJob.perform_later(request_id: request.id.to_s) }),
     Kind.new(key: "url_inspections", section: "URL inspection", source: "Search Console", page: :google_search_console_url_inspections_path,
       enqueue: ->(request) {
         Google::SearchConsole::SyncJob.perform_later(only: ["url_inspections"],
@@ -50,8 +70,13 @@ class SyncRequest
   # A run can fail item by item; the first few errors say what went wrong
   # without bloating the document.
   MAX_STORED_ERRORS = 20
-  # Longer than any sync takes, so only a lost or crashed run reads as stalled.
+  # Longer than most syncs take, so only a lost or crashed run reads as stalled.
   STALE_AFTER = 1.hour
+  # A run over the whole blog outlasts STALE_AFTER, and would read as stalled
+  # while still going.
+  STALE_AFTER_PER_PAGE = {
+    "bing_url_inspections" => 12.seconds
+  }.freeze
 
   field :kind, type: String
   field :trigger, type: String, default: "job"
@@ -171,7 +196,11 @@ class SyncRequest
   # memory), and a crash can stop one midway, so an old unfinished request
   # is shown as stalled rather than in progress forever.
   def stalled?
-    IN_PROGRESS.include?(status) && updated_at && updated_at < STALE_AFTER.ago
+    IN_PROGRESS.include?(status) && updated_at && updated_at < stale_after.ago
+  end
+
+  def stale_after
+    [STALE_AFTER, limit.to_i * STALE_AFTER_PER_PAGE.fetch(kind, 0.seconds)].max
   end
 
   def in_progress?
