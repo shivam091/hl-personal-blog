@@ -32,6 +32,8 @@ if [[ "$(basename "$archive")" == *-mixpanel.archive.gz ]]; then
   label=mixpanel client=mixpanel uri_override="${MIXPANEL_URI:-}"
 elif [[ "$(basename "$archive")" == *-google.archive.gz ]]; then
   label=google client=google uri_override="${GOOGLE_URI:-}"
+elif [[ "$(basename "$archive")" == *-bing.archive.gz ]]; then
+  label=bing client=bing uri_override="${BING_URI:-}"
 else
   label=blog client=default uri_override="${BLOG_URI:-${MONGODB_URI:-}}"
 fi

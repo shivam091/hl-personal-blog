@@ -1,0 +1,45 @@
+-# Asked a query at a time for the top queries only, so kept beside the
+-# table rather than in it, where blanks for the rest would read as zeros.
+- cell = "px-3 py-2"
+%div{class: "#{split_grid_class} mb-6"}
+  = render layout: "shared/card", locals: {id: "keyword-volume", title: "Searches on all of Bing, per week", icon: "search"} do
+    - if keywords.empty?
+      %p{class: empty_note_class} None yet.
+    - else
+      %table{class: "min-w-full text-sm"}
+        %thead{class: table_head_class}
+          %tr
+            %th{scope: "col", class: "#{cell} text-left font-semibold"} Query
+            %th{scope: "col", class: "#{cell} text-right font-semibold"} Exact
+            %th{scope: "col", class: "#{cell} text-right font-semibold"} Broad
+            %th{scope: "col", class: "#{cell} text-right font-semibold"} Weekly average
+        %tbody
+          - keywords.each do |keyword|
+            %tr{class: "border-b border-slate-100 last:border-b-0"}
+              %td{class: cell}= keyword.query
+              %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(keyword.impressions)
+              %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(keyword.broad_impressions)
+              %td{class: "#{cell} text-right tabular-nums", title: "Over #{pluralize(keyword.weeks, "week")}"}= number_with_delimiter(keyword.average.round)
+      %p{class: footnote_class}
+        Exact and broad are for the latest week Bing gives, in #{Bing::KeywordSyncService::COUNTRY.upcase} (#{Bing::KeywordSyncService::LANGUAGE});
+        broad also counts searches that contain the query.
+
+  = render layout: "shared/card", locals: {id: "query-traffic", title: "Daily traffic of top queries", icon: "chart-line"} do
+    - if traffic.empty?
+      %p{class: empty_note_class} None yet.
+    - else
+      %table{class: "min-w-full text-sm"}
+        %thead{class: table_head_class}
+          %tr
+            %th{scope: "col", class: "#{cell} text-left font-semibold"} Query
+            %th{scope: "col", class: "#{cell} text-right font-semibold"} Clicks
+            %th{scope: "col", class: "#{cell} text-right font-semibold"} Impressions
+            %th{scope: "col", class: "#{cell} text-left font-semibold"} Days
+        %tbody
+          - traffic.each do |total|
+            %tr{class: "border-b border-slate-100 last:border-b-0"}
+              %td{class: cell}= total.query
+              %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(total.clicks)
+              %td{class: "#{cell} text-right tabular-nums"}= number_with_delimiter(total.impressions)
+              %td{class: "#{cell} whitespace-nowrap text-slate-500"}= "#{l(total.from)} – #{l(total.to)}"
+      %p{class: footnote_class} Over every day Bing keeps, whatever the period above.
