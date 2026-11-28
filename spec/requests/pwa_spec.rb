@@ -10,4 +10,10 @@ RSpec.describe "Progressive web app", :signed_out, type: :request do
     expect(shortcuts.pluck("name")).to eq(["Search insights", "Content report", "Countries"])
     shortcuts.each { |shortcut| expect(Rails.application.routes.recognize_path(shortcut["url"])).to be_present }
   end
+
+  it "shows a push and opens its page when clicked" do
+    get pwa_service_worker_path
+
+    expect(response.body).to include('addEventListener("push"', 'addEventListener("notificationclick"')
+  end
 end
