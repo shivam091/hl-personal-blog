@@ -13,3 +13,27 @@ json.display "standalone"
 json.scope "/"
 json.theme_color "#ffffff"
 json.background_color "#f8fafc"
+
+# So the pages opened most are one step from the installed app's icon.
+json.shortcuts [
+  {
+    name: "Search insights",
+    description: "What readers search for and find",
+    url: search_insight_report_path
+  },
+  {
+    name: "Analytics insights",
+    description: "What Google Analytics shows of readers",
+    url: analytics_insight_report_path
+  },
+  {
+    name: "Content report",
+    description: "How each post is doing",
+    url: content_report_path
+  },
+  {
+    name: "Countries",
+    description: "Where readers come from",
+    url: country_report_path
+  }
+]
