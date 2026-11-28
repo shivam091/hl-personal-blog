@@ -135,6 +135,12 @@ Rails.application.routes.draw do
   # and resetting one deletes it.
   resources :list_layouts, only: %i[index edit update destroy], path: "settings/list-layouts", param: :list
   resources :saved_searches, only: %i[index create destroy], path: "settings/saved-searches"
+  resources :push_subscriptions, only: %i[index create update destroy], path: "settings/notifications" do
+    collection do
+      delete :unsubscribe, path: "this-device"
+      post :send_test, path: "test"
+    end
+  end
 
   root "dashboard#show"
 end

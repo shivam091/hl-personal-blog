@@ -35,6 +35,21 @@ RSpec.describe LaunchReportsJob do
     )
   end
 
+  it "pushes each report it mails to the devices that want launch reports" do
+    entry("week", published: today - 7)
+    allow(PushSubscription).to receive(:notify)
+
+    described_class.perform_now(today: today)
+
+    expect(PushSubscription).to have_received(:notify).with(
+      hash_including(
+        title: a_string_starting_with("Day 7: week"),
+        path: Rails.application.routes.url_helpers.page_view_path("/post/week"),
+        topic: "launch_report"
+      )
+    )
+  end
+
   it "gives a report whose mail failed back, so the next run tries it again" do
     entry("week", published: today - 7)
     allow(AdminMailer).to receive(:launch_report).and_raise(StandardError, "550 rejected")

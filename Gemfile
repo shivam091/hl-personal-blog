@@ -37,6 +37,9 @@ gem "faraday", "~> 2.15"
 # there is no API to read it from.
 gem "roo", "~> 4.0"
 
+# A failed sync would otherwise be seen only in the next day's digest.
+gem "web-push", "~> 3.1"
+
 # So a leaked password alone doesn't open the admin.
 gem "rotp", "~> 6.4"
 
