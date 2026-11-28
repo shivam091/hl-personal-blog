@@ -37,6 +37,9 @@ gem "faraday", "~> 2.15"
 # there is no API to read it from.
 gem "roo", "~> 4.0"
 
+# A failed sync would otherwise be seen only in the next day's digest.
+gem "web-push", "~> 3.1"
+
 group :development, :test do
   gem "rspec-rails", "~> 8.0"
   gem "database_cleaner-mongoid", "~> 2.0"

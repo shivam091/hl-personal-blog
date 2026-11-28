@@ -146,10 +146,12 @@ class SyncRequest
       error_count: result.errors.size,
       error_messages: result.errors.first(MAX_STORED_ERRORS).map(&:to_s)
     )
+    notify_failure if status == "failed"
     result
   rescue StandardError => e
     # Left running, it would read as still in progress until it went stale.
     update!(status: "failed", finished_at: Time.current, error_count: 1, error_messages: ["#{e.class}: #{e.message}"])
+    notify_failure
     raise
   end
 
@@ -209,6 +211,18 @@ class SyncRequest
   end
 
   private
+
+  # Failed only, not partial: a partial run still brought data in, and an
+  # item or two going wrong is left to the digest. Tagged by kind, so a sync
+  # failing night after night replaces its alert rather than piling them up.
+  def notify_failure
+    PushSubscription.notify(
+      title: "#{self} failed",
+      body: "#{source}: #{error_messages.first}",
+      path: Rails.application.routes.url_helpers.sync_requests_path(status: "failed"),
+      tag: "sync-#{kind}"
+    )
+  end
 
   # Same rule as the rake tasks' exit code, so a run can't pass in one and
   # fail in the other.

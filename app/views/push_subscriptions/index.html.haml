@@ -1,0 +1,60 @@
+- content_for :title, "Notifications"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Notifications
+    %p{class: subtitle_class}
+      A push to each device turned on here when a sync fails, rather than waiting for the next day's digest.
+      Syncs that finish with errors but still bring data in are left to the digest.
+  - if PushSubscription.configured? && @push_subscriptions.any?
+    = button_to send_test_push_subscriptions_path, class: outline_button_class do
+      = icon("send")
+      Send a test
+
+- if !PushSubscription.configured?
+  %div{class: "flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900", role: "alert"}
+    = icon("alert-triangle", size: 18, class: "text-amber-600")
+    %div
+      %p
+        Push needs a VAPID key pair under <code>web_push</code> in the credentials, as <code>public_key</code> and <code>private_key</code>.
+      %p{class: "mt-1"}
+        Make one with <code>bin/rails runner 'k = WebPush.generate_key; puts k.public_key, k.private_key'</code> and add it with <code>bin/rails credentials:edit</code>.
+- else
+  %section{class: "mb-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm", aria: {labelledby: "this-device"},
+    data: {controller: "push-subscription",
+      push_subscription_public_key_value: PushSubscription.public_key,
+      push_subscription_create_url_value: push_subscriptions_path,
+      push_subscription_delete_url_value: unsubscribe_push_subscriptions_path}}
+    %h2{id: "this-device", class: "font-semibold"} This device
+    %p{class: "mt-1 text-sm text-slate-600", data: {push_subscription_target: "status"}, aria: {live: "polite"}} Checking…
+    %div{class: "mt-3 #{toolbar_class}"}
+      %button{type: "button", hidden: true, class: outline_button_class,
+        data: {push_subscription_target: "subscribe", action: "push-subscription#subscribe"}}
+        = icon("bell")
+        Turn on
+      %button{type: "button", hidden: true, class: outline_button_class,
+        data: {push_subscription_target: "unsubscribe", action: "push-subscription#unsubscribe"}}
+        = icon("bell-off")
+        Turn off
+
+%section{aria: {labelledby: "devices"}}
+  %h2{id: "devices", class: "mb-3 font-semibold"} Devices
+  - if @push_subscriptions.empty?
+    %p{class: "text-sm text-slate-500"} None turned on yet.
+  - else
+    %ul{class: "divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-sm"}
+      - @push_subscriptions.each do |subscription|
+        %li{class: "flex items-center justify-between gap-3 px-4 py-3 text-sm"}
+          %div
+            %p{class: "font-medium"}= subscription.device
+            %p{class: "text-xs text-slate-500"}
+              Turned on
+              %time{datetime: subscription.created_at.iso8601}= l(subscription.created_at)
+              - if subscription.last_sent_at
+                · last sent
+                %time{datetime: subscription.last_sent_at.iso8601}= l(subscription.last_sent_at)
+          = button_to push_subscription_path(subscription), method: :delete, title: "Turn off",
+            form: {data: {turbo_confirm: "Stop sending notifications to #{subscription.device}?"}},
+            class: "inline-flex rounded-md p-1.5 text-red-600 hover:bg-red-50 hover:text-red-700",
+            aria: {label: "Turn off notifications for #{subscription.device}, turned on #{l(subscription.created_at)}"} do
+            = icon("trash")
