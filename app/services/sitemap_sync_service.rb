@@ -4,7 +4,8 @@
 # entering them by hand. Images are kept too, so each can be followed in
 # image search. Indexed status is left alone: only Google's crawl report
 # knows it. Pages missing from the sitemap are kept, since a page dropping
-# out is worth noticing rather than silently forgetting.
+# out is worth noticing rather than silently forgetting, and IndexNow is to
+# be told it went.
 class SitemapSyncService
   OPEN_TIMEOUT = 5
   READ_TIMEOUT = 20
