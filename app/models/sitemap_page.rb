@@ -14,6 +14,8 @@ class SitemapPage
 
   has_one :url_inspection, class_name: "Google::SearchConsole::UrlInspection", dependent: :destroy
   has_one :index_request, class_name: "Google::SearchConsole::IndexRequest", dependent: :destroy
+  has_one :bing_url_info, class_name: "Bing::UrlInfo", dependent: :destroy
+  has_one :index_now_page, class_name: "Bing::IndexNowPage", dependent: :destroy
 
   index({url: 1}, {unique: true})
 

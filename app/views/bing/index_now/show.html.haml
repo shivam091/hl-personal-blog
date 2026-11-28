@@ -1,0 +1,103 @@
+- content_for :title, "IndexNow"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} IndexNow
+    %p{class: subtitle_class}
+      Every page in the blog's sitemap and when IndexNow, which passes pages on to Bing, Yandex, Seznam, Naver and Yep,
+      last accepted it. Pages new, changed or removed from the sitemap since are sent each day after the sitemap sync.
+    = last_sync_status("index_now")
+  -# A dialog, so which pages go is chosen on purpose rather than with one
+  -# press. Only Cancel closes it, so a stray Escape doesn't lose a typed date.
+  %div{class: toolbar_class, data: {controller: "modal", modal_open_value: @submission.errors.any?.to_s, action: "turbo:before-cache@document->modal#close"}}
+    = columns_button(@layout)
+    %button{type: "button", data: {action: "modal#open"}, aria: {haspopup: "dialog"}, class: primary_button_class}
+      = icon("send", size: 14)
+      Send to IndexNow…
+
+    %dialog{data: {modal_target: "dialog", action: "cancel->modal#preventDismiss keydown.esc->modal#preventDismiss"}, aria: {labelledby: "index-now-title", describedby: "index-now-description"},
+      class: "m-auto w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-xl bg-white p-0 text-slate-900 shadow-2xl ring-1 ring-slate-900/5 backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm"}
+      = form_with model: @submission, url: submit_bing_index_now_path, method: :post, html: {novalidate: true} do |form|
+        %div{class: "space-y-5 p-6"}
+          %div{class: "flex gap-4"}
+            %div{class: "flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"}
+              = icon("send", size: 18)
+            %div
+              %h2{id: "index-now-title", class: "text-base font-semibold"} Send pages to IndexNow
+              %p{id: "index-now-description", class: "mt-1 text-sm text-slate-600"}
+                It runs in the background, so the list may take a moment to update. IndexNow asks for changed
+                pages only, so sending every page is best kept for when something went wrong.
+
+          - if @submission.errors.any?
+            = render "shared/error_summary", record: @submission, title: "#{pluralize(@submission.errors.count, "problem")} kept these pages from being sent"
+
+          %fieldset{class: "space-y-3"}
+            %legend{class: "sr-only"} Pages to send
+            %label{class: "flex gap-3 text-sm"}
+              = form.radio_button :pages, "waiting", class: "mt-0.5 size-4 shrink-0 accent-slate-900"
+              %span
+                %span{class: "block font-medium text-slate-900"} Waiting (#{number_with_delimiter(@waiting_count)})
+                %span{class: "block text-slate-500"} New, changed or removed since last accepted, or refused
+            %div{data: date_picker_data}
+              %label{class: "flex gap-3 text-sm"}
+                = form.radio_button :pages, "since", class: "mt-0.5 size-4 shrink-0 accent-slate-900"
+                %span
+                  %span{class: "block font-medium text-slate-900"} Changed on or after a day
+                  %span{class: "block text-slate-500"} By the sitemap's last-modified date or the day a page left it, sent again even if accepted before
+              %div{class: "mt-2 pl-7"}
+                = form.label :since, "Day", class: field_label_class
+                = form.date_field :since, class: field_input_class, max: Date.current, data: date_picker_field(:from)
+              = render "shared/date_picker", id: "index-now-calendar"
+            %label{class: "flex gap-3 text-sm"}
+              = form.radio_button :pages, "every", class: "mt-0.5 size-4 shrink-0 accent-slate-900"
+              %span
+                %span{class: "block font-medium text-slate-900"} Every page in the sitemap (#{number_with_delimiter(@page_count)})
+                %span{class: "block text-slate-500"} The whole sitemap again
+
+        %div{class: "sticky bottom-0 flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-6 py-4 sm:flex-row sm:justify-end"}
+          %button{type: "button", data: {action: "modal#close"},
+            class: "inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"}
+            = icon("x", size: 14)
+            Cancel
+          = form.button type: "submit", name: nil,
+            class: "inline-flex items-center justify-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600" do
+            = icon("send", size: 14)
+            Send
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = empty_list_state(@filtering, match: "No pages match.", none: "No pages yet. They come from the blog's sitemap, synced each day.")
+- else
+  -# Laid out like the other lists, whose rows hold forms of their own and
+  -# forms can't nest.
+  = bing_bulk_pages(submit_selected_bing_index_now_path, id: "bulk-send", button_icon: "send", label: "Send selected") do
+    - columns = @layout.visible_keys
+    = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: [@filtering, @pagination], leading: select_all_heading("pages"))) do
+      - @pages.each.with_index(@pagination.first_item) do |page, number|
+        - sent = @sent[page.id]
+        - path = IndexCoverage.path_of(page.url)
+        %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50 has-checked:bg-slate-100"}
+          = select_page_cell(page.id, page.url, form: "bulk-send")
+          = layout_row_number(@layout, number)
+          - columns.each do |column|
+            - case column
+            - when "url"
+              %td{class: "max-w-sm px-3 py-2"}
+                %span{class: "flex min-w-0 items-center gap-1.5"}
+                  = blog_page_link(path || page.url, (page_view_path(path) if @viewed_paths.include?(path)), live: page.url, truncate: true)
+                  = bing_index_link(page.url, label: "Check #{path || page.url} in Bing's index")
+            - when "status"
+              %td{class: "px-3 py-2 whitespace-nowrap"}
+                = index_now_badge(Bing::IndexNowPage.state(page, sent), sent&.error)
+                - if sent&.error.present?
+                  = bing_error_line(sent.error)
+            - when "last_modified_at"
+              %td{class: muted_cell_class}= time_or_dash(page.last_modified_at)
+            - when "submitted_at"
+              %td{class: muted_cell_class}= time_or_dash(sent&.submitted_at)
+
+  = pagination_nav @pagination, keep: [@filtering, @sorting]
+
+= turbo_frame_tag "modal"

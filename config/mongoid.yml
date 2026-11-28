@@ -10,7 +10,7 @@
 # mongodb.mixpanel; the blog's is mongodb.blog), keeping them from crowding
 # the live database out of the free tier's storage. Google's figures are
 # this app's own copies too and the next largest, so they have one as well
-# (mongodb.google).
+# (mongodb.google), and Bing's have one of their own (mongodb.bing).
 #
 # Development uses a local mongod filled by bin/copy-db-to-dev, so changes
 # can be tried against real data without touching what the frontend serves.
@@ -20,6 +20,7 @@
 <% blog = mongodb[:blog] || {} %>
 <% mixpanel = mongodb[:mixpanel] || {} %>
 <% google = mongodb[:google] || {} %>
+<% bing = mongodb[:bing] || {} %>
 
 # Atlas users live in the admin database. Atlas publishes authSource=admin in
 # the cluster's DNS TXT record, but when that lookup fails the driver falls
@@ -44,6 +45,12 @@ _atlas_clients: &atlas_clients
       database: <%= google[:database] || "google" %>
       auth_source: <%= google[:auth_source] || "admin" %>
       max_pool_size: <%= google[:max_pool_size] || 10 %>
+  bing:
+    uri: <%= bing[:uri] %>
+    options:
+      database: <%= bing[:database] || "bing" %>
+      auth_source: <%= bing[:auth_source] || "admin" %>
+      max_pool_size: <%= bing[:max_pool_size] || 10 %>
 
 development:
   clients:
@@ -62,6 +69,11 @@ development:
       options:
         database: <%= google[:database] || "personal-blog-google-dev" %>
         max_pool_size: <%= google[:max_pool_size] || 10 %>
+    bing:
+      uri: <%= bing[:uri] || "mongodb://localhost:27017" %>
+      options:
+        database: <%= bing[:database] || "personal-blog-bing-dev" %>
+        max_pool_size: <%= bing[:max_pool_size] || 10 %>
   options:
     log_level: :info
     raise_not_found_error: true
@@ -81,10 +93,11 @@ test:
           mode: :primary
         max_pool_size: 1
     # The same database, so DatabaseCleaner, which only knows the default
-    # client, still empties Mixpanel's and Google's collections between
-    # examples.
+    # client, still empties Mixpanel's, Google's and Bing's collections
+    # between examples.
     mixpanel: *test_client
     google: *test_client
+    bing: *test_client
   options:
     raise_not_found_error: true
     # Times come back in the app time zone (IST); MongoDB still stores UTC.
