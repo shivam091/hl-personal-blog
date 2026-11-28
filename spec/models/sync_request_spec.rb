@@ -99,6 +99,49 @@ RSpec.describe SyncRequest do
     expect(described_class.latest("posts").status).to eq("failed")
   end
 
+  describe "notifications" do
+    before { allow(PushSubscription).to receive(:notify) }
+
+    it "pushes a failed sync under its topic, tagged by kind, with its first error" do
+      described_class.track("posts") { result(errors: ["unreachable", "also bad"]) }
+
+      expect(PushSubscription).to have_received(:notify).with(
+        title: "Blog posts sync failed",
+        body: "Blog feed: unreachable",
+        path: "/sync-requests?status=failed",
+        tag: "sync-posts",
+        topic: "sync_failed"
+      )
+    end
+
+    it "pushes a sync that raised, and still lets the error through" do
+      expect { described_class.track("pages") { raise ArgumentError, "boom" } }.to raise_error(ArgumentError)
+
+      expect(PushSubscription).to have_received(:notify).with(hash_including(
+        body: "Blog sitemap: ArgumentError: boom",
+        topic: "sync_failed"
+      ))
+    end
+
+    it "pushes a pass and a partial run under topics of their own, for the devices that want them" do
+      described_class.track("posts") { result(created: 2, updated: 1) }
+      described_class.track("posts") { result(created: 1, errors: ["one bad post"]) }
+
+      expect(PushSubscription).to have_received(:notify).with(
+        title: "Blog posts sync succeeded",
+        body: "Blog feed: 2 new, 1 updated",
+        path: "/sync-requests?status=succeeded",
+        tag: "sync-posts",
+        topic: "sync_succeeded"
+      )
+      expect(PushSubscription).to have_received(:notify).with(hash_including(
+        title: "Blog posts sync finished with errors",
+        body: "Blog feed: one bad post",
+        topic: "sync_partial"
+      ))
+    end
+  end
+
   it "only accepts registered kinds, triggers and statuses" do
     expect(described_class.new(kind: "nope")).not_to be_valid
     expect(described_class.new(kind: "posts", trigger: "nope")).not_to be_valid

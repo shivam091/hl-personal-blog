@@ -1,0 +1,91 @@
+- content_for :title, "Notifications"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Notifications
+    %p{class: subtitle_class}
+      A push to each device turned on here, as things happen rather than in the next mail.
+      Each device gets only what is ticked for it below.
+  - if PushSubscription.configured? && @push_subscriptions.any?
+    = button_to send_test_push_subscriptions_path, class: outline_button_class do
+      = icon("send")
+      Send a test
+
+- if !PushSubscription.configured?
+  %div{class: "flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900", role: "alert"}
+    = icon("alert-triangle", size: 18, class: "text-amber-600")
+    %div
+      %p
+        Push needs a VAPID key pair under <code>web_push</code> in the credentials,
+        as <code>public_key</code> and <code>private_key</code>.
+      %p{class: "mt-1"}
+        Make one with <code>bin/rails runner 'k = WebPush.generate_key; puts k.public_key,
+        k.private_key'</code> and add it with <code>bin/rails credentials:edit</code>.
+- else
+  %section{class: "mb-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm", aria: {labelledby: "this-device"},
+    data: {
+      controller: "push-subscription",
+      push_subscription_public_key_value: PushSubscription.public_key,
+      push_subscription_create_url_value: push_subscriptions_path,
+      push_subscription_delete_url_value: unsubscribe_push_subscriptions_path
+    }}
+    %h2{id: "this-device", class: "font-semibold"} This device
+    %p{class: "mt-1 text-sm text-slate-600", data: {push_subscription_target: "status"}, aria: {live: "polite"}}
+      Checking…
+    %div{class: "mt-3 #{toolbar_class}"}
+      %button{type: "button", hidden: true, class: outline_button_class,
+        data: {push_subscription_target: "subscribe", action: "push-subscription#subscribe"}}
+        = icon("bell")
+        Turn on
+      %button{type: "button", hidden: true, class: outline_button_class,
+        data: {push_subscription_target: "unsubscribe", action: "push-subscription#unsubscribe"}}
+        = icon("bell-off")
+        Turn off
+
+%section{aria: {labelledby: "devices"}}
+  %h2{id: "devices", class: "mb-3 font-semibold"} Devices
+  - if @push_subscriptions.empty?
+    %p{class: "text-sm text-slate-500"} None turned on yet.
+  - else
+    %ul{class: "divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-sm"}
+      - @push_subscriptions.each do |subscription|
+        %li{class: "px-4 py-3 text-sm"}
+          %div{class: "flex items-center justify-between gap-3"}
+            %div
+              %p{class: "flex items-center gap-2 font-medium"}
+                = subscription.label
+                %span{hidden: true, data: {this_device: subscription.endpoint_digest}, class: "rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700"}
+                  This device
+              %p{class: "text-xs text-slate-500"}
+                - if subscription.name.present?
+                  #{subscription.device} ·
+                Turned on
+                %time{datetime: subscription.created_at.iso8601}
+                  = l(subscription.created_at)
+                - if subscription.last_sent_at
+                  · last sent
+                  %time{datetime: subscription.last_sent_at.iso8601}= l(subscription.last_sent_at)
+            = button_to push_subscription_path(subscription), method: :delete, title: "Turn off",
+              form: {data: {turbo_confirm: "Stop sending notifications to #{subscription.label}?"}},
+              class: "inline-flex rounded-md p-1.5 text-red-600 hover:bg-red-50 hover:text-red-700",
+              aria: {label: "Turn off notifications for #{subscription.label}, turned on #{l(subscription.created_at)}"} do
+              = icon("trash")
+          -# Every device's form has the same fields, so without its own namespace
+          -# each label points at the first device's box.
+          = form_with model: subscription, method: :patch, namespace: dom_id(subscription), class: "mt-3" do |form|
+            %div{class: "mb-3 max-w-xs"}
+              = form.label :name, "Name", class: "block text-xs font-medium text-slate-600"
+              = form.text_field :name, placeholder: subscription.device, maxlength: 60,
+                class: "mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm"
+            %fieldset
+              %legend{class: "sr-only"} What #{subscription.label} gets
+              %div{class: "grid gap-2 sm:grid-cols-2"}
+                = form.collection_check_boxes :topics, PushSubscription::TOPICS.to_a, :first, ->(pair) { pair.last.label } do |box|
+                  %div{class: "flex items-start gap-2"}
+                    = box.check_box class: "mt-0.5 size-4 rounded border-slate-300 accent-slate-900"
+                    = box.label do
+                      %span{class: "font-medium text-slate-700"}= box.text
+                      %span{class: "block text-xs text-slate-500"}= PushSubscription::TOPICS.fetch(box.value).hint
+            = form.button class: "mt-3 #{outline_button_class}" do
+              = icon("check")
+              Save
