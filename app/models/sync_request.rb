@@ -66,6 +66,11 @@ class SyncRequest
   IN_PROGRESS = %w[queued running].freeze
   # A sync with some errors still brought data in, so it counts as a sync.
   COMPLETED = %w[succeeded partial].freeze
+  PUSH_TITLES = {
+    "succeeded" => "succeeded",
+    "partial" => "finished with errors",
+    "failed" => "failed"
+  }.freeze
   # A run can fail item by item; the first few errors say what went wrong
   # without bloating the document.
   MAX_STORED_ERRORS = 20
@@ -137,10 +142,12 @@ class SyncRequest
       error_count: result.errors.size,
       error_messages: result.errors.first(MAX_STORED_ERRORS).map(&:to_s)
     )
+    notify_result
     result
   rescue StandardError => e
     # Left running, it would read as still in progress until it went stale.
     update!(status: "failed", finished_at: Time.current, error_count: 1, error_messages: ["#{e.class}: #{e.message}"])
+    notify_result
     raise
   end
 
@@ -200,6 +207,24 @@ class SyncRequest
   end
 
   private
+
+  # Every outcome, since which ones are worth a push is each device's choice.
+  # Tagged by kind, so a sync's latest result replaces its last alert rather
+  # than piling them up, and a pass clears the failure before it.
+  def notify_result
+    body = if error_messages.present?
+      "#{source}: #{error_messages.first}"
+    else
+      "#{source}: #{created_count} new, #{updated_count} updated"
+    end
+    PushSubscription.notify(
+      title: "#{self} #{PUSH_TITLES.fetch(status)}",
+      body: body,
+      path: Rails.application.routes.url_helpers.sync_requests_path(status: status),
+      tag: "sync-#{kind}",
+      topic: "sync_#{status}"
+    )
+  end
 
   # Same rule as the rake tasks' exit code, so a run can't pass in one and
   # fail in the other.

@@ -10,5 +10,12 @@ namespace :sync_requests do
 
     message = SyncMailer.daily_digest.message
     puts "Sync digest sent to #{Array(message.to).join(", ")}: #{message.subject}"
+    PushSubscription.notify(
+      title: "Sync digest",
+      body: message.subject.delete_prefix("Sync digest: ").upcase_first,
+      path: Rails.application.routes.url_helpers.sync_requests_path,
+      tag: "sync-digest",
+      topic: "sync_digest"
+    )
   end
 end
