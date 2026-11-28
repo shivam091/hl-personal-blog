@@ -18,6 +18,17 @@ namespace :admin_mail do
 
     message = AdminMailer.attention(anomalies).message
     puts "Sent to #{Array(message.to).join(", ")}: #{message.subject}"
+    flags = anomalies.flags
+    routes = Rails.application.routes.url_helpers
+    # Several open the dashboard, since it's the one page that lists them all.
+    path = flags.one? && flags.first.path ? routes.public_send(*flags.first.path) : routes.root_path
+    PushSubscription.notify(
+      title: message.subject,
+      body: flags.one? ? flags.first.detail : flags.map(&:title).join(", "),
+      path: path,
+      tag: "attention",
+      topic: "attention"
+    )
   end
 
   desc "Mail credentials mailer.notify_to a reminder to review the monitoring data before it is cleared"
@@ -26,5 +37,12 @@ namespace :admin_mail do
 
     message = AdminMailer.monitoring_review.message
     puts "Sent to #{Array(message.to).join(", ")}: #{message.subject}"
+    PushSubscription.notify(
+      title: "Review the monitoring data",
+      body: "Request logs and external calls are cleared on Monday.",
+      path: Rails.application.routes.url_helpers.request_report_path,
+      tag: "monitoring-review",
+      topic: "monitoring_review"
+    )
   end
 end
