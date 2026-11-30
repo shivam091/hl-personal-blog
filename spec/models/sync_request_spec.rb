@@ -98,6 +98,15 @@ RSpec.describe SyncRequest do
     expect([fresh, old, done].map(&:in_progress?)).to eq([true, false, false])
   end
 
+  it "gives a run over many pages longer before it reads as stalled" do
+    stub_const("SyncRequest::STALE_AFTER_PER_PAGE", {"posts" => 45.seconds}.freeze)
+    whole_blog, batch = travel_to(2.hours.ago) do
+      [500, 30].map { |limit| described_class.create!(kind: "posts", status: "running", limit: limit) }
+    end
+
+    expect([whole_blog, batch].map(&:display_status)).to eq(%w[running stalled])
+  end
+
   it "dates a page's data from the last sync that brought any in" do
     travel_to(2.days.ago) { described_class.track("posts") { result(created: 1) } }
     travel_to(1.day.ago) { described_class.track("posts") { result(created: 1, errors: ["one bad"]) } }
