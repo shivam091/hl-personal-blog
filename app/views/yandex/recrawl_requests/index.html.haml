@@ -1,0 +1,75 @@
+- content_for :title, "Yandex re-crawl requests"
+- input_class = "block w-full rounded-md border border-slate-300 px-3 py-2 font-mono text-sm shadow-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Re-crawl requests
+    %p{class: subtitle_class}
+      Asks Yandex to crawl pages again, and shows what came of it. IndexNow already tells Yandex of every change each day, so
+      this is for a page that can't wait.
+    = last_sync_status("yandex_recrawls")
+  %div{class: toolbar_class}
+    = columns_button(@layout)
+    = link_to list_url(@filtering, @sorting, format: :csv), class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+    = button_to sync_yandex_recrawl_requests_path, form_class: "inline-flex", class: primary_button_class, title: "Asks Yandex what came of each request" do
+      = icon("refresh", size: 14)
+      Sync
+
+%section{class: "mb-6 grid gap-4 lg:grid-cols-3"}
+  %div{class: "rounded-lg border border-slate-200 bg-white p-4 shadow-sm"}
+    %h2{class: "text-sm font-semibold text-slate-900"} Quota left today
+    - if @quota.error
+      %p{class: "mt-2 text-sm text-red-700"}= @quota.error
+    - else
+      %p{class: "mt-2 text-sm text-slate-500"}
+        %span{class: "text-2xl font-semibold tabular-nums text-slate-900"}= number_with_delimiter(@quota.left)
+        of #{number_with_delimiter(@quota.daily)}
+    %p{class: "mt-3 text-xs text-slate-500"}
+      Waiting: #{number_with_delimiter(@waiting_count)} #{"page".pluralize(@waiting_count)} changed since Yandex last crawled them or was asked to, or never crawled.
+
+  = form_with model: @url_list, scope: :yandex_url_list, url: yandex_recrawl_requests_path, method: :post, html: {novalidate: true},
+    class: "rounded-lg border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2" do |form|
+    - if @url_list.errors.any?
+      = render "shared/error_summary", record: @url_list, title: "#{pluralize(@url_list.errors.count, "problem")} kept these URLs from being sent"
+    %div{class: "mb-1 flex items-center justify-between gap-3"}
+      = form.label :urls, "URLs, one a line", class: "block text-sm font-medium text-slate-700"
+      = link_to yandex_recrawl_requests_path(fill: "waiting"), class: "text-xs font-medium text-slate-600 hover:text-slate-900 hover:underline" do
+        Fill in the waiting pages
+    = form.text_area :urls, rows: 6, class: input_class, placeholder: "#{Blog.url}/post/…", spellcheck: false
+    %div{class: "mt-3 flex items-center justify-between gap-3"}
+      %p{class: "text-xs text-slate-500"} Only as many as today's quota allows are sent; the rest are counted in the sync's result.
+      = form.button type: "submit", name: nil, class: primary_button_class do
+        = icon("send", size: 14)
+        Ask Yandex
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = empty_list_state(@filtering, match: "No requests match.", none: "Nothing asked for yet.")
+- else
+  - columns = @layout.visible_keys
+  = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: [@filtering, @pagination])) do
+    - @requests.each.with_index(@pagination.first_item) do |request, number|
+      %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - case column
+          - when "url"
+            %td{class: "max-w-sm px-3 py-2"}
+              %span{class: "flex min-w-0 items-center gap-1.5"}
+                = blog_page_link(IndexCoverage.path_of(request.url) || request.url, nil, live: request.url, truncate: true)
+                = yandex_index_link(request.url)
+          - when "state"
+            %td{class: "px-3 py-2 whitespace-nowrap"}
+              = yandex_recrawl_badge(request)
+              - if request.error
+                = bing_error_line(request.error)
+          - when "requested_at"
+            %td{class: muted_cell_class}= time_or_dash(request.requested_at)
+
+  = pagination_nav @pagination, keep: [@filtering, @sorting]
+
+= turbo_frame_tag "modal"

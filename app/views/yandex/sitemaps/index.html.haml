@@ -1,0 +1,52 @@
+- content_for :title, "Yandex sitemaps"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Sitemaps
+    %p{class: subtitle_class} Each sitemap as Yandex last read it. Yandex reads them again by itself, so submit only a change that shouldn't wait.
+    = last_sync_status("yandex_sitemaps")
+  %div{class: toolbar_class}
+    = columns_button(@layout)
+    = link_to list_url(@filtering, format: :csv), class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+    = button_to sync_yandex_sitemaps_path, form_class: "inline-flex", class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync sitemaps
+    = button_to submit_yandex_sitemaps_path, form_class: "inline-flex", class: primary_button_class,
+      title: "Adds the blog's sitemap, or asks for a priority re-crawl when Yandex already has it" do
+      = icon("send", size: 14)
+      Submit sitemap
+
+- if @own
+  = render "shared/period_notes", notes: yandex_sitemap_notes(@own, @changed)
+
+= search_panel @filtering
+= filter_tabs @filtering, counts: @tab_counts
+
+- if @sitemaps.empty?
+  = empty_list_state(@filtering, match: "No sitemaps match.", none: "No sitemaps yet. Sync to fetch them from Yandex, or submit the blog's.")
+- else
+  - columns = @layout.visible_keys
+  = list_table(@layout, heads: layout_heads(@layout, nil, keep: [])) do
+    - @sitemaps.each.with_index(1) do |sitemap, number|
+      %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - case column
+          - when "url"
+            %td{class: "px-3 py-2 whitespace-nowrap"}= blog_page_link(sitemap.url, nil)
+          - when "sources"
+            %td{class: "px-3 py-2 whitespace-nowrap text-slate-500"}= sitemap.source_labels.join(", ").presence || "—"
+          - when "added_at"
+            %td{class: muted_cell_class}= time_or_dash(sitemap.added_at)
+          - when "last_crawled_at"
+            %td{class: muted_cell_class}= sitemap.last_crawled_at ? time_or_dash(sitemap.last_crawled_at) : "Not read yet"
+          - when "url_count"
+            %td{class: "px-3 py-2 text-right tabular-nums"}= sitemap.url_count ? number_with_delimiter(sitemap.url_count) : "—"
+          - when "error_count"
+            %td{class: ["px-3 py-2 text-right tabular-nums", ("font-medium text-red-700" if sitemap.error_count.to_i.positive?)]}= sitemap.error_count ? number_with_delimiter(sitemap.error_count) : "—"
+          - when "recrawl_requested_at"
+            %td{class: muted_cell_class}= time_or_dash(sitemap.recrawl_requested_at)
+
+= turbo_frame_tag "modal"
