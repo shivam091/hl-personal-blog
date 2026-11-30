@@ -21,6 +21,16 @@ module GoogleApiHelpers
     Google::ApiClient.new(scope: scope, client_email: client_email, private_key: private_key,
       cache: ActiveSupport::Cache::MemoryStore.new, connection: connection, **options)
   end
+
+  # Flat-encoded, as the real one is, so a repeated parameter reaches the
+  # stub as Google would see it.
+  def google_key_client(api_key: "test-key")
+    connection = Faraday.new(request: {params_encoder: Faraday::FlatParamsEncoder}) do |faraday|
+      faraday.response :raise_error
+      faraday.adapter :test, google_stubs
+    end
+    Google::KeyClient.new(api_key: api_key, connection: connection)
+  end
 end
 
 RSpec.configure { |config| config.include GoogleApiHelpers }
