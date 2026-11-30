@@ -1,0 +1,109 @@
+# encoding: UTF-8
+
+module Yandex
+  class SiteHealthSyncService
+    DAYS = 90
+    # Yandex gives the quality index for the past year.
+    QUALITY_DAYS = 365
+    # The most Yandex gives at a time, and plenty of examples to look through.
+    MAX_LINKS = 100
+    CODES = {"HTTP_2XX" => :code_2xx, "HTTP_3XX" => :code_3xx, "HTTP_4XX" => :code_4xx, "HTTP_5XX" => :code_5xx, "OTHER" => :other_codes}.freeze
+    EVENTS = {"APPEARED_IN_SEARCH" => :appeared, "REMOVED_FROM_SEARCH" => :removed}.freeze
+
+    class << self
+      def call(...)
+        new(...).call
+      end
+    end
+
+    def initialize(options = {})
+      options.assert_valid_keys(:client, :today)
+      @client = options.fetch(:client) { ApiClient.new }
+      @today = options.fetch(:today) { Date.current }
+    end
+
+    def call
+      result = SyncResult.empty
+      problem = @client.setup_problem
+      return result.tap { result.errors << problem } if problem
+
+      synced = SyncLock.hold("yandex/site_health") do
+        @days = Hash.new { |days, date| days[date] = {date: date} }
+        attempt("pages in search", result) { add(:in_search, @client.get("search-urls/in-search/history", **range)["history"]) }
+        attempt("search events", result) { add_all(EVENTS, @client.get("search-urls/events/history", **range)) }
+        attempt("crawling", result) { add_all(CODES, @client.get("indexing/history", **range)) }
+        attempt("quality index", result) { add(:quality_index, @client.get("sqi-history", **range(QUALITY_DAYS))["points"]) }
+        attempt("external links", result) do
+          add_all({"LINKS_TOTAL_COUNT" => :external_links}, @client.get("links/external/history", indicator: "LINKS_TOTAL_COUNT"))
+        end
+        attempt("summary", result) { add_summary(@client.get("summary")) }
+        HealthDay.sync(@days.values, result)
+        attempt("problems", result) { sync_problems(result) }
+        attempt("backlinks", result) { sync_backlinks(result) }
+      end
+      result.errors << "Yandex site health: another sync is already running, so this one was skipped" unless synced
+      # A new site has no data under most of these; one line says it.
+      result.errors.uniq! { |error| error.sub(/\AYandex [a-z ]+: /, "") }
+      result
+    end
+
+    private
+
+    # One refused figure shouldn't cost the others.
+    def attempt(name, result)
+      yield
+    rescue ApiClient::Error => e
+      result.errors << "Yandex #{name}: #{e.message}"
+    end
+
+    def range(days = DAYS)
+      {date_from: (@today - days).iso8601, date_to: @today.iso8601}
+    end
+
+    def add(field, points)
+      Array(points).each do |point|
+        date = ApiClient.parse_date(point["date"])
+        @days[date][field] = point["value"].to_i if date && point["value"]
+      end
+    end
+
+    def add_all(fields, answer)
+      fields.each { |indicator, field| add(field, answer.dig("indicators", indicator)) }
+    end
+
+    # Dated today, as Yandex gives it only as it stands.
+    def add_summary(summary)
+      figures = {in_search: "searchable_pages_count", excluded_pages: "excluded_pages_count", quality_index: "sqi"}
+        .transform_values { |name| summary[name]&.to_i }.compact
+      @days[@today].merge!(figures) if figures.any?
+    end
+
+    def sync_problems(result)
+      problems = @client.get("diagnostics")["problems"] || {}
+      problems.each do |code, problem|
+        save(SiteProblem.find_or_initialize_by(code: code), result, severity: problem["severity"], state: problem["state"],
+          changed_at: ApiClient.parse_time(problem["last_state_update"])&.floor(3))
+      end
+      SiteProblem.where(:code.nin => problems.keys).delete_all if problems.any?
+    end
+
+    # Links Yandex no longer lists go, except when it lists none at all,
+    # which a new site or a hiccup answers too.
+    def sync_backlinks(result)
+      kept = Array(@client.get("links/external/samples", limit: MAX_LINKS)["links"]).map do |link|
+        found = Backlink.find_or_initialize_by(source_url: link["source_url"], destination_url: link["destination_url"])
+        save(found, result, discovered_on: ApiClient.parse_date(link["discovery_date"]), last_crawled_on: ApiClient.parse_date(link["source_last_access_date"]))
+        found.id
+      end
+      Backlink.where(:_id.nin => kept).delete_all if kept.any?
+    end
+
+    def save(record, result, attributes)
+      record.assign_attributes(attributes)
+      return result.unchanged += 1 unless record.new_record? || record.changed?
+
+      outcome = record.new_record? ? :created : :updated
+      record.save ? result[outcome] += 1 : result.errors << "#{record.class.model_name.human}: #{record.errors.full_messages.to_sentence}"
+    end
+  end
+end

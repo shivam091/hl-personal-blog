@@ -1,0 +1,7 @@
+- content_for :title, "Yandex search performance"
+
+= render "google/shared/report", title: "Search performance",
+  description: "Clicks and impressions in Yandex, as Yandex Webmaster counts them.",
+  source: "Yandex",
+  sync: button_to(url_for(action: :sync, breakdown: @breakdown.key), form_class: "inline-flex", class: primary_button_class,
+    title: "Every sync copies all the days Yandex still gives, so there are no dates to choose") { safe_join([icon("refresh", size: 14), "Sync"]) }
