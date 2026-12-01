@@ -1,0 +1,65 @@
+- content_for :title, "Yandex older data"
+- input_class = "block w-full rounded-md border border-slate-300 px-3 py-2 font-mono text-sm shadow-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Older data
+    %p{class: subtitle_class}
+      Yandex's usual reports give pages and queries for two weeks. Its extended export goes back #{Yandex::HistoryExport::REACH} days, for the pages it's asked about.
+      Each sync asks by itself for the days from #{l(Yandex::HistorySyncService::LIVE_SINCE)} to the first day synced, for every page Yandex has shown.
+    = last_sync_status("yandex_history")
+  %div{class: toolbar_class}
+    = button_to sync_yandex_history_exports_path, form_class: "inline-flex", class: primary_button_class, title: "Collects the exports that are ready" do
+      = icon("refresh", size: 14)
+      Sync
+
+%section{class: "mb-6 grid gap-4 lg:grid-cols-3"}
+  %div{class: "rounded-lg border border-slate-200 bg-white p-4 shadow-sm"}
+    %h2{class: "text-sm font-semibold text-slate-900"} Free requests left today
+    - if @quota.error
+      %p{class: "mt-2 text-sm text-red-700"}= @quota.error
+    - else
+      %p{class: "mt-2 text-sm text-slate-500"}
+        %span{class: "text-2xl font-semibold tabular-nums text-slate-900"}= number_with_delimiter(@quota.left)
+        of #{Yandex::HistoryRequestService::FREE_A_DAY}
+    %p{class: "mt-3 text-xs text-slate-500"} One page for one day takes one request. They start again at midnight in Moscow. Paid requests are never used.
+
+  = form_with model: @range, scope: :yandex_history_range, url: yandex_history_exports_path, method: :post, html: {novalidate: true},
+    class: "rounded-lg border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2" do |form|
+    - if @range.errors.any?
+      = render "shared/error_summary", record: @range, title: "#{pluralize(@range.errors.count, "problem")} kept this from being asked for"
+    %div{class: "mb-3 grid gap-4 sm:grid-cols-2", data: date_picker_data}
+      %div
+        = form.label :from, class: field_label_class
+        = form.date_field :from, class: field_input_class, min: Date.current - Yandex::HistoryExport::REACH, max: Yandex::HistoryExport.newest_day, data: date_picker_field(:from)
+      %div
+        = form.label :to, class: field_label_class
+        = form.date_field :to, class: field_input_class, min: Date.current - Yandex::HistoryExport::REACH, max: Yandex::HistoryExport.newest_day, data: date_picker_field(:to)
+      = render "shared/date_picker", id: "yandex-history-calendar"
+    %div{class: "mb-1 flex items-center justify-between gap-3"}
+      = form.label :pages, "Pages, one a line", class: "block text-sm font-medium text-slate-700"
+      = link_to yandex_history_exports_path(fill: "shown"), class: "text-xs font-medium text-slate-600 hover:text-slate-900 hover:underline" do
+        Fill in the pages Yandex has shown
+    = form.text_area :pages, rows: 5, class: input_class, placeholder: "/post/…", spellcheck: false
+    %div{class: "mt-3 flex items-center justify-between gap-3"}
+      %p{class: "text-xs text-slate-500"} Figures go into Search performance's pages and queries. Days the usual sync already brought stay as they are, and a query's older figures cover only the pages asked about.
+      = form.button type: "submit", name: nil, class: primary_button_class do
+        = icon("send", size: 14)
+        Ask Yandex
+
+- if @exports.empty?
+  = render "shared/empty_state", icon: "inbox", message: "Nothing asked for yet."
+- else
+  = render layout: "shared/card", locals: {id: "history-exports", title: "Exports", icon: "history"} do
+    = report_table([report_th("Days"), report_th("Pages"), report_th("State"), report_th("Rows"), report_th("Asked for")]) do
+      - @exports.each do |export|
+        %tr{class: table_row_class}
+          %td{class: name_cell_class} #{l(export.from)} – #{l(export.to)}
+          %td{class: name_cell_class, title: export.paths.join("\n")}= export.paths.one? ? export.paths.first : pluralize(export.paths.size, "page")
+          %td{class: name_cell_class}
+            = yandex_history_badge(export)
+            - if export.error
+              %p{class: "mt-1 text-xs text-red-700"}= export.error
+          %td{class: cell_class}= export.row_count ? number_with_delimiter(export.row_count) : "—"
+          %td{class: muted_cell_class}= time_or_dash(export.requested_at)
+    %p{class: footnote_class} An export with no rows means Yandex didn't show those pages on those days.

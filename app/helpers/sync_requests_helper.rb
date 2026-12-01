@@ -28,6 +28,8 @@ module SyncRequestsHelper
       "Next #{pluralize(sync_request.limit, "page")}"
     elsif sync_request.kind == "url_inspections"
       "New entries not indexed yet"
+    elsif sync_request.kind == "yandex_history"
+      "Exports ready to collect, and the days still missing"
     elsif sync_request.kind == "index_now" && sync_request.from_date
       "Pages changed since #{l(sync_request.from_date)}"
     elsif sync_request.kind.end_with?("sitemap_submission")
