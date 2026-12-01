@@ -26,7 +26,7 @@
 
 - kept = [@chart&.plotting, @trend&.selection, @row_filter]
 = render "shared/period", period: @period, keep: [@filtering, @sorting, @pagination, *kept]
-= render "shared/period_notes", notes: [@breakdown.caution]
+= render "shared/period_notes", notes: [@breakdown.caution, *local_assigns[:notes]]
 = search_panel @filtering, keep: [@period, @sorting, @pagination, *kept]
 = filter_tabs(@filtering, counts: @tab_counts, keep: [@period, @sorting, @pagination, *kept]) if @filtering.tabs
 
