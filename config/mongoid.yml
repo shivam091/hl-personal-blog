@@ -10,7 +10,8 @@
 # mongodb.mixpanel; the blog's is mongodb.blog), keeping them from crowding
 # the live database out of the free tier's storage. Google's figures are
 # this app's own copies too and the next largest, so they have one as well
-# (mongodb.google), and Bing's have one of their own (mongodb.bing).
+# (mongodb.google), and Bing's and Yandex's have one each (mongodb.bing and
+# mongodb.yandex).
 #
 # Development uses a local mongod filled by bin/copy-db-to-dev, so changes
 # can be tried against real data without touching what the frontend serves.
@@ -19,7 +20,7 @@
 <% mongodb = Rails.application.credentials.mongodb || {} %>
 <% databases = {
   default: [mongodb[:blog] || {}, "personal-blog", "personal-blog-dev"],
-  **%i[mixpanel google bing].to_h { |name| [name, [mongodb[name] || {}, name.to_s, "personal-blog-#{name}-dev"]] }
+  **%i[mixpanel google bing yandex].to_h { |name| [name, [mongodb[name] || {}, name.to_s, "personal-blog-#{name}-dev"]] }
 } %>
 
 # Atlas users live in the admin database. Atlas publishes authSource=admin in
@@ -64,11 +65,12 @@ test:
           mode: :primary
         max_pool_size: 1
     # The same database, so DatabaseCleaner, which only knows the default
-    # client, still empties Mixpanel's, Google's and Bing's collections
+    # client, still empties the other sources' collections
     # between examples.
     mixpanel: *test_client
     google: *test_client
     bing: *test_client
+    yandex: *test_client
   options:
     raise_not_found_error: true
     # Times come back in the app time zone (IST); MongoDB still stores UTC.

@@ -134,6 +134,28 @@ Rails.application.routes.draw do
     end
   end
 
+  namespace :yandex do
+    get "performance", to: "performance#index", defaults: {breakdown: "pages"}, as: :performance
+    get "performance/:breakdown", to: "performance#index", as: :performance_breakdown
+    post "performance/:breakdown/sync", to: "performance#sync", as: :performance_sync
+    resources :url_statuses, only: :index, path: "url-status" do
+      post :sync, on: :collection
+    end
+    resource :site_health, only: :show, path: "site-health", controller: "site_health" do
+      post :sync
+    end
+    resources :history_exports, only: %i[index create], path: "older-data" do
+      post :sync, on: :collection
+    end
+    resources :recrawl_requests, only: %i[index create], path: "recrawl-requests" do
+      post :sync, on: :collection
+    end
+    resources :sitemaps, only: :index do
+      post :sync, on: :collection
+      post :submit, on: :collection
+    end
+  end
+
   resources :request_logs, only: %i[index show destroy], path: "request-logs" do
     collection do
       post :clear

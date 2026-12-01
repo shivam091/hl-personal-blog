@@ -21,7 +21,7 @@ cd "$(dirname "$0")/.."
 
 if [[ -z "$archive" ]]; then
   # The blog's, since a dump writes every database's and the last written would win.
-  archive="$(ls -t tmp/dumps/*.archive.gz 2>/dev/null | grep -Ev -- '-(mixpanel|google|bing)\.archive\.gz$' | head -n 1 || true)"
+  archive="$(ls -t tmp/dumps/*.archive.gz 2>/dev/null | grep -Ev -- '-(mixpanel|google|bing|yandex)\.archive\.gz$' | head -n 1 || true)"
   [[ -n "$archive" ]] || { echo "No dump of the blog in tmp/dumps/; run bin/dump-db or pass an archive." >&2; exit 1; }
 fi
 [[ -f "$archive" ]] || { echo "No such archive: $archive" >&2; exit 1; }
@@ -35,6 +35,8 @@ elif [[ "$(basename "$archive")" == *-google.archive.gz ]]; then
   label=google client=google uri_override="${GOOGLE_URI:-}"
 elif [[ "$(basename "$archive")" == *-bing.archive.gz ]]; then
   label=bing client=bing uri_override="${BING_URI:-}"
+elif [[ "$(basename "$archive")" == *-yandex.archive.gz ]]; then
+  label=yandex client=yandex uri_override="${YANDEX_URI:-}"
 else
   label=blog client=default uri_override="${BLOG_URI:-${MONGODB_URI:-}}"
 fi
