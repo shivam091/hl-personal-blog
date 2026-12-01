@@ -69,7 +69,19 @@ class SyncRequest
     Kind.new(key: "mixpanel_annotations", section: "Mixpanel annotations", source: "Mixpanel", page: :mixpanel_overview_path,
       enqueue: ->(request) { Mixpanel::AnnotationJob.perform_later(request_id: request.id.to_s) }),
     Kind.new(key: "recaptcha_metrics", section: "reCAPTCHA scores", source: "reCAPTCHA", page: :google_recaptcha_scores_path,
-      enqueue: ->(request) { Google::Recaptcha::MetricsSyncJob.perform_later(request_id: request.id.to_s) })
+      enqueue: ->(request) { Google::Recaptcha::MetricsSyncJob.perform_later(request_id: request.id.to_s) }),
+    Kind.new(
+      key: "page_speed",
+      section: "PageSpeed",
+      source: "PageSpeed Insights",
+      page: :google_page_speed_results_path,
+      enqueue: ->(request) {
+        Google::PageSpeed::SyncJob.perform_later(
+          limit: (request.limit || Google::PageSpeed::SyncService::DEFAULT_LIMIT),
+          request_id: request.id.to_s
+        )
+      }
+    )
   ].index_by(&:key).freeze
 
   TRIGGERS = {"admin" => "Admin", "resync" => "Resync", "rake" => "Rake task", "job" => "Background job"}.freeze
@@ -85,7 +97,8 @@ class SyncRequest
   # A run over the whole blog outlasts STALE_AFTER, and would read as stalled
   # while still going.
   STALE_AFTER_PER_PAGE = {
-    "bing_url_inspections" => 12.seconds
+    "bing_url_inspections" => 12.seconds,
+    "page_speed" => Google::PageSpeed::SyncService::TIME_PER_PAGE
   }.freeze
 
   field :kind, type: String

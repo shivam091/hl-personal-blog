@@ -1,0 +1,140 @@
+- content_for :title, "PageSpeed"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} PageSpeed
+    %p{class: subtitle_class}
+      Lighthouse's scores from one test of each page, beside real Chrome users' Core Web Vitals over
+      the last 28 days. A few pages are retested each day, oldest result first.
+    = last_sync_status("page_speed")
+  %div{class: toolbar_class}
+    = columns_button(@layout)
+    = link_to list_url(@filtering, @sorting, format: :csv),
+      class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+    = button_to sync_google_page_speed_results_path, form_class: "inline-flex",
+      class: primary_button_class do
+      = icon("refresh", size: 14)
+      Test pages
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = render "shared/empty_state", icon: (@filtering.filtered? ? "search" : "inbox"),
+    message: (@filtering.filtered? ? "No results match." : "No pages tested yet. Test pages to run PageSpeed Insights on them.")
+- else
+  %div{class: "mb-6 grid gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "device-gaps", title: "Mobile against desktop", icon: "cpu"} do
+      %p{class: lead_note_class}
+        Each page's performance score on both devices, widest gap first. A long line means a page that's fine on a
+        desktop but slow on a phone.
+      - if @device_gaps.empty?
+        %p{class: empty_note_class} No page has been tested on both devices yet.
+      - else
+        %div{class: "px-4 py-3"}
+          = dumbbell_chart(@device_gaps.map { |row| [row.page_path || row.url, [row.mobile, row.desktop]] },
+            keys: device_dumbbell_keys, x_title: "Performance score", y_title: "Page", label: "Performance score on mobile and desktop for each page, widest gap first")
+
+    = render layout: "shared/card", locals: {id: "lcp-lab-field", title: "LCP in the lab and for readers", icon: "clock"} do
+      - good = Google::PageSpeed::Result::THRESHOLDS.fetch(:lcp_ms).first / 1000.0
+      %p{class: lead_note_class}
+        Each page's Largest Contentful Paint in one lab test against real Chrome users' 75th percentile. Inside the dashed
+        box is good on both, under #{number_with_precision(good, precision: 1)} s.
+      - if @lcp_pairs.empty?
+        %p{class: empty_note_class} No page has its own real-user LCP yet.
+      - else
+        %div{class: "px-4 py-3"}
+          = lcp_lab_field_chart(@lcp_pairs, good: good)
+
+  - if @regressions.any?
+    %div{class: "mb-6"}
+      = render layout: "shared/card", locals: {id: "regressions", title: "Got slower", icon: "arrow-down"} do
+        %p{class: lead_note_class}
+          Pages whose latest performance score is #{(Google::PageSpeed::ResultHistory::REGRESSION * 100).round} or more below
+          their run before, biggest drop first.
+        = report_table([report_th("Page"), report_th("Device"), report_th("Before", :right), report_th("Now", :right),
+          report_th("Lab LCP", :right), report_th("Tested")]) do
+          - @regressions.each do |row|
+            %tr{class: table_row_class}
+              %td{class: title_cell_class}
+                = blog_page_link(row.page_path || row.url, google_page_speed_history_path(url: row.url, device: row.strategy), live: row.url)
+              %td{class: "px-3 py-1.5 text-slate-500"}= row.strategy.capitalize
+              %td{class: "#{cell_class} #{lighthouse_score_class(row.previous.performance)}"}= lighthouse_score(row.previous.performance)
+              %td{class: "#{cell_class} #{lighthouse_score_class(row.latest.performance)}"}= lighthouse_score(row.latest.performance)
+              %td{class: "#{cell_class} whitespace-nowrap text-slate-600"}
+                #{lab_value(:lab_lcp_ms, row.previous.lab_lcp_ms)} → #{lab_value(:lab_lcp_ms, row.latest.lab_lcp_ms)}
+              %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-500"}= time_or_dash(row.latest.fetched_at)
+
+  %div{class: split_grid_class}
+    = render layout: "shared/card", locals: {id: "category-averages", title: "Lighthouse categories", icon: "gauge"} do
+      %p{class: lead_note_class}
+        Each category's average score across the pages listed, on both devices.
+      %div{class: "px-4 py-3"}
+        = dumbbell_chart(@category_averages.map { |category, scores| [PageSpeedHelper::CATEGORY_LABELS[category], scores.values_at("mobile", "desktop")] },
+          keys: device_dumbbell_keys, x_title: "Average score", y_title: "Category", label: "Average Lighthouse score per category on mobile and desktop")
+
+    = render layout: "shared/card", locals: {id: "weakest-pages", title: "Weakest pages on a phone", icon: "alert-triangle"} do
+      %p{class: lead_note_class}
+        The lowest average across all four categories first, coloured as PageSpeed Insights colours a score.
+      - if @weakest.empty?
+        %p{class: empty_note_class} No page has been tested on mobile yet.
+      - else
+        %div{class: "relative overflow-x-auto px-4 py-3"}
+          %table{class: "w-full border-separate border-spacing-0.5 text-xs"}
+            %thead{class: "text-slate-500"}
+              %tr
+                %th{scope: "col", class: "px-1 py-1 text-left font-medium"} Page
+                - PageSpeedHelper::CATEGORY_SHORT_LABELS.each do |category, short|
+                  %th{scope: "col", class: "px-1 py-1 text-center font-medium whitespace-nowrap", title: PageSpeedHelper::CATEGORY_LABELS[category]}
+                    = short
+            %tbody
+              - @weakest.each do |result|
+                %tr
+                  %th{scope: "row", class: "max-w-48 truncate px-1 py-0.5 text-left font-medium", title: result.url}
+                    = result.page_path || result.url
+                  - PageSpeedHelper::CATEGORY_LABELS.each_key do |category|
+                    - score = result.public_send(category)
+                    %td{class: "w-14 rounded px-1 py-1 text-center tabular-nums #{lighthouse_cell_class(score)}"}= lighthouse_score(score)
+
+  - columns = @layout.visible_keys
+  - sort_keep = [@filtering, @pagination]
+  - titles = {"categories" => "Accessibility, best practices and SEO", "overall" => "Real Chrome users' overall verdict on the page, from CrUX",
+    "lab" => "First Contentful Paint, Speed Index, Total Blocking Time and Cumulative Layout Shift in the lab test"}
+  = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: sort_keep, titles: titles, extras: {"lab" => "whitespace-nowrap"})) do
+    - @results.each.with_index(@pagination.first_item) do |result, number|
+      %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - case column
+          - when "url"
+            %td{class: "px-3 py-2"}
+              = blog_page_link(result.page_path || result.url, page_view_path(result.page_path || "/"), live: result.url)
+              - if result.error
+                %span{class: "block truncate text-xs text-red-700", title: result.error} Last test failed: #{result.error}
+          - when "device"
+            %td{class: "px-3 py-2 text-slate-500"}= result.strategy.capitalize
+          - when "performance"
+            %td{class: "px-3 py-2 text-right tabular-nums #{lighthouse_score_class(result.performance)}"}= lighthouse_score(result.performance)
+          - when "categories"
+            %td{class: "px-3 py-2 text-right tabular-nums whitespace-nowrap text-slate-600"}= minor_lighthouse_scores(result)
+          - when *PageSpeedHelper::FIELD_VITALS.keys
+            = field_vital_cell(result, column)
+          - when "overall"
+            %td{class: "px-3 py-2 whitespace-nowrap"}= field_category_label(result.field_category)
+          - when "lab"
+            %td{class: "px-3 py-2 text-right tabular-nums whitespace-nowrap text-slate-600"}= lab_details(result)
+          - when "fetched_at"
+            %td{class: muted_cell_class}
+              = link_to google_page_speed_history_path(url: result.url, device: result.strategy), title: "Every run of this page on #{result.strategy}",
+                class: "hover:text-slate-900 hover:underline" do
+                = time_or_dash(result.fetched_at)
+
+  = pagination_nav @pagination, keep: [@filtering, @sorting]
+
+%p{class: "mt-4 text-xs text-slate-500"}
+  LCP, INP and CLS are real Chrome users' 75th percentiles, green when good and red when poor by Google's thresholds. Scores are out of 100,
+  from one lab test on Google's servers. Open a test's date for every run of that page.
+
+= turbo_frame_tag "modal"
