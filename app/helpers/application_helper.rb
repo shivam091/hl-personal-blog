@@ -80,6 +80,11 @@ module ApplicationHelper
       class: EXTERNAL_LINK_CLASS, aria: {label: label})
   end
 
+  # pluralize inflects only the noun, and the verb after it has to agree too.
+  def is_or_are(count)
+    count == 1 ? "is" : "are"
+  end
+
   # Nested values stay readable instead of showing Ruby's inspect format.
   def log_value(value)
     case value
