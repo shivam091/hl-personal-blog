@@ -1,8 +1,8 @@
 # encoding: UTF-8
 
-# Bing keeps pages and queries in reports of their own, so a search some
-# breakdowns can't answer must find nothing rather than be ignored. Has to be
-# included after DailyReport, or its methods would override these.
+# Bing and Yandex keep pages and queries in reports of their own, so a search
+# some breakdowns can't answer must find nothing rather than be ignored. Has
+# to be included after DailyReport, or its methods would override these.
 module EnginePerformance
   extend ActiveSupport::Concern
   include BreakdownCards

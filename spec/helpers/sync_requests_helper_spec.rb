@@ -40,5 +40,6 @@ RSpec.describe SyncRequestsHelper, type: :helper do
     expect(helper.sync_scope(SyncRequest.new(kind: "url_inspections"))).to eq("New entries not indexed yet")
     expect(helper.sync_scope(SyncRequest.new(kind: "index_now", from_date: Date.new(2026, 10, 1)))).to eq("Pages changed since 1 Oct, 2026")
     expect(helper.sync_scope(SyncRequest.new(kind: "bing_url_submission"))).to eq("What's waiting to be sent")
+    expect(helper.sync_scope(SyncRequest.new(kind: "yandex_sitemap_submission"))).to eq("The blog's sitemap")
   end
 end
