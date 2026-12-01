@@ -100,6 +100,16 @@ shared:
       sessions: {label: Sessions, sort: desc, align: right}
       visitors: {label: Visitors, sort: desc, align: right}
       per_session: {label: Per session, sort: desc, align: right}
+  link_checks:
+    label: Link safety
+    route: google_safe_browsing_link_checks
+    sort: flagged_at
+    tabs: Google::SafeBrowsing::LinkChecksController::STATUS_TABS
+    columns:
+      url: {label: Link, sort: asc, required: true}
+      status: {label: Status}
+      flagged_at: {label: Flagged since, sort: desc}
+      checked_at: {label: Checked, sort: desc}
   page_speed:
     label: PageSpeed
     route: google_page_speed_results
