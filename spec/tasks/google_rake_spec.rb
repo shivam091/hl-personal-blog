@@ -32,4 +32,23 @@ RSpec.describe "google rake tasks" do
       expect(Google::SearchConsole::UrlInspectionSyncService).to have_received(:call).with(hash_including(limit: 2))
     end
   end
+
+  describe "google:page_speed:sync" do
+    before do
+      allow(Google::PageSpeed::SyncService).to receive_messages(call: SyncResult.empty, page_count: 3)
+    end
+
+    it "tests every page, and records how many" do
+      expect { run("google:page_speed:sync") }.to output(/PageSpeed sync/).to_stdout
+
+      expect(Google::PageSpeed::SyncService).to have_received(:call).with(hash_including(limit: 3))
+      expect(SyncRequest.latest("page_speed").limit).to eq(3)
+    end
+
+    it "tests only as many as given" do
+      expect { run("google:page_speed:sync", "2") }.to output(/PageSpeed sync/).to_stdout
+
+      expect(Google::PageSpeed::SyncService).to have_received(:call).with(hash_including(limit: 2))
+    end
+  end
 end
