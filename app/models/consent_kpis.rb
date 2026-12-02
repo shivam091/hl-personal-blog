@@ -1,7 +1,7 @@
 # encoding: UTF-8
 
-# Two site-wide consent figures for a period, set beside reports that rank by GA's numbers, so a fall in
-# GA's share of readers isn't read as a fall in readers.
+# Two site-wide consent figures for a period, set beside reports that rank by Mixpanel's numbers, so a fall in
+# Mixpanel's share of readers isn't read as a fall in readers.
 class ConsentKpis
   def initialize(period)
     @period = period
@@ -9,8 +9,8 @@ class ConsentKpis
 
   # From the nightly snapshots, so it matches what the consent report and morning check read; nil while too
   # few views are stored.
-  def ga_share(within = @period)
-    ConsentSnapshot.ga_share(within)
+  def mixpanel_share(within = @period)
+    ConsentSnapshot.mixpanel_share(within)
   end
 
   # Of the readers who answered the banner, every country together; nil under the per-country minimum,

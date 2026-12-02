@@ -15,9 +15,9 @@ class SyncDigest
   # Weeks before the last one whose shares make the usual: a month, so one odd week can't set it.
   USUAL_WEEKS = 4
 
-  # GA's share of our views over the last full week, beside the usual week's, so a fall in GA's numbers
-  # can be told from readers it no longer sees.
-  GaShare = Struct.new(:last_week, :usual, keyword_init: true)
+  # Mixpanel's share of our views over the last full week, beside the usual week's, so a fall in Mixpanel's
+  # numbers can be told from readers it no longer sees.
+  WeeklyShare = Struct.new(:last_week, :usual, keyword_init: true)
 
   attr_reader :from, :to
 
@@ -73,16 +73,16 @@ class SyncDigest
   end
 
   # Nil unless both are known. The usual is the median of earlier weeks' shares, worked out the same way
-  # as last week's, rather than ConsentSnapshot.usual(:ga_ratio), whose median of single days weighs a quiet
+  # as last week's, rather than ConsentSnapshot.usual(:mixpanel_ratio), whose median of single days weighs a quiet
   # Sunday like a busy Tuesday and draws on days within last week itself.
-  def ga_share
-    return @ga_share if defined?(@ga_share)
+  def mixpanel_share
+    return @mixpanel_share if defined?(@mixpanel_share)
 
     last = to.to_date - 1
-    @ga_share = begin
-      latest = ConsentSnapshot.ga_share(week_ending(last))
-      earlier = (1..USUAL_WEEKS).filter_map { |weeks| ConsentSnapshot.ga_share(week_ending(last - (weeks * 7))) }
-      GaShare.new(last_week: latest, usual: median(earlier)) if latest && earlier.size >= Anomalies::MIN_WEEKS
+    @mixpanel_share = begin
+      latest = ConsentSnapshot.mixpanel_share(week_ending(last))
+      earlier = (1..USUAL_WEEKS).filter_map { |weeks| ConsentSnapshot.mixpanel_share(week_ending(last - (weeks * 7))) }
+      WeeklyShare.new(last_week: latest, usual: median(earlier)) if latest && earlier.size >= Anomalies::MIN_WEEKS
     end
   end
 

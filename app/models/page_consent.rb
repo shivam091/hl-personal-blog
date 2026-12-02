@@ -1,6 +1,6 @@
 # encoding: UTF-8
 
-# One page's consent split and the share of its views GA lost, put down to causes the way the site's
+# One page's consent split and the share of its views Mixpanel lost, put down to causes the way the site's
 # snapshots are, so a page losing more than the rest can be told apart from one whose readers decline more.
 class PageConsent
   # The frontend's states, named as a reader would; "unset" is a view counted before they were told apart.
@@ -10,7 +10,7 @@ class PageConsent
 
   attr_reader :page_view, :period, :page_gap
 
-  def initialize(page_view, period, analytics: Google::Analytics::Summary.new(period), page_gap: PageGap.new(period, analytics: analytics))
+  def initialize(page_view, period, analytics: Mixpanel::Summary.new(period), page_gap: PageGap.new(period, analytics: analytics))
     @page_view = page_view
     @period = period
     @analytics = analytics
@@ -27,7 +27,7 @@ class PageConsent
     states.any?
   end
 
-  # Nil on a page GA has nothing for, so the card says so rather than showing GA missing every view.
+  # Nil on a page Mixpanel has nothing for, so the card says so rather than showing Mixpanel missing every view.
   def row
     return @row if defined?(@row)
 
@@ -64,7 +64,7 @@ class PageConsent
     days.any? && explained_days.size == days.size
   end
 
-  # GA counting as many as the blog or more leaves nothing to put down to a cause.
+  # Mixpanel counting as many as the blog or more leaves nothing to put down to a cause.
   def gap?
     !row.nil? && row.gap.positive?
   end
@@ -79,8 +79,8 @@ class PageConsent
 
   private
 
-  # GA's views aren't kept per page by day, so 0 stands in for them: only the causes are read, which
-  # depend on the blog's own tallies alone.
+  # Only the causes are read, which depend on the blog's own tallies alone, so 0 stands in for Mixpanel's views
+  # rather than counting them a day at a time for nothing.
   def days
     @days ||= begin
       views_by_day = page_view.views_by_day
@@ -90,7 +90,7 @@ class PageConsent
         next unless views.positive?
 
         ConsentSnapshot.compose(ConsentSnapshot::Inputs.new(date: date, first_party: views, analytics: 0, states: page_view.consent_by_day[day],
-          ga: page_view.ga_by_day[day], suspects: page_view.suspect_by_day[day], banner: nil))
+          tag: page_view.ga_by_day[day], suspects: page_view.suspect_by_day[day], banner: nil))
       end
     end
   end

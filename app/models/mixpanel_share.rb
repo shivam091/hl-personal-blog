@@ -1,8 +1,8 @@
 # encoding: UTF-8
 
-# GA's share of the blog's views over a period beside its usual share, so a drop in GA's
-# figures can be told from the gap readers' choices always leave.
-class GaShare
+# Mixpanel's share of the blog's views over a period beside its usual share, so a drop in
+# Mixpanel's figures can be told from the gap readers' choices always leave.
+class MixpanelShare
   attr_reader :period
 
   def initialize(period)
@@ -12,7 +12,7 @@ class GaShare
   def share
     return @share if defined?(@share)
 
-    @share = ConsentSnapshot.ga_share(period)
+    @share = ConsentSnapshot.mixpanel_share(period)
   end
 
   # The days before the period first, so a drop running through it can't make itself the usual;
@@ -20,8 +20,8 @@ class GaShare
   def usual
     return @usual if defined?(@usual)
 
-    @usual = ConsentSnapshot.usual(:ga_ratio, period.from) ||
-      (@trailing = ConsentSnapshot.usual(:ga_ratio, period.to + 1))
+    @usual = ConsentSnapshot.usual(:mixpanel_ratio, period.from) ||
+      (@trailing = ConsentSnapshot.usual(:mixpanel_ratio, period.to + 1))
   end
 
   def usual_basis

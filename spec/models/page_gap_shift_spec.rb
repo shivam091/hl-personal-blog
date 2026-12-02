@@ -10,7 +10,7 @@ RSpec.describe PageGapShift, type: :model do
   end
 
   def analytics(path, day, count)
-    Google::Analytics::Stat.create!(date: Date.iso8601(day), page_path: path, views: count)
+    mixpanel_views(path, count, date: Date.iso8601(day))
   end
 
   before do
@@ -25,7 +25,7 @@ RSpec.describe PageGapShift, type: :model do
     analytics("/quiet", "2026-10-10", 20)
   end
 
-  it "marks a page whose share seen by GA moved by the margin, matching GA's address to the blog's" do
+  it "marks a page whose share seen by Mixpanel moved by the margin, matching Mixpanel's path to the blog's" do
     shift = described_class.new(period)["/moved/"]
 
     expect(shift.before).to be_within(0.001).of(0.6)

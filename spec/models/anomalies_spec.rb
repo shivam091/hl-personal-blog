@@ -9,7 +9,11 @@ RSpec.describe Anomalies do
 
   subject(:anomalies) { described_class.new(today: today) }
 
-  before { RequestLog.delete_all }
+  before do
+    RequestLog.delete_all
+    # Weeks before Mixpanel's first event are unknown to the views flag.
+    mixpanel_synced(Date.new(2026, 6, 18))
+  end
 
   def titles
     anomalies.flags.map(&:title)
@@ -40,13 +44,20 @@ RSpec.describe Anomalies do
     expect(described_class.new(today: today).flags).to be_empty
   end
 
-  it "judges only by weeks since Google Analytics began, and not at all with too few" do
+  it "judges only by weeks since Mixpanel's events begin, and not at all with too few" do
     views_on("2026-07-04" => 90, "2026-06-27" => 20, "2026-06-20" => 20, "2026-06-13" => 500)
     expect(described_class.new(today: Date.new(2026, 7, 5)).flags.first.detail).to eq("90 views against a usual 20 on a Saturday.")
 
     PageView.delete_all
     views_on("2026-07-01" => 90, "2026-06-24" => 20, "2026-06-17" => 500)
     expect(described_class.new(today: Date.new(2026, 7, 2)).flags).to be_empty
+  end
+
+  it "judges no week before Mixpanel has synced an event" do
+    Mixpanel::Event.delete_all
+    views_on("2026-10-11" => 90, "2026-10-04" => 20, "2026-09-27" => 20, "2026-09-20" => 20, "2026-09-13" => 20)
+
+    expect(titles).to be_empty
   end
 
   it "flags search clicks falling week on week, from the latest synced day" do
@@ -103,7 +114,7 @@ RSpec.describe Anomalies do
   end
 
   describe "consent flags" do
-    let(:usual) { {ga_ratio: 0.8, loaded_share: 0.9, banner_per_pending: 1.0, shown: 40, no_answer: 10, first_party: 200} }
+    let(:usual) { {mixpanel_ratio: 0.8, loaded_share: 0.9, banner_per_pending: 1.0, shown: 40, no_answer: 10, first_party: 200} }
 
     def settled(days: 6, **attributes)
       days.times { |n| ConsentSnapshot.create!(usual.merge(attributes).merge(day: (Date.new(2026, 10, 5) + n).iso8601)) }
@@ -115,14 +126,14 @@ RSpec.describe Anomalies do
 
     it "flags nothing on an ordinary day" do
       settled
-      yesterday(ga_ratio: 0.75, loaded_share: 0.85, no_answer: 14)
+      yesterday(mixpanel_ratio: 0.75, loaded_share: 0.85, no_answer: 14)
 
       expect(titles).to be_empty
     end
 
     it "says nothing without enough settled days to call anything usual" do
       settled(days: 4)
-      yesterday(ga_ratio: 0.2)
+      yesterday(mixpanel_ratio: 0.2)
 
       # The day before yesterday is one of the days not stored, which is a flag of its own.
       expect(titles).to eq(["Consent snapshot missing"])
@@ -147,12 +158,12 @@ RSpec.describe Anomalies do
       expect(titles).to eq(["Consent snapshots sync keeps failing"])
     end
 
-    it "flags GA suddenly missing more of our views" do
+    it "flags Mixpanel suddenly missing more of our views" do
       settled
-      yesterday(ga_ratio: 0.5)
+      yesterday(mixpanel_ratio: 0.5)
 
-      expect(titles).to eq(["GA is missing more views than usual"])
-      expect(anomalies.flags.first.detail).to eq("GA counted 50% of our views yesterday, against a usual 80%.")
+      expect(titles).to eq(["Mixpanel is missing more views than usual"])
+      expect(anomalies.flags.first.detail).to eq("Mixpanel counted 50% of our views yesterday, against a usual 80%.")
       expect(anomalies.flags.first.path.last).to eq(from: "2026-10-11", to: "2026-10-11")
     end
 
@@ -160,7 +171,7 @@ RSpec.describe Anomalies do
       settled
       yesterday(loaded_share: 0.6)
 
-      expect(titles).to eq(["The GA tag is loading less often"])
+      expect(titles).to eq(["The tracking tag is loading less often"])
     end
 
     it "flags the banner showing far less for the readers it should ask" do
@@ -184,9 +195,9 @@ RSpec.describe Anomalies do
       settled
       PageView.collection.insert_one("_id" => "/a", "slug" => "/a", "countriesByDay" => {"2026-10-11" => {"IN" => 100}},
         "consentByDay" => {"2026-10-11" => {"granted" => 100}})
-      Google::Analytics::Stat.create!(date: Date.new(2026, 10, 11), page_path: "/a", views: 40)
+      mixpanel_views("/a", 40, date: Date.new(2026, 10, 11))
 
-      expect(titles).to include("GA is missing more views than usual")
+      expect(titles).to include("Mixpanel is missing more views than usual")
     end
   end
 end

@@ -1,0 +1,51 @@
+- dates = (period.from..period.to).to_a
+- keys = granularity.dates(dates)
+- ours = dates.map { |date| first_party[date] }
+- theirs = dates.map { |date| analytics[date] }
+-# Only days Mixpanel has figures for, so a day it hasn't synced doesn't read as Mixpanel missing every view.
+- ours_known = dates.each_index.map { |index| ours[index] unless theirs[index].nil? }
+- share = ->(views, seen) { (seen * 100.0 / views).round(1) if views && seen && views >= ConsentSnapshot::MIN_VIEWS }
+- shares = granularity.sums(dates, ours_known).zip(granularity.sums(dates, theirs)).map { |views, seen| share.(views, seen) }
+-# So each earlier point is read against the same place in its own period.
+- previous = local_assigns[:previous]
+- if previous
+  - earlier_dates = (previous.from..previous.to).to_a
+  - ours_before = earlier_dates.map { |date| first_party_before[date] }
+  - theirs_before = earlier_dates.map { |date| analytics_before[date] }
+  - ours_known_before = earlier_dates.each_index.map { |index| ours_before[index] unless theirs_before[index].nil? }
+  - earlier = ->(values) { aligned(granularity.sums(earlier_dates, values), keys.size) }
+  - shares_before = earlier.(ours_known_before).zip(earlier.(theirs_before)).map { |views, seen| share.(views, seen) }
+- vs = local_assigns[:previous_name]
+- our_line = ChartsHelper::Series.new(name: "Our views", values: granularity.sums(dates, ours))
+- mixpanel_line = ChartsHelper::Series.new(name: "Mixpanel views", values: granularity.sums(dates, theirs), dashed: true)
+- view_lines = [our_line, mixpanel_line]
+- if previous
+  - view_lines << ChartsHelper::Series.new(name: "Our views, #{vs}", values: earlier.(ours_before), dotted: true, color: ChartsHelper::LINE_COLORS[0], against: our_line)
+  - view_lines << ChartsHelper::Series.new(name: "Mixpanel views, #{vs}", values: earlier.(theirs_before), dotted: true, color: ChartsHelper::LINE_COLORS[1], against: mixpanel_line)
+- share_line = ChartsHelper::Series.new(name: "Mixpanel's share", values: shares)
+- share_lines = [share_line]
+- share_lines << ChartsHelper::Series.new(name: "Mixpanel's share, #{vs}", values: shares_before, dotted: true, color: ChartsHelper::LINE_COLORS[0], against: share_line) if previous
+= render layout: "shared/card", locals: {id: "views-against-mixpanel", title: "Our views against Mixpanel's", icon: "trending-up", class: "mb-6",
+  actions: chart_granularity_picker(granularity, "Our views against Mixpanel's", "views-against-mixpanel-by")} do
+  %div{class: "px-4 py-3"}
+    %p{class: "mb-1 text-xs font-medium text-slate-500"} Views per #{granularity.by}
+    = line_chart(keys, view_lines,
+      y_title: "Views", label: "Our views against Mixpanel's views, per #{granularity.by}", per: granularity.per,
+      events: granularity.events(published), event_name: "Published")
+  %div{class: "border-t border-slate-100 px-4 py-3"}
+    %p{class: "mb-1 text-xs font-medium text-slate-500"} Mixpanel's share of our views, per #{granularity.by}
+    - if shares.compact.empty?
+      %p{class: empty_note_class} No #{granularity.by} had #{ConsentSnapshot::MIN_VIEWS} of our views on days Mixpanel has figures for.
+    - else
+      = line_chart(keys, share_lines, y_title: "Mixpanel's share", unit: "%", precision: 1,
+        label: "Mixpanel views as a share of our views, per #{granularity.by}", per: granularity.per)
+  %p{class: footnote_class}
+    Mixpanel's share is left out on days it hasn't synced, and on any #{granularity.by} with fewer than #{ConsentSnapshot::MIN_VIEWS} of our views, where a handful of readers would swing it.
+  = report_table([report_th("Date"), report_th("Our views", :right), report_th("Mixpanel views", :right), report_th("Gap", :right), report_th("Declined views", :right)]) do
+    - gap.days.first(31).each do |day|
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5 whitespace-nowrap"}= day_label(day.date.iso8601)
+        %td{class: cell_class}= number_with_delimiter(day.first_party)
+        %td{class: cell_class}= number_with_delimiter(day.analytics)
+        %td{class: cell_class}= number_with_delimiter(day.first_party - day.analytics)
+        %td{class: cell_class}= number_with_delimiter(day.denied)

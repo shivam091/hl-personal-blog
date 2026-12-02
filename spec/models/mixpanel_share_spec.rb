@@ -2,12 +2,12 @@
 
 require "rails_helper"
 
-RSpec.describe GaShare, type: :model do
+RSpec.describe MixpanelShare, type: :model do
   let(:period) { Period.new({from: "2026-10-20", to: "2026-10-26"}) }
 
   def day(date, first_party, analytics)
     ConsentSnapshot.record(ConsentSnapshot::Inputs.new(date: Date.iso8601(date), first_party: first_party, analytics: analytics,
-      states: {}, ga: {}, suspects: {}, banner: nil))
+      states: {}, tag: {}, suspects: {}, banner: nil))
   end
 
   subject(:share) { described_class.new(period) }
@@ -28,7 +28,7 @@ RSpec.describe GaShare, type: :model do
     expect(share.usual_basis).to start_with("its last 14 days")
   end
 
-  it "works out what GA would have counted at its usual share, leaving days without a count empty" do
+  it "works out what Mixpanel would have counted at its usual share, leaving days without a count empty" do
     %w[2026-10-13 2026-10-14 2026-10-15 2026-10-16 2026-10-17].each { |date| day(date, 100, 60) }
 
     expect(share.expected([100, nil, 7])).to eq([60, nil, 4])

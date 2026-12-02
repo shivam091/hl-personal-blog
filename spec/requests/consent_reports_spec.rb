@@ -46,25 +46,25 @@ RSpec.describe "Consent report", type: :request do
       expect(response.body).not_to include("Explained by declines")
     end
 
-    it "sets our views against GA's once GA has synced, and explains the gap" do
-      Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: "/post/a", views: 60)
+    it "sets our views against Mixpanel's once Mixpanel has synced, and explains the gap" do
+      mixpanel_views("/post/a", 60, date: Date.new(2026, 10, 10))
 
       get consent_report_path
 
       page = Nokogiri::HTML5(response.body)
       expect(page.text.squish).to include("Explained by declines")
-      expect(card("views-against-ga")).to include("Oct", "100", "60", "40", "30")
+      expect(card("views-against-mixpanel")).to include("Oct", "100", "60", "40", "30")
     end
 
-    it "charts our views against GA's, marks what was published, and gives GA's share of our views" do
-      Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: "/post/a", views: 60)
+    it "charts our views against Mixpanel's, marks what was published, and gives Mixpanel's share of our views" do
+      mixpanel_views("/post/a", 60, date: Date.new(2026, 10, 10))
       FeedEntry.collection.insert_one("_id" => "a", "name" => "Post A", "published_at" => Time.zone.parse("2026-10-10 09:00"))
 
       get consent_report_path(from: "2026-10-08", to: "2026-10-10")
 
-      section = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=views-against-ga]")
+      section = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=views-against-mixpanel]")
       rows = section.css("[data-chart-tooltip-target=hit]").map { |hit| JSON.parse(hit["data-tip"])["rows"] }
-      expect(rows.flatten.map { |row| [row["name"], row["value"]] }).to include(["Our views", "100"], ["GA views", "60"], ["Published", "Post A"], ["GA's share", "60.0%"])
+      expect(rows.flatten.map { |row| [row["name"], row["value"]] }).to include(["Our views", "100"], ["Mixpanel views", "60"], ["Published", "Post A"], ["Mixpanel's share", "60.0%"])
     end
 
     context "against an earlier period" do
@@ -122,7 +122,7 @@ RSpec.describe "Consent report", type: :request do
         "gaByDay" => {"2026-10-10" => {"loaded" => 85, "blocked" => 10}},
         "suspectByDay" => {"2026-10-10" => {"datacentre" => 5}}
       )
-      Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: "/post/a", views: 30)
+      mixpanel_views("/post/a", 30, date: Date.new(2026, 10, 10))
     end
 
     it "puts the gap down to its causes and shows what is left" do
@@ -135,7 +135,7 @@ RSpec.describe "Consent report", type: :request do
     it "charts the gap's causes by day while the period is too short for weeks, leaving out days it can't explain" do
       get consent_report_path(from: "2026-10-10", to: "2026-10-12")
 
-      expect(card("gap-causes-over-time")).to include("Declined", "Datacentre", "Unexplained", "2 days without GA's figures or the consent split are left out")
+      expect(card("gap-causes-over-time")).to include("Declined", "Datacentre", "Unexplained", "2 days without Mixpanel's figures or the consent split are left out")
       expect(Nokogiri::HTML5(response.body).at_css("select#causes-by")).to be_nil
     end
 
@@ -150,7 +150,7 @@ RSpec.describe "Consent report", type: :request do
     end
 
     it "says so when the causes found add up to more than the gap" do
-      Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: "/post/b", views: 65)
+      mixpanel_views("/post/b", 65, date: Date.new(2026, 10, 10))
 
       get consent_report_path(from: "2026-10-10", to: "2026-10-12")
 
@@ -160,8 +160,8 @@ RSpec.describe "Consent report", type: :request do
     it "charts the figures the morning check watches" do
       get consent_report_path(from: "2026-10-10", to: "2026-10-12")
 
-      expect(card("flag-measures")).to include("GA's share of our views", "GA tag loaded", "Banners per view the banner was due on", "Banners left unanswered",
-        "Flagged below #{(Anomalies::GA_RATIO_DROP * 100).round}% of the usual")
+      expect(card("flag-measures")).to include("Mixpanel's share of our views", "Tracking tag loaded", "Banners per view the banner was due on", "Banners left unanswered",
+        "Flagged below #{(Anomalies::MIXPANEL_RATIO_DROP * 100).round}% of the usual")
     end
 
     it "splits views by the finer states" do

@@ -7,7 +7,7 @@
   %div
     %h1{class: page_title_class} Consent report
     %p{class: subtitle_class}
-      What readers answered the cookie banner, and how much of the gap between page views and GA's it explains.
+      What readers answered the cookie banner, and how much of the gap between page views and Mixpanel's it explains.
   %div{class: "flex flex-wrap gap-2"}
     = link_to consent_page_gap_report_path(**@period.query), class: outline_button_class do
       = icon("table", size: 14)
@@ -22,7 +22,7 @@
 - notes = []
 - notes << "The banner has been recorded since #{l(consent.recording_since)}; earlier days show none." if consent.recording_since && consent.recording_since > @period.from
 - notes << "Views have been split by consent since #{l(consent.views_tracked_since)}; earlier days are left out of the views below." if consent.views_tracked_since && consent.views_tracked_since > @period.from
-- notes << "Whether GA's tag loaded has been recorded since #{l(consent.ga_first_day)}; the causes below that depend on it leave out earlier days." if consent.ga_first_day && consent.ga_first_day > @period.from
+- notes << "Whether the tracking tag loaded has been recorded since #{l(consent.tag_first_day)}; the causes below that depend on it leave out earlier days." if consent.tag_first_day && consent.tag_first_day > @period.from
 - notes << "Suspected automation has been recorded since #{l(consent.suspects_first_day)}; earlier days can't show datacentre traffic." if consent.suspects_first_day && consent.suspects_first_day > @period.from
 - notes << "Consent isn't split by country on views, so those figures cover every country." if @stats.country
 = render "shared/period_notes", notes: notes
@@ -42,7 +42,7 @@
     compared_with: @previous_name, hint: "Readers who chose Accept."
   = render "dashboard/tile", label: "Declined", tile_icon: "x", value: number_with_delimiter(total.denied),
     change: metric_change(total.denied, before&.denied, lower), compared_with: @previous_name,
-    hint: "Readers who chose Decline. GA counts their views only as unnamed, unmodelled pings."
+    hint: "Readers who chose Decline. Mixpanel doesn't count their views at all."
   = render "dashboard/tile", label: "No answer", tile_icon: "clock", value: number_with_delimiter(total.no_answer),
     change: lines.(metric_change(total.no_answer, before&.no_answer, lower),
       ("#{number_with_delimiter(total.changed)} changed their mind" if total.changed.positive?)),
@@ -52,30 +52,30 @@
   %dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
     = render "dashboard/tile", label: "Our views", tile_icon: "eye", value: number_with_delimiter(@gap.first_party),
       change: metric_change(@gap.first_party, gap_before&.first_party, higher), compared_with: @previous_name,
-      hint: "Page views counted by the blog itself on the days GA has synced and consent was recorded."
-    = render "dashboard/tile", label: "GA views", tile_icon: "bar-chart", value: number_with_delimiter(@gap.analytics),
+      hint: "Page views counted by the blog itself on the days Mixpanel has synced and consent was recorded."
+    = render "dashboard/tile", label: "Mixpanel views", tile_icon: "bar-chart", value: number_with_delimiter(@gap.analytics),
       change: metric_change(@gap.analytics, gap_before&.analytics, higher), compared_with: @previous_name,
-      hint: "The same days in Google Analytics."
-    -# A gap at or below zero, GA counting as many as us or more, has no percentage change to read from it, so the earlier figure is given instead.
+      hint: "The same days in Mixpanel."
+    -# A gap at or below zero, Mixpanel counting as many as us or more, has no percentage change to read from it, so the earlier figure is given instead.
     - was = ->(current, earlier, metric) do
       - next metric_change(current, earlier, metric) unless gap_before && !gap_before.difference.positive?
-      - tag.span("Was #{number_with_delimiter(earlier)}", class: "text-slate-500", title: "GA counted at least as many views as we did in #{@previous_name}")
+      - tag.span("Was #{number_with_delimiter(earlier)}", class: "text-slate-500", title: "Mixpanel counted at least as many views as we did in #{@previous_name}")
     = render "dashboard/tile", label: "Gap", tile_icon: "alert-triangle", value: number_with_delimiter(@gap.difference),
       change: lines.(was.(@gap.difference, gap_before&.difference, lower),
         (number_to_percentage(@gap.percent * 100, precision: 1) + " of our views" if @gap.percent)),
-      compared_with: @previous_name, hint: "Our views minus GA's."
+      compared_with: @previous_name, hint: "Our views minus Mixpanel's."
     = render "dashboard/tile", label: "Explained by declines", tile_icon: "cookie", value: number_with_delimiter(@gap.explained),
       change: lines.(was.(@gap.explained, gap_before&.explained, higher),
         (number_to_percentage(@gap.explained_share * 100, precision: 1) + " of the gap" if @gap.explained_share)),
       compared_with: @previous_name,
-      hint: "Views from readers who declined, up to the size of the gap. The rest is ad blockers, bots and GA's own filtering."
+      hint: "Views from readers who declined, up to the size of the gap. The rest is ad blockers, bots and views lost before Mixpanel loaded."
 
 - if @decomposition&.any?
   - decomposition = @decomposition
   = render layout: "shared/card", locals: {id: "gap-causes", title: "Where the gap goes", icon: "split", class: "mb-6"} do
     %p{class: lead_note_class}
-      Our views minus GA's over the #{pluralize(decomposition.days.size, "day")} with the consent split recorded, put down to what is known about each reader.
-      Blocked, undetected and datacentre views count only for readers GA could otherwise have seen, so a declined reader isn't counted twice.
+      Our views minus Mixpanel's over the #{pluralize(decomposition.days.size, "day")} with the consent split recorded, put down to what is known about each reader.
+      Blocked, undetected and datacentre views count only for readers Mixpanel could otherwise have seen, so a declined reader isn't counted twice.
     = report_table([report_th("Cause"), report_th("Views", :right), report_th("Share of gap", :right)]) do
       - ConsentGap::CAUSES.each do |cause, label|
         %tr{class: table_row_class}
@@ -88,10 +88,10 @@
         %td{class: cell_class}= decomposition.remainder_share ? number_to_percentage(decomposition.remainder_share * 100, precision: 1) : "—"
     %p{class: footnote_class}
       - if decomposition.over_counted?
-        The causes found add up to more than the gap, so GA is counting more views than they leave room for. Treat the unexplained figure as zero.
+        The causes found add up to more than the gap, so Mixpanel is counting more views than they leave room for. Treat the unexplained figure as zero.
       - else
-        What is left is bots our rough check missed, GA filtering bots it knows, and views lost to timing.
-      - missing = decomposition.days_missing(:ga_recorded)
+        What is left is bots our rough check missed, bots Mixpanel flags that we count, views lost before Mixpanel loaded, and blockers on days the tag wasn't checked.
+      - missing = decomposition.days_missing(:tag_recorded)
       - if missing.positive?
         #{pluralize(missing, "day")} had no record of whether the tag loaded, so blocked and undetected views read lower than they were.
   = render "consent_reports/causes_over_time", decomposition: decomposition, granularity: @granularity, period: @period,
@@ -109,9 +109,9 @@
 - elsif consent.any? || states.any?
   %p{class: "mb-6 text-sm text-slate-500"}
     - if @analytics.any?
-      GA has no figures for a day in #{@period} with the consent split recorded, so the gap can't be put down to causes.
+      Mixpanel has no figures for a day in #{@period} with the consent split recorded, so the gap can't be put down to causes.
     - else
-      GA hasn't synced, so the gap can't be put down to causes yet.
+      Mixpanel hasn't synced, so the gap can't be put down to causes yet.
 
 - health = @health
 - health_before = @health_before
@@ -167,7 +167,7 @@
     before: (@consent_before.countries if @consent_before && !@period.compare_countries?), previous_name: @previous_name
 
   - if @gap && @gap.days.any?
-    = render "consent_reports/views_against_ga", gap: @gap, first_party: @first_party_views, analytics: @analytics_views,
+    = render "consent_reports/views_against_mixpanel", gap: @gap, first_party: @first_party_views, analytics: @analytics_views,
       published: @published, granularity: @granularity, period: @period, previous: (@previous if @gap_before), previous_name: @previous_name,
       first_party_before: @first_party_before, analytics_before: @analytics_before
 - else

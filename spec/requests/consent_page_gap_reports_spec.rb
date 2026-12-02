@@ -5,21 +5,21 @@ require "rails_helper"
 RSpec.describe "Consent page gaps", type: :request do
   around { |example| travel_to(Time.zone.parse("2026-10-12 12:00")) { example.run } }
 
-  it "says so until GA has synced" do
+  it "says so until Mixpanel has synced" do
     get consent_page_gap_report_path
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("GA hasn&#39;t synced yet")
+    expect(response.body).to include("Mixpanel hasn&#39;t synced yet")
   end
 
   context "with views on both sides" do
     before do
       %w[/a /b /c /d /e].each do |slug|
         PageView.collection.insert_one("_id" => slug, "slug" => slug, "countriesByDay" => {"2026-10-10" => {"IN" => 100}})
-        Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: slug, views: 80)
+        mixpanel_views(slug, 80, date: Date.new(2026, 10, 10))
       end
       PageView.collection.insert_one("_id" => "/broken", "slug" => "/broken", "countriesByDay" => {"2026-10-10" => {"IN" => 100}})
-      Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: "/broken/", views: 10)
+      mixpanel_views("/broken/", 10, date: Date.new(2026, 10, 10))
     end
 
     it "lists each page with its gap and flags the page losing most" do
@@ -28,7 +28,7 @@ RSpec.describe "Consent page gaps", type: :request do
       page = Nokogiri::HTML5(response.body)
       row = page.css("#page-gap-table tbody tr").find { |tr| tr.text.include?("/broken") }
       expect(row.text.squish).to include("100", "10", "90", "90.0%", "Well above the median")
-      expect(page.text.squish).to include("The median page loses 20.0% of its views to GA.", "1 page flagged")
+      expect(page.text.squish).to include("The median page loses 20.0% of its views to Mixpanel.", "1 page flagged")
     end
 
     it "sits under the consent report in the breadcrumb" do
@@ -49,13 +49,13 @@ RSpec.describe "Consent page gaps", type: :request do
       expect(link["class"]).to include("truncate")
     end
 
-    it "words a median GA counts more on as GA's extra" do
-      Google::Analytics::Stat.where(:page_path.in => %w[/a /b /c /d /e]).update_all(views: 125)
+    it "words a median Mixpanel counts more on as Mixpanel's extra" do
+      %w[/a /b /c /d /e].each { |slug| mixpanel_views(slug, 45, date: Date.new(2026, 10, 10)) }
 
       get consent_page_gap_report_path(from: "2026-10-10", to: "2026-10-12")
 
       text = Nokogiri::HTML5(response.body).text.squish
-      expect(text).to include("GA counts 25.0% more views than we do on the median page.")
+      expect(text).to include("Mixpanel counts 25.0% more views than we do on the median page.")
       expect(text).not_to include("loses -")
     end
 
@@ -80,7 +80,7 @@ RSpec.describe "Consent page gaps", type: :request do
       expect(rows.size).to eq(6)
     end
 
-    it "sets our views against GA's for each flagged page" do
+    it "sets our views against Mixpanel's for each flagged page" do
       get consent_page_gap_report_path(from: "2026-10-10", to: "2026-10-12")
 
       rows = Nokogiri::HTML5(response.body).css("section[aria-labelledby='flagged-views'] li:has([data-tip])")

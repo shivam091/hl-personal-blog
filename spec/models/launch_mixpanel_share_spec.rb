@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe LaunchGaShare, type: :model do
+RSpec.describe LaunchMixpanelShare, type: :model do
   let(:days) { Date.new(2026, 10, 10)..Date.new(2026, 10, 16) }
 
   def views(by_day)
@@ -10,19 +10,20 @@ RSpec.describe LaunchGaShare, type: :model do
   end
 
   def analytics(path, day, count)
-    Google::Analytics::Stat.create!(date: Date.iso8601(day), page_path: path, views: count)
+    mixpanel_views(path, count, date: Date.iso8601(day))
   end
 
-  it "sets GA's views of the entry, at any address, against ours on the days GA has synced" do
+  it "sets Mixpanel's human views of the entry against ours on the days Mixpanel has synced" do
     views("2026-10-10" => 60, "2026-10-11" => 40, "2026-10-16" => 500)
-    analytics("/post/new/", "2026-10-10", 20)
-    analytics("/post/new?utm_source=x", "2026-10-11", 10)
+    analytics("/post/new", "2026-10-10", 20)
+    analytics("/post/new", "2026-10-11", 10)
     analytics("/post/newer", "2026-10-11", 99)
+    mixpanel_views("/post/new", 50, date: Date.new(2026, 10, 11), bot: true)
 
     expect(described_class.new("/post/new", days).share).to eq(0.3)
   end
 
-  it "has none when either side is under the minimum, or GA hasn't synced the days" do
+  it "has none when either side is under the minimum, or Mixpanel hasn't synced the days" do
     views("2026-10-10" => 100)
     expect(described_class.new("/post/new", days).share).to be_nil
 

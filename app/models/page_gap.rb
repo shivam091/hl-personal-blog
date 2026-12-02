@@ -2,7 +2,7 @@
 
 require "csv"
 
-# Each page's views counted by the blog against GA's for a period, since a page missing far more than
+# Each page's views counted by the blog against Mixpanel's for a period, since a page missing far more than
 # the rest points to something wrong on it rather than to readers' choices.
 class PageGap
   # Below this many views a page's share lost is a few readers.
@@ -18,7 +18,7 @@ class PageGap
       first_party - analytics
     end
 
-    # Nil on a page too quiet to judge, and on one GA counted that the blog didn't.
+    # Nil on a page too quiet to judge, and on one Mixpanel counted that the blog didn't.
     def percent
       gap.fdiv(first_party) if first_party >= MIN_VIEWS
     end
@@ -26,12 +26,12 @@ class PageGap
 
   attr_reader :period
 
-  def initialize(period, analytics: Google::Analytics::Summary.new(period))
+  def initialize(period, analytics: Mixpanel::Summary.new(period))
     @period = period
     @analytics = analytics
   end
 
-  # Only the days GA has synced, so a day it hasn't doesn't read as every page losing its views.
+  # Only the days Mixpanel has synced, so a day it hasn't doesn't read as every page losing its views.
   def rows
     @rows ||= begin
       counted = first_party_views
@@ -81,7 +81,7 @@ class PageGap
 
         snapshot = ConsentSnapshot.compose(ConsentSnapshot::Inputs.new(
           date: Date.iso8601(day), first_party: page_view.views_by_day[day].to_i, analytics: seen.dig(page_view.slug, day).to_i,
-          states: page_view.consent_by_day[day], ga: page_view.ga_by_day[day], suspects: page_view.suspect_by_day[day]
+          states: page_view.consent_by_day[day], tag: page_view.ga_by_day[day], suspects: page_view.suspect_by_day[day]
         ))
         snapshot if snapshot.complete?
       end
@@ -90,7 +90,7 @@ class PageGap
   end
 
   # The page's share lost week by week over the period, so one always out of line can be told from one that
-  # just changed; nil for a week with too few of our views to judge, or none GA had synced.
+  # just changed; nil for a week with too few of our views to judge, or none Mixpanel had synced.
   def weekly_percents(slug)
     weekly[slug] || weeks.map { nil }
   end
@@ -99,7 +99,7 @@ class PageGap
     (period.from.beginning_of_week..period.to).step(7).to_a
   end
 
-  # Only pages GA counted fewer views on, so one it counted more on can't hide views missing elsewhere.
+  # Only pages Mixpanel counted fewer views on, so one it counted more on can't hide views missing elsewhere.
   def missing_total
     rows.sum { |row| [row.gap, 0].max }
   end
@@ -119,7 +119,7 @@ class PageGap
 
   def to_csv(rows = self.rows)
     CSV.generate do |csv|
-      csv << ["Page", "Our views", "GA views", "Gap", "Gap %", "Well above the median"]
+      csv << ["Page", "Our views", "Mixpanel views", "Gap", "Gap %", "Well above the median"]
       rows.each { |row| csv << [row.slug, row.first_party, row.analytics, row.gap, row.percent&.round(4), (row.flagged ? "yes" : "no")] }
     end
   end
@@ -158,14 +158,19 @@ class PageGap
     end
   end
 
+  # Counted as Mixpanel::Summary counts a page's views, a day at a time.
   def analytics_views_by_day
-    rows = Google::Analytics::Stat.where(:date.in => synced_days.map { |day| Date.iso8601(day) }).pluck(:date, :page_path, :views)
-    rows.each_with_object(Hash.new { |totals, slug| totals[slug] = Hash.new(0) }) do |(date, path, views), totals|
-      totals[slug_of(path)][date.to_date.iso8601] += views.to_i
+    scope = Mixpanel::Event.human.where(name: Mixpanel::Event::PAGE_VIEW, :date.in => synced_days.map { |day| Date.iso8601(day) })
+    rows = Mixpanel::Event.collection.aggregate([
+      {"$match" => scope.selector},
+      {"$group" => {"_id" => {"path" => "$path", "date" => "$date"}, "views" => {"$sum" => 1}}}
+    ])
+    rows.each_with_object(Hash.new { |totals, slug| totals[slug] = Hash.new(0) }) do |row, totals|
+      totals[slug_of(row["_id"]["path"])][row["_id"]["date"].to_date.iso8601] += row["views"]
     end
   end
 
-  # The blog names a page without its trailing slash and GA by the address it was loaded at.
+  # The blog names a page without its trailing slash, and a path sent with one or with a query is the same page.
   def slug_of(path)
     path.to_s.sub(/[?#].*\z/, "").chomp("/").presence || "/"
   end
