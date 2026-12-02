@@ -201,6 +201,29 @@ shared:
       url_count: {label: URLs}
       error_count: {label: Errors}
       recrawl_requested_at: {label: Re-crawl asked for}
+  seznam_url_statuses:
+    label: Seznam URL status
+    route: seznam_url_statuses
+    sort: last_crawled_at
+    tabs: Seznam::UrlStatusesController::STATE_TABS
+    columns:
+      url: {label: URL, sort: asc, required: true}
+      state: {label: State, sort: asc}
+      title: {label: Title, sort: asc}
+      description: {label: Description}
+      last_crawled_at: {label: Last crawled, sort: desc}
+      indexed_at: {label: Index processed, sort: desc}
+      first_indexed_at: {label: First seen indexed, sort: desc}
+      fetched_at: {label: Checked, sort: desc}
+  seznam_reindex_requests:
+    label: Seznam reindex requests
+    route: seznam_reindex_requests
+    sort: requested_at
+    tabs: Seznam::ReindexRequestsController::STATE_TABS
+    columns:
+      url: {label: URL, sort: asc, required: true}
+      state: {label: State, sort: asc}
+      requested_at: {label: Requested, sort: desc}
   recaptcha_scores:
     label: reCAPTCHA scores
     period: true
