@@ -45,11 +45,11 @@ RSpec.describe "Analytics event", type: :request do
     expect(page.css("section[aria-labelledby=pages] tbody").text).not_to include("%)")
   end
 
-  it "opens from the event's name in the Engagement report, keeping the period" do
+  it "opens the event's Mixpanel page from its name in the Engagement report, keeping the period" do
     get google_analytics_engagement_breakdown_path("events", from: (yesterday - 6).iso8601, to: yesterday.iso8601)
 
     expect(page.at_css("tbody a[title='Open click']")["href"])
-      .to eq(google_analytics_event_path("click", from: (yesterday - 6).iso8601, to: yesterday.iso8601))
+      .to eq(mixpanel_event_path("click", from: (yesterday - 6).iso8601, to: yesterday.iso8601))
   end
 
   it "shows only the event's stored figures, by page, when GA can't be asked, and says so" do

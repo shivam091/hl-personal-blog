@@ -22,9 +22,9 @@ json.shortcuts [
     url: search_insight_report_path
   },
   {
-    name: "Analytics insights",
-    description: "What Google Analytics shows of readers",
-    url: analytics_insight_report_path
+    name: "Mixpanel",
+    description: "How readers find and read the blog",
+    url: mixpanel_overview_path
   },
   {
     name: "Content report",

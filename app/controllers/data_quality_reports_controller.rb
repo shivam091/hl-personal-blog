@@ -6,9 +6,9 @@ class DataQualityReportsController < ApplicationController
   def show
     load_blog_stats
     @granularity = ChartGranularity.new(params, period: @period)
-    @analytics = Google::Analytics::Summary.new(@period, country: @stats.country)
+    @mixpanel = Mixpanel::Summary.new(@period, country: @stats.country)
     @search = Google::SearchConsole::Summary.new(@period)
-    comparison = ViewComparison.new(@stats, @analytics)
+    comparison = ViewComparison.new(@stats, @mixpanel)
     @rows = comparison.rows
     @previous_rows = comparison.previous_by_path
 
@@ -18,12 +18,12 @@ class DataQualityReportsController < ApplicationController
         @syncs = SyncRequest.freshness
         @coverage = IndexCoverage.new
         # Every country's, as the page gaps are worked out for the whole site.
-        @page_gap = PageGap.new(@period)
+        @page_gap = PageGap.new(@period, analytics: Mixpanel::Summary.new(@period))
       end
       format.csv do
         send_csv comparison.to_csv,
-                 filename: "views-blog-vs-ga-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv",
-                 detail: "Blog vs GA views, #{@period}"
+                 filename: "views-blog-vs-mixpanel-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv",
+                 detail: "Blog vs Mixpanel views, #{@period}"
       end
     end
   end

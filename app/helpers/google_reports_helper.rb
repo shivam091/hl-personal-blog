@@ -287,7 +287,7 @@ module GoogleReportsHelper
     return tag.span("—", class: "text-slate-400") unless shown
 
     if key == :event_name
-      return link_to(shown, google_analytics_event_path(value, **@period.query), title: "Open #{shown}",
+      return link_to(shown, mixpanel_event_path(value, **@period.query), title: "Open #{shown}",
         class: "font-medium text-slate-900 hover:underline")
     end
 

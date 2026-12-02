@@ -5,7 +5,7 @@
 - counted = ->(row, metric) { safe_join([number_with_delimiter(row.public_send(metric)),
   (row_change(row.public_send(metric), previous[metric][row.country], DashboardHelper::HIGHER_IS_BETTER) if previous)].compact, " ") }
 - headings["search_clicks"] = "Search clicks" if extras.include?(:search_clicks)
-- headings["analytics_views"] = "GA views" if extras.include?(:analytics_views)
+- headings["mixpanel_views"] = "Mixpanel views" if extras.include?(:mixpanel_views)
 - banners = local_assigns[:banners]&.any? ? local_assigns[:banners] : nil
 - headings["banners"] = "Banners" if banners
 - headings["accept_rate"] = "Accept rate" if banners

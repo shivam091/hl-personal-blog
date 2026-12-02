@@ -189,19 +189,20 @@ RSpec.describe "Page views", type: :request do
     it "counts the visits AI assistants sent to the page, compared with the period before" do
       travel_to(Time.zone.parse("2026-10-12 12:00")) do
         PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a")
-        Google::Analytics::Stat.create!(date: Date.new(2026, 9, 1), page_path: "/post/a", views: 1)
-        Google::Analytics::LandingSourceStat.create!(date: Date.new(2026, 10, 10), page_path: "/post/a", channel_group: "Referral",
-          source: "perplexity.ai", medium: "referral", sessions: 4)
-        Google::Analytics::LandingSourceStat.create!(date: Date.new(2026, 10, 10), page_path: "/post/b", channel_group: "Referral",
-          source: "chatgpt.com", medium: "referral", sessions: 9)
+        day = Date.new(2026, 10, 10)
+        store_mixpanel(
+          Date.new(2026, 9, 1) => [mixpanel_view(Date.new(2026, 9, 1), "/post/a")],
+          day => [*Array.new(4) { mixpanel_view(day, "/post/a", "$referring_domain" => "www.perplexity.ai") },
+            *Array.new(9) { mixpanel_view(day, "/post/b", "$referring_domain" => "chatgpt.com") }]
+        )
 
         get page_view_path("/post/a", compare: "previous")
 
-        expect(Nokogiri::HTML5(response.body).at_css("#page-ai-assistant-visits").text.squish).to start_with("Visits from AI assistants 4")
+        expect(Nokogiri::HTML5(response.body).at_css("#page-ai-assistant-visits").text.squish).to eq("Visits from AI assistants 4 No earlier data")
       end
     end
 
-    it "scores the page with its search, Analytics, feed and index status over the period" do
+    it "scores the page with its search, Mixpanel, feed and index status over the period" do
       travel_to(Time.zone.parse("2026-10-12 12:00")) do
         PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a",
           "countriesByDay" => {"2026-10-10" => {"IN" => 3}})
@@ -210,13 +211,28 @@ RSpec.describe "Page views", type: :request do
         CrawledPage.create!(url: "https://blog.example.com/post/a/", last_modified_at: Time.zone.parse("2026-09-02"), indexed: true)
         Google::SearchConsole::Stat.create!(search_type: "web", date: Date.new(2026, 10, 10), page: "https://blog.example.com/post/a",
           page_path: "/post/a", query: "a query", clicks: 2, impressions: 20, position: 3.0)
-        Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: "/post/a", views: 4, engagement_seconds: 120)
+        day = Date.new(2026, 10, 10)
+        leave = ->(session, seconds, scroll, heading) do
+          mixpanel_event("page_leave", time: Time.zone.parse("2026-10-10 12:10"), path: "/post/a", session_id: session, "$device_id" => session,
+            "distinct_id" => "$device:#{session}", engaged_seconds: seconds, max_scroll_percent: scroll, last_heading: heading)
+        end
+        store_mixpanel(day => [
+          mixpanel_view(day, "/post/a", session: "s-1", device: "reader"), leave.("s-1", 120, 100, "Wrap-up"),
+          mixpanel_view(day, "/post/a", session: "s-2", device: "skimmer"), leave.("s-2", 20, 40, "Setting up"),
+          mixpanel_view(day, "/post/a", session: "s-3", device: "skimmer"), leave.("s-3", 10, 20, "Setting up"),
+          mixpanel_view(day, "/post/b", session: "s-4", device: "elsewhere")
+        ])
 
-        get page_view_path("/post/a")
+        get page_view_path("/post/a", compare: "off")
 
         page = Nokogiri::HTML5(response.body)
         expect(page.at_css("#page-queries ~ div table tbody td").text).to eq("a query")
-        expect(page.at_css("#page-analytics ~ ul").text.squish).to include("GA views 4", "Time per view 30s")
+        card = page.at_css("section[aria-labelledby=page-mixpanel]")
+        rows = card.css("li").to_h { |li| li.css("span").first(2).map { |span| span.text.squish } }
+        expect(rows).to include("Views" => "3", "Visitors" => "2", "Sessions" => "3", "Reading time per view" => "50s",
+          "Mean scroll" => "53%", "Read through" => "33.3%", "Where readers stop" => "Setting up", "Goal sessions" => "0")
+        expect(card.css("a").find { it.text.squish == "Sessions on this page" }["href"]).to eq(mixpanel_sessions_path(page: "/post/a", compare: "off"))
+        expect(card.text).not_to include("GA", "Google Analytics")
         expect(page.at_css("#page-status ~ ul").text.squish).to include("Tutorial: A post", "In the sitemap Yes", "Indexed Yes")
       end
     end
@@ -316,23 +332,24 @@ RSpec.describe "Page views", type: :request do
       expect(Nokogiri::HTML5(response.body).at_css("#like-rate").parent.text).to include("too few for a like rate")
     end
 
-    it "sets the page against GA: its gap beside the median, its consent states and what its gap is put down to" do
+    it "sets the page against Mixpanel: its gap beside the median, its consent states and what its gap is put down to" do
       travel_to(Time.zone.parse("2026-10-12 12:00")) do
-        %w[/a /b /c].each do |slug|
+        day = Date.new(2026, 10, 10)
+        views = %w[/a /b /c].flat_map do |slug|
           PageView.collection.insert_one("_id" => slug, "slug" => slug, "countriesByDay" => {"2026-10-10" => {"IN" => 100}})
-          Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: slug, views: 80)
+          Array.new(80) { mixpanel_view(day, slug) }
         end
         PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a",
           "countriesByDay" => {"2026-10-10" => {"IN" => 100}},
           "consentByDay" => {"2026-10-10" => {"granted" => 50, "denied" => 20, "pending" => 10, "default" => 20}},
           "gaByDay" => {"2026-10-10" => {"loaded" => 80, "blocked" => 10}})
-        Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: "/post/a", views: 50)
+        store_mixpanel(day => views + Array.new(50) { mixpanel_view(day, "/post/a") })
 
         get page_view_path("/post/a", from: "2026-10-10", to: "2026-10-11")
 
         page = Nokogiri::HTML5(response.body)
-        card = page.at_css("section[aria-labelledby=page-vs-ga]")
-        expect(card.text.squish).to include("GA missed 50.0% of this page's views over the 1 day it has synced (median across pages 20.0%).",
+        card = page.at_css("section[aria-labelledby=page-vs-mixpanel]")
+        expect(card.text.squish).to include("Mixpanel missed 50.0% of this page's views over the 1 day it has synced (median across pages 20.0%).",
           "Well above the median")
         expect(card.css("[role=img]").map { it["aria-label"] }).to include(a_string_starting_with("This page's views in the period by the reader's consent state"))
         expect(card.text).to include("No banner needed", "Pending")
@@ -342,13 +359,13 @@ RSpec.describe "Page views", type: :request do
       end
     end
 
-    it "leaves out the comparison with GA for a page without consent data in the period" do
+    it "leaves out the comparison with Mixpanel for a page without consent data in the period" do
       PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a",
         "countriesByDay" => {"2026-09-01" => {"IN" => 3}})
 
       get page_view_path("/post/a")
 
-      expect(Nokogiri::HTML5(response.body).at_css("#page-vs-ga")).to be_nil
+      expect(Nokogiri::HTML5(response.body).at_css("#page-vs-mixpanel")).to be_nil
     end
 
     it "shows the home page, whose id is just a slash" do
