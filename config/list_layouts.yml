@@ -1,17 +1,1 @@
-shared:
-  analytics_acquisition:
-    label: Analytics acquisition
-    route: google_analytics_acquisition
-    columns_from: Google::Analytics::AcquisitionController
-  analytics_engagement:
-    label: Analytics engagement
-    route: google_analytics_engagement
-    columns_from: Google::Analytics::EngagementController
-  analytics_users:
-    label: Analytics users
-    route: google_analytics_users
-    columns_from: Google::Analytics::UsersController
-  analytics_retention:
-    label: Analytics retention
-    route: google_analytics_retention
-    columns_from: Google::Analytics::RetentionController
+shared: {}

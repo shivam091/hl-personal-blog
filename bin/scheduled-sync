@@ -16,13 +16,12 @@ cd "$(dirname "$0")/.."
 tasks=(
   "google:search_console:sync"
   "google:search_console:sync_sitemaps"
-  "google:analytics:sync[$DAYS]"
   "mixpanel:sync[$DAYS]"
   "google:recaptcha:sync"
   "google:safe_browsing:sync"
 )
 
-echo "== Scheduled sync, ${RAILS_ENV:-development}, Analytics stats for the last $DAYS days =="
+echo "== Scheduled sync, ${RAILS_ENV:-development}, Mixpanel events for the last $DAYS days =="
 
 failed=()
 for task in "${tasks[@]}"; do

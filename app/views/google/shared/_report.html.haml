@@ -21,24 +21,11 @@
     = icon("info", size: 16, class: "mt-0.5 shrink-0 text-slate-400")
     %span= @breakdown.note
 
-- kept = [@chart&.plotting, @trend&.selection, @event_choice]
+- kept = [@chart&.plotting, @trend&.selection]
 = render "google/shared/period", period: @period, keep: [@filtering, @sorting, @pagination, *kept]
 = render "shared/period_notes", notes: [@breakdown.caution]
 = search_panel @filtering, keep: [@period, @sorting, @pagination, *kept]
 = filter_tabs(@filtering, counts: @tab_counts, keep: [@period, @sorting, @pagination, *kept]) if @filtering.tabs
-
-- if @live_error
-  %p{class: "mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900", role: "status"}
-    = icon("alert-triangle", size: 16, class: "mt-0.5 shrink-0 text-amber-600")
-    %span
-      Couldn't get users and sessions from Google Analytics (#{@live_error}), so they're added up from the stored days and pages,
-      and count a reader again on each day and page they were seen.
-
-- if @event_error
-  %p{class: "mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900", role: "status"}
-    = icon("alert-triangle", size: 16, class: "mt-0.5 shrink-0 text-amber-600")
-    %span
-      Couldn't get the chosen event's figures from Google Analytics (#{@event_error}), so Event count and Key events count every event.
 
 - figures = {metrics: figure_metrics, totals: @totals, previous_totals: @previous_totals, previous_period: @period.previous}
 - if @trend
@@ -76,12 +63,10 @@
                 = sort_header @sorting, heading, key.to_s, keep: sort_keep, class: "px-3 py-2.5 align-top font-semibold" do
                   = split_select(splits) if splits && index.zero?
             - else
-              - event_filter = event_filters.find { |filter| filter.field == metric.field }
               = sort_header @sorting, metric.label, metric.field.to_s, keep: sort_keep, title: metric.hint,
-                class: "px-3 py-2.5 text-right align-top font-semibold whitespace-nowrap" do
-                = event_select(event_filter, metric.label) if event_filter
+                class: "px-3 py-2.5 text-right align-top font-semibold whitespace-nowrap"
         - if report_shares?
-          -# Above the rows, as in GA, so each share is read against it.
+          -# Above the rows, so each share is read against it.
           -# No border of its own: a collapsed one stays behind when the head
           -# sticks, leaving a gap rows show through, and the header cells
           -# already draw the line above it.

@@ -34,10 +34,6 @@ class SyncRequest
         Google::SearchConsole::SyncJob.perform_later(only: ["url_inspections"],
           limit: request.limit || Google::SearchConsole::UrlInspectionSyncService::DEFAULT_LIMIT, request_id: request.id.to_s)
       }),
-    Kind.new(key: "analytics", section: "Analytics acquisition, engagement, users & retention", source: "Google Analytics", page: :google_analytics_acquisition_path,
-      enqueue: ->(request) { Google::Analytics::SyncJob.perform_later(request.days, request.to_date.iso8601, request_id: request.id.to_s) }),
-    Kind.new(key: "analytics_annotations", section: "Analytics annotations", source: "Google Analytics", page: :google_analytics_settings_path,
-      enqueue: ->(request) { Google::Analytics::AnnotationJob.perform_later(request_id: request.id.to_s) }),
     Kind.new(key: "mixpanel", section: "Mixpanel events & sessions", source: "Mixpanel", page: :mixpanel_overview_path,
       enqueue: ->(request) { Mixpanel::SyncJob.perform_later(request.days, request.to_date.iso8601, request_id: request.id.to_s) }),
     Kind.new(key: "mixpanel_annotations", section: "Mixpanel annotations", source: "Mixpanel", page: :mixpanel_overview_path,
@@ -68,7 +64,7 @@ class SyncRequest
     Kind.new(
       key: "consent_snapshot",
       section: "Consent snapshots",
-      source: "Blog views & GA",
+      source: "Blog views & Mixpanel",
       page: :consent_report_path,
       enqueue: ->(request) { ConsentSnapshotJob.perform_later(from: request.from_date, to: request.to_date, request_id: request.id.to_s) }
     )

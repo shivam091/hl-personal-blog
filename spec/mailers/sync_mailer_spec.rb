@@ -36,7 +36,7 @@ RSpec.describe SyncMailer, type: :mailer do
 
   it "lists each sync that went wrong with its first errors, escaped" do
     SyncRequest.create!(
-      kind: "analytics",
+      kind: "mixpanel",
       status: "partial",
       trigger: "rake",
       created_at: now - 1.hour,
@@ -52,7 +52,7 @@ RSpec.describe SyncMailer, type: :mailer do
     expect(message.subject).to eq("Sync digest: 1 with errors of 1")
     expect(html).to include("Needs a look", "With errors", "Day &lt;1&gt; failed", "Day 3 failed", "and 2 more errors")
     expect(html).not_to include("Day 4 failed")
-    expect(text).to include("- Analytics acquisition, engagement, users & retention: With errors", "  Day <1> failed", "  and 2 more errors")
+    expect(text).to include("- Mixpanel events & sessions: With errors", "  Day <1> failed", "  and 2 more errors")
   end
 
   it "says when a consent snapshot is missing, though no sync failed" do

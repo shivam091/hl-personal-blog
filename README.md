@@ -137,10 +137,52 @@ Active Job, because the process exits when it's done. A run with no entries
 synced and errors exits non-zero, so it shows as failed; the logs list each
 skipped entry.
 
-Each sync then marks its new entries on Google Analytics' charts as
-annotations ([`AnnotationService`](app/services/google/analytics/annotation_service.rb)).
-For that, the service account must be an Editor of the property (Admin →
-Property access management).
+Each sync then marks its new entries on Mixpanel's charts as annotations
+([`Mixpanel::AnnotationService`](app/services/mixpanel/annotation_service.rb)),
+skipping any already marked. For that, the service account needs the
+Analyst role or above on the project. **Sync… → Mark recent posts** on any
+Mixpanel page does the same by hand.
+
+## Mixpanel
+
+The blog sends its events to Mixpanel (from the reader's browser, once they
+accept cookies or where none are needed). [`Mixpanel::SyncService`](app/services/mixpanel/sync_service.rb)
+copies them back through the raw export API, one day a request, into
+[`Mixpanel::Event`](app/models/mixpanel/event.rb), keeping each event's
+useful properties: page, title, content group, session and view ids,
+source and UTM tags, country, region and city, device, browser and screen,
+consent and theme, and the event's own properties (reading time, scroll
+depth, form, search term, Web Vital…). Bots and other hosts' events are
+kept but marked, so reports leave them out.
+
+- **No duplicates.** An event's Mixpanel insert id is its document id, so
+  syncing a day again updates rather than adds, and a day's events gone
+  from Mixpanel are deleted.
+- **Retries.** A timeout, a dropped connection, a stream cut off mid-line,
+  or a 408, 429 or 5xx is asked again after 2, 4, 8 and 16 seconds
+  ([`Mixpanel::Client`](app/services/mixpanel/client.rb)). A refusal (401,
+  403, 429 after the retries) stops the run, since the days after it would be
+  refused too.
+- **Sessions.** Each sync rebuilds the sessions it touched into
+  [`Mixpanel::Session`](app/models/mixpanel/session.rb), by the session id
+  the blog sends: landing and exit page, source, every page in order with
+  its reading time, scroll depth and the last heading reached, goals
+  reached, and trouble met (rage and dead clicks, script errors, poor Web
+  Vitals). `bin/rails mixpanel:rebuild_sessions` rebuilds them all.
+
+Every page is under **Mixpanel** in the nav: Overview, Pages, Acquisition,
+Conversions, Retention, Interactions, Search, Web Vitals, Issues, Sessions
+(each opening onto its pages, and each page onto its events), Visitors,
+Events and Quota. The dashboard, page view scorecards, country, consent and
+content reports read the same events.
+
+```bash
+bin/rails 'mixpanel:sync[7]'          # the last 7 days (default 3, at most 45)
+bin/rails mixpanel:rebuild_sessions   # after a change to how sessions are built
+```
+
+Each day synced is one of the project's 60 export queries an hour; the
+**Mixpanel quota** page counts them from the external calls recorded.
 
 ## Request logs
 
@@ -190,7 +232,7 @@ which runs these rake tasks, each even if one before it failed:
 | Task | Covers |
 |---|---|
 | `google:search_console:sync` | Search Console stats, from the first day not yet final |
-| `google:analytics:sync[7]` | Google Analytics stats, last 7 days |
+| `mixpanel:sync[7]` | Mixpanel events and sessions, last 7 days |
 | `google:recaptcha:sync` | reCAPTCHA scores, every day Google still holds |
 | `google:safe_browsing:sync` | Every outbound link readers have clicked, against Google Safe Browsing (credentials `google.api_key`) |
 
@@ -199,7 +241,7 @@ The same script runs by hand, against development unless told otherwise:
 ```bash
 bin/scheduled-sync                        # development database
 RAILS_ENV=production bin/scheduled-sync   # live database
-DAYS=90 bin/scheduled-sync                # a longer window for the Analytics stats
+DAYS=45 bin/scheduled-sync                # a longer window for Mixpanel (at most 45)
 ```
 
 Every run is listed under **Sync requests**, started by "rake". GitHub
@@ -363,6 +405,14 @@ ipinfo:
 # overrides the feed.
 blog:
   url: https://harshal-ladhe.vercel.app
+
+# Mixpanel's raw export and app APIs, through a service account
+# (Organization settings → Service accounts) with access to the project.
+mixpanel:
+  project_id: "4088180"
+  service_account_username: name.mp-service-account
+  service_account_secret: ...
+  data_host: data.mixpanel.com   # data-eu.mixpanel.com or data-in.mixpanel.com for those residencies
 ```
 
 On Render, set the `RAILS_MASTER_KEY` environment variable to the contents of

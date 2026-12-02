@@ -4,13 +4,10 @@ module Google
   module DailyReport
     extend ActiveSupport::Concern
 
-    # Overridable per breakdown because GA's reports don't share one shape: a
-    # landing page report differs from an events report, a page's event count
-    # is stored apart from its traffic, and key events are narrower than the
-    # rows they're read from. A split by a second dimension names its parent
-    # tab so it sits under that tab, as GA's secondary dimension does, rather
-    # than crowding the tabs.
-    Breakdown = Struct.new(:key, :label, :keys, :headings, :criteria, :search, :default_sort, :metrics, :live_metrics, :chart_metric, :merged, :live_filters, :note,
+    # Overridable per breakdown because the reports don't share one shape. A
+    # split by a second dimension names its parent tab so it sits under that
+    # tab rather than crowding the tabs.
+    Breakdown = Struct.new(:key, :label, :keys, :headings, :criteria, :search, :default_sort, :metrics, :chart_metric, :merged, :note,
       :parent, :split_label, :caution, keyword_init: true) do
       def model
         criteria.call.klass
@@ -23,11 +20,6 @@ module Google
         fields.is_a?(Hash) ? fields : fields.index_with(&:itself)
       end
 
-      # Worked out per request where the rows GA should match are only
-      # known from stored data.
-      def fixed_live_filters
-        Array(live_filters.respond_to?(:call) ? live_filters.call : live_filters)
-      end
     end
 
     # Some figures are better low (a search position), so the first sort
@@ -45,8 +37,8 @@ module Google
       end
     end
 
-    # So rows given GA's own figures still page and export like the grouped
-    # scope they replace.
+    # So rows given another collection's figures still page and export like
+    # the grouped scope they replace.
     class LoadedRows
       include Enumerable
 
@@ -77,11 +69,7 @@ module Google
       end
     end
 
-    # Only searches GA can make the same way, so its figures cover the same
-    # rows as the stored ones.
-    LIVE_MATCH_TYPES = {Filtering::Contains => "CONTAINS", Filtering::Match => "CONTAINS", Filtering::Select => "EXACT"}.freeze
-
-    # GA gives weekdays and hours as numbers, which sort in time order but
+    # Weekdays and hours are stored as numbers, which sort in time order but
     # read slower than names.
     VALUE_LABELS = {
       day_of_week: ->(value) { Date::DAYNAMES[value.to_i] if value.to_s.match?(/\A[0-6]\z/) },
@@ -99,7 +87,7 @@ module Google
     # As many as the categorical palette has hues, so no two lines share one.
     CHART_ROWS = ChartsHelper::SHARE_COLORS.size
 
-    # Weeks start on Sunday, as GA's do, so a week here is the week there.
+    # Weeks start on Sunday, as Search Console's do, so a week here is the week there.
     CHART_BUCKETS = ChartGranularity.buckets(:sunday)
 
     Chart = Struct.new(:metric, :dates, :total, :rows, :plotting, :previous_total, :previous_name, keyword_init: true) do
@@ -135,32 +123,6 @@ module Google
       end
     end
 
-    # Stored traffic holds every event together, so a figure narrowed to one
-    # event has to be asked of GA.
-    EventFilter = Struct.new(:field, :param, :metric, :key_events_only, keyword_init: true)
-    EVENT_FILTERS = [
-      EventFilter.new(field: :event_count, param: :event, metric: "eventCount"),
-      EventFilter.new(field: :key_events, param: :key_event, metric: "keyEvents", key_events_only: true)
-    ].freeze
-
-    # Kept in the URL like a search, so sorting, paging or another breakdown
-    # keeps the event a figure is narrowed to.
-    EventChoice = Struct.new(:filters, :choices, :events, keyword_init: true) do
-      class << self
-        def read(params, filters:, choices:)
-          new(
-            filters: filters,
-            choices: choices,
-            events: filters.to_h { |filter| [filter.field, params[filter.param].presence_in(choices.fetch(filter.field))] }.compact
-          )
-        end
-      end
-
-      def query
-        filters.to_h { |filter| [filter.param, events[filter.field]] }.compact
-      end
-    end
-
     # The period compared with is read bucket for bucket against this one,
     # so its line runs under the same dates.
     # Figures stored by the hour fit none of the buckets that can be picked.
@@ -190,7 +152,7 @@ module Google
     included do
       before_action :set_breakdown
       helper_method :breakdown_query, :sync_dialog_locals, :report_metrics, :figure_metrics, :report_breakdowns, :sync_kind, :report_shares?,
-                    :unanswerable_search, :event_filters, :table_metrics, :table_columns, :unsettled_from
+                    :unanswerable_search, :table_metrics, :table_columns, :unsettled_from
     end
 
     class_methods do
@@ -249,25 +211,8 @@ module Google
       @breakdown.metrics || self.class::METRICS
     end
 
-    # Named with the event they're narrowed to, so a figure doesn't
-    # read as every event's.
     def figure_metrics
-      report_metrics.map do |metric|
-        event = @narrowed && @event_choice.events[metric.field]
-        event ? metric.dup.tap { |narrowed| narrowed.label = "#{metric.label} (#{event})" } : metric
-      end
-    end
-
-    # Only for traffic rows, which hold every event together; a row of
-    # events is already one kind of event.
-    def event_filters
-      @event_filters ||=
-        if self.class.const_defined?(:EVENT_FILTERING) && self.class::EVENT_FILTERING && @breakdown.model.include?(Analytics::Traffic)
-          fields = report_metrics.map(&:field)
-          EVENT_FILTERS.select { |filter| fields.include?(filter.field) }
-        else
-          []
-        end
+      report_metrics
     end
 
     def sync_kind
@@ -291,7 +236,7 @@ module Google
 
     # The figures in the saved order, less the hidden ones; a figure this
     # breakdown doesn't have is skipped rather than drawn empty. Until one
-    # is saved, each breakdown keeps its own order, as GA's reports do.
+    # is saved, each breakdown keeps its own order.
     def laid_out_metrics
       return report_metrics unless @layout&.customized?
 
@@ -321,7 +266,7 @@ module Google
     # countries; other searches belong to the breakdown they were made in.
     def breakdown_query
       {**@period.query, **(@filtering.tabs ? {@filtering.tabs.name => @filtering.tab} : {}), **@filtering.query_for(shared_search_fields),
-       **(@trend&.selection&.query || {}), **(@event_choice&.query || {})}.compact
+       **(@trend&.selection&.query || {})}.compact
     end
 
     # So a search the stored figures can't answer says why, rather than
@@ -367,11 +312,8 @@ module Google
       @sorting = Sorting.new(params, columns: sorts, tiebreaker: @breakdown.keys, default: default)
       @filtered = @filtering.apply(@period.apply(breakdown_criteria))
       @rows_scope = @sorting.apply(@filtered.klass.grouped(@filtered, by: @breakdown.keys))
-      @live = live_figures(@period) if live_metrics
       @merged = merged_figures(@period) if @breakdown.merged
-      @event_choice = read_event_choice if event_filters.any?
-      @narrowed = narrowed_figures(@period) if @event_choice&.events&.any?
-      @rows_scope = LoadedRows.new(sort_rows(merge_figures(@rows_scope))) if @live || @merged || @narrowed
+      @rows_scope = LoadedRows.new(sort_rows(merge_figures(@rows_scope))) if @merged
     end
 
     def load_page
@@ -379,12 +321,9 @@ module Google
       # Loaded once, since a grouped scope re-runs its aggregation each time it's read.
       @rows = @pagination.records.to_a
       @totals = totals_for(@period)
-      @totals = @totals.merge(@live.total) if @live
       @totals = @totals.merge(@merged[:total]) if @merged
-      @totals = narrow(@totals, @narrowed.total) if @narrowed
-      # Only once a comparison is picked, since a live figure's costs a GA
-      # call; and not with a period from before the first sync, which would
-      # read as a jump from zero.
+      # Not with a period from before the first sync, which would read as a
+      # jump from zero.
       if @period.compare? && @filtered.klass.where(:date.lte => @period.previous.from).exists?
         @previous_totals = previous_totals
         @previous_rows = previous_rows
@@ -400,24 +339,12 @@ module Google
       @breakdown.criteria.call
     end
 
-    # GA's own figures against stored ones would be a change made up of the
-    # two ways of counting, so without the earlier period's there's none.
     def previous_totals
       totals = totals_for(@period.previous)
-      if @breakdown.merged
-        @previous_merged = merged_figures(@period.previous)
-        totals = totals.merge(@previous_merged[:total])
-      end
-      if @narrowed
-        @previous_narrowed = narrowed_figures(@period.previous)
-        return unless @previous_narrowed
+      return totals unless @breakdown.merged
 
-        totals = narrow(totals, @previous_narrowed.total)
-      end
-      return totals unless @live
-
-      @previous_live = live_figures(@period.previous)
-      totals.merge(@previous_live.total) if @previous_live
+      @previous_merged = merged_figures(@period.previous)
+      totals.merge(@previous_merged[:total])
     end
 
     # Searched the same way as the rows they join, so a page's figures are
@@ -432,13 +359,8 @@ module Google
        total: fields.transform_values { |field| totals.value(field) }}
     end
 
-    # Only for this page's rows. GA's figures come from the one call the
-    # totals already made, and without them there's no change to show, as
-    # for the totals.
+    # Only for this page's rows, since the rest aren't shown.
     def previous_rows
-      return if @narrowed && !@previous_narrowed
-      return if @live && !@previous_live
-
       keys = @breakdown.keys
       shown = @rows.map { |row| keys.map { |key| row[key] } }
       return {} if shown.empty?
@@ -446,9 +368,7 @@ module Google
       criteria = previous_rows_criteria(@period.previous).any_of(*shown.map { |values| keys.zip(values).to_h })
       criteria.klass.grouped(criteria, by: keys).to_h do |row|
         values = keys.map { |key| row[key] }
-        row = row.merge(@previous_live.rows.fetch(values) { live_fields.index_with(0) }) if @previous_live
         row = row.merge(@previous_merged[:rows].fetch(values) { @breakdown.merged_fields.keys.index_with(0) }) if @previous_merged
-        row = narrow(row, narrowed_row(@previous_narrowed, values)) if @previous_narrowed
         [values, row]
       end
     end
@@ -457,106 +377,11 @@ module Google
       totals_criteria(period)
     end
 
-    def live_metrics
-      @breakdown.live_metrics || (self.class::LIVE_METRICS if self.class.const_defined?(:LIVE_METRICS))
-    end
-
-    # So GA being unavailable still leaves the summed figures to read, and
-    # says why they run high.
-    def live_figures(period)
-      dimensions = Analytics::SyncService.dimensions_for(@breakdown.model)
-      filters = live_filters(dimensions)
-      raise Analytics::LiveFigures::Unavailable, "this search can't be asked of Google Analytics" unless filters
-
-      asked = @breakdown.keys.index_with { |key| dimensions.fetch(key) }
-      live = Analytics::LiveFigures.call(from: period.from, to: period.to, dimensions: asked, metrics: live_metrics, filters: filters)
-      live_extras.reduce(live) do |result, extra|
-        found = Analytics::LiveFigures.call(from: period.from, to: period.to, dimensions: asked, metrics: extra[:metrics],
-          filters: filters + extra[:filters])
-        zero = extra[:metrics].keys.index_with(0)
-        Analytics::LiveFigures::Result.new(rows: result.rows.to_h { |values, figures| [values, figures.merge(found.rows.fetch(values, zero))] },
-          total: result.total.merge(found.total))
-      end
-    rescue Analytics::LiveFigures::Unavailable => e
-      @live_error = e.message if period.equal?(@period)
-      nil
-    end
-
-    # Only those the report shows, since each is a GA call of its own.
-    def live_extras
-      shown = report_metrics.map(&:field)
-      Analytics::SyncService.extras_for(@breakdown.model).select { |extra| extra[:metrics].keys.intersect?(shown) }
-    end
-
-    def live_fields
-      live_metrics.keys + live_extras.flat_map { |extra| extra[:metrics].keys }
-    end
-
-    def live_filters(dimensions)
-      return if @filtering.tab.present?
-
-      fixed = Analytics::SyncService.filters_for(@breakdown.model) + @breakdown.fixed_live_filters
-      fixed + @filtering.fields.filter_map do |field|
-        value = @filtering.values[field.name]
-        next unless value
-
-        dimension = dimensions[field.field]
-        match_type = field.is_a?(Filtering::Match) && @filtering.values[field.match_param] ? "EXACT" : LIVE_MATCH_TYPES[field.class]
-        return nil unless dimension && match_type
-
-        [dimension, match_type, value]
-      end
-    end
-
-    def read_event_choice
-      events = @period.apply(Analytics::EventStat.all)
-      choices = event_filters.to_h do |filter|
-        [filter.field, (filter.key_events_only ? events.where(:key_events.gt => 0) : events).distinct(:event_name).sort]
-      end
-      EventChoice.read(params, filters: event_filters, choices: choices)
-    end
-
-    # Each asked apart, since each figure can be narrowed to its own event.
-    # So GA being unavailable still leaves figures to read, and says why they
-    # count every event.
-    def narrowed_figures(period)
-      dimensions = Analytics::SyncService.dimensions_for(@breakdown.model)
-      filters = live_filters(dimensions)
-      raise Analytics::LiveFigures::Unavailable, "this search can't be asked of Google Analytics" unless filters
-
-      results = @event_choice.filters.filter_map do |filter|
-        event = @event_choice.events[filter.field]
-        next unless event
-
-        Analytics::LiveFigures.call(from: period.from, to: period.to, dimensions: @breakdown.keys.index_with { |key| dimensions.fetch(key) },
-          metrics: {filter.field => filter.metric}, filters: [*filters, ["eventName", "EXACT", event]])
-      end
-      Analytics::LiveFigures::Result.new(rows: results.map(&:rows).reduce { |all, rows| all.merge(rows) { |_, a, b| a.merge(b) } },
-        total: results.map(&:total).reduce(:merge))
-    rescue Analytics::LiveFigures::Unavailable => e
-      @event_error = e.message if period.equal?(@period)
-      nil
-    end
-
-    # Events per session stays over every event, as in GA, where an event
-    # chosen for Event count narrows only that column.
-    def narrow(row, figures)
-      row.merge(every_event_count: row.value(:event_count), **figures)
-    end
-
-    # A row GA has nothing for had none of the chosen event.
-    def narrowed_row(narrowed, values)
-      narrowed.total.keys.index_with(0).merge(narrowed.rows.fetch(values, {}))
-    end
-
-    # A row GA, or the merged collection, has nothing for had none of
-    # those figures.
+    # A row the merged collection has nothing for had none of those figures.
     def merge_figures(rows)
       rows.map do |row|
         values = @breakdown.keys.map { |key| row[key] }
-        row = row.merge(@live.rows.fetch(values) { live_fields.index_with(0) }) if @live
         row = row.merge(@merged[:rows].fetch(values) { @breakdown.merged_fields.keys.index_with(0) }) if @merged
-        row = narrow(row, narrowed_row(@narrowed, values)) if @narrowed
         row
       end
     end
