@@ -11,7 +11,8 @@
 # the live database out of the free tier's storage. Google's figures are
 # this app's own copies too and the next largest, so they have one as well
 # (mongodb.google), and Bing's and Yandex's have one each (mongodb.bing and
-# mongodb.yandex).
+# mongodb.yandex). Services too small to need their own, Seznam so far, share
+# one (mongodb.other_services).
 #
 # Development uses a local mongod filled by bin/copy-db-to-dev, so changes
 # can be tried against real data without touching what the frontend serves.
@@ -20,7 +21,7 @@
 <% mongodb = Rails.application.credentials.mongodb || {} %>
 <% databases = {
   default: [mongodb[:blog] || {}, "personal-blog", "personal-blog-dev"],
-  **%i[mixpanel google bing yandex].to_h { |name| [name, [mongodb[name] || {}, name.to_s, "personal-blog-#{name}-dev"]] }
+  **%i[mixpanel google bing yandex other_services].to_h { |name| [name, [mongodb[name] || {}, name.to_s, "personal-blog-#{name}-dev"]] }
 } %>
 
 # Atlas users live in the admin database. Atlas publishes authSource=admin in
@@ -71,6 +72,7 @@ test:
     google: *test_client
     bing: *test_client
     yandex: *test_client
+    other_services: *test_client
   options:
     raise_not_found_error: true
     # Times come back in the app time zone (IST); MongoDB still stores UTC.

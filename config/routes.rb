@@ -156,6 +156,16 @@ Rails.application.routes.draw do
     end
   end
 
+  namespace :seznam do
+    resource :indexing, only: :show, controller: "indexing" do
+      post :sync
+    end
+    resources :url_statuses, only: :index, path: "url-status" do
+      post :sync, on: :collection
+    end
+    resources :reindex_requests, only: %i[index create], path: "reindex-requests"
+  end
+
   resources :request_logs, only: %i[index show destroy], path: "request-logs" do
     collection do
       post :clear
