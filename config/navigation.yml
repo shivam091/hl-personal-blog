@@ -110,6 +110,23 @@ shared:
           icon: waypoints
           route: yandex_sitemaps
 
+    - label: Other services
+      icon: blocks
+      items:
+        - label: Seznam
+          icon: earth
+          items:
+            - label: Crawl and indexing
+              icon: chart-column-stacked
+              route: seznam_indexing
+            - label: URL status
+              full_label: Seznam URL status
+              icon: file-scan
+              route: seznam_url_statuses
+            - label: Reindex requests
+              icon: list-restart
+              route: seznam_reindex_requests
+
     - label: Monitoring
       icon: activity
       items:

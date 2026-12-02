@@ -226,6 +226,33 @@ class SyncRequest
       }
     ),
     Kind.new(
+      key: "seznam_indexing",
+      section: "Seznam crawl and indexing",
+      source: "Seznam Webmaster",
+      page: :seznam_indexing_path,
+      enqueue: ->(request) {
+        Seznam::SyncJob.perform_later(only: ["indexing"], request_id: request.id.to_s)
+      }
+    ),
+    Kind.new(
+      key: "seznam_url_statuses",
+      section: "Seznam URL status",
+      source: "Seznam Webmaster",
+      page: :seznam_url_statuses_path,
+      enqueue: ->(request) {
+        Seznam::SyncJob.perform_later(only: ["url_statuses"], request_id: request.id.to_s)
+      }
+    ),
+    Kind.new(
+      key: "seznam_reindex_submission",
+      section: "Seznam reindex submission",
+      source: "Seznam Webmaster",
+      page: :seznam_reindex_requests_path,
+      enqueue: ->(request) {
+        Seznam::ReindexSubmitJob.perform_later(request_id: request.id.to_s)
+      }
+    ),
+    Kind.new(
       key: "url_inspections",
       section: "Google URL inspection",
       source: "Search Console",

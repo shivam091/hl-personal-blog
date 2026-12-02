@@ -1,0 +1,22 @@
+- cell = "px-3 py-2"
+- shown = samples.first(Seznam::IndexingController::LINKS_SHOWN)
+
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: id, title: title, icon: icon} do
+    - if samples.empty?
+      %p{class: empty_note_class}= none
+    - else
+      %div{class: "overflow-x-auto"}
+        %table{class: "min-w-full text-sm"}
+          %thead{class: table_head_class}
+            %tr
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} URL
+              %th{scope: "col", class: "#{cell} text-left font-semibold"} First listed
+          %tbody
+            - shown.each do |sample|
+              %tr{class: "border-b border-slate-100 last:border-b-0"}
+                %td{class: "#{cell} break-all"}= sample.url
+                %td{class: "#{cell} whitespace-nowrap"}= l(sample.first_seen_on)
+      %p{class: footnote_class}
+        = note
+        = "The newest #{shown.size} of #{number_with_delimiter(samples.size)} are shown." if samples.size > shown.size
