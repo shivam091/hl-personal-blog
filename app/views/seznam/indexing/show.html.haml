@@ -1,0 +1,56 @@
+- content_for :title, "Seznam crawl and indexing"
+- cell = "px-3 py-2"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Crawl and indexing
+    %p{class: subtitle_class}
+      How many of the blog's pages Seznam, the Czech search engine, has downloaded and indexed, and the addresses it had trouble with.
+      It gives no clicks, impressions or positions.
+    = last_sync_status("seznam_indexing")
+  %div{class: toolbar_class}
+    - if @days.any?
+      = link_to seznam_indexing_path(format: :csv), class: outline_button_class do
+        = icon("download", size: 14)
+        Export CSV
+    = button_to sync_seznam_indexing_path, form_class: "inline-flex", class: primary_button_class do
+      = icon("refresh", size: 14)
+      Sync
+
+- if @days.empty? && @errors.empty? && @redirects.empty? && @outside_sitemap.empty?
+  = render "shared/empty_state", icon: "inbox", message: "No figures yet. Sync to fetch them from Seznam, which can take days to gather them for a newly added site."
+- else
+  - if @days.any?
+    %section{class: "mb-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm", aria: {label: "Pages by how Seznam sees them"}}
+      %dl{class: "grid grid-cols-2 sm:grid-cols-4"}
+        - seznam_index_tiles(@days).each do |label, value, color, note|
+          %div{class: "border-t-4 px-4 py-3", style: "border-color: #{color}"}
+            %dt{class: "text-xs font-medium text-slate-600"}= label
+            %dd{class: "mt-1 text-2xl font-semibold tabular-nums", style: "color: #{color}"}= value ? number_with_delimiter(value) : "—"
+            %dd{class: "text-xs text-slate-500"}= note
+      - measures = seznam_index_measures(@days)
+      - if measures.any?
+        %div{class: "border-t border-slate-200 px-4 py-3"}
+          = measures_chart(@days.map(&:date), measures, label: "#{measures.map(&:name).to_sentence} per day, each on its own scale", per: :day)
+
+  = render "samples", id: "errors", title: "Pages with errors", icon: "bug", samples: @errors,
+    none: "Seznam hasn't listed any page with an error.", note: "Whether or not the sitemap has them."
+  = render "samples", id: "redirects", title: "Redirects", icon: "split", samples: @redirects,
+    none: "Seznam hasn't listed any redirect.", note: "A redirect is fine if it's meant."
+  = render "samples", id: "outside-sitemap", title: "In the index, but not in the sitemap", icon: "search-check", samples: @outside_sitemap,
+    none: "Seznam hasn't listed any indexed page the sitemap leaves out.", note: "Often a page since removed, or another address of one that's there."
+
+  - if @days.any?
+    %div{class: table_card_class}
+      %table{class: "min-w-full text-sm"}
+        %thead{class: "border-b border-slate-200 bg-slate-50 text-left text-slate-700"}
+          %tr
+            %th{scope: "col", class: "#{cell} font-semibold"} Date
+            - Seznam::IndexDay::LABELS.each_value do |label|
+              %th{scope: "col", class: "#{cell} text-right font-semibold"}= label
+        %tbody
+          - @days.reverse_each do |day|
+            %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+              %td{class: "#{cell} whitespace-nowrap"}= l(day.date)
+              - Seznam::IndexDay::LABELS.each_key do |field|
+                %td{class: "#{cell} text-right tabular-nums"}= day[field] ? number_with_delimiter(day[field]) : "—"

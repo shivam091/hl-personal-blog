@@ -22,14 +22,16 @@
               %span{class: "text-slate-400"} #{section} ›
             %span{class: "font-medium text-slate-900"}= page_label
 
-        %div{class: "hidden min-[75rem]:flex min-[75rem]:items-center min-[75rem]:gap-x-5"}
+        -# Closer together on narrower screens, or the last entries would wrap or run off the page.
+        - entry_class = "inline-flex items-center gap-1 text-[0.8125rem] hover:text-slate-900 min-[88rem]:gap-1.5 min-[88rem]:text-sm"
+        %div{class: "hidden whitespace-nowrap min-[75rem]:flex min-[75rem]:items-center min-[75rem]:gap-x-2.5 min-[88rem]:gap-x-5"}
           - entries.each do |entry|
             - if entry.is_a?(NavigationHelper::NavMenu)
               - menu_id = "nav-#{entry.label.parameterize}"
               -# Flex, because a text line would sit the button above the bar's centre.
               %div{class: "relative flex", data: {controller: "dropdown", action: "keydown->dropdown#closeWithKeyboard turbo:before-cache@document->dropdown#close"}}
                 %button{type: "button",
-                  class: ["group inline-flex items-center gap-1.5 rounded-md text-sm hover:text-slate-900 #{focus_ring}", entry.current ? "font-medium text-slate-900" : "text-slate-600"],
+                  class: ["group rounded-md #{entry_class} #{focus_ring}", entry.current ? "font-medium text-slate-900" : "text-slate-600"],
                   aria: {expanded: "false", controls: menu_id, haspopup: "true"},
                   data: {action: "dropdown#toggle", dropdown_target: "button"}}
                   = icon(entry.icon, class: "text-slate-400") if entry.icon
@@ -57,13 +59,13 @@
                       = render "layouts/nav_menu_link", link: link
             - else
               = link_to entry.path,
-                class: ["inline-flex items-center gap-1.5 text-sm hover:text-slate-900", entry.current ? "font-medium text-slate-900" : "text-slate-600"],
+                class: [entry_class, entry.current ? "font-medium text-slate-900" : "text-slate-600"],
                 aria: {current: (entry.current ? "page" : nil)} do
                 = icon(entry.icon, class: "text-slate-400") if entry.icon
                 = entry.label
 
         = button_to session_path, method: :delete, form_class: "ml-auto hidden min-[75rem]:block",
-          class: "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" do
+          class: "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-slate-600 hover:bg-slate-100 hover:text-slate-900" do
           = icon("log-out")
           Sign out
 

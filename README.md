@@ -314,6 +314,34 @@ All six syncs run on demand with **Sync** on each page. A newly added
 site has no data until Yandex has gathered it, and the syncs fail saying so
 until then.
 
+## Seznam Webmaster
+
+Seznam is a Czech search engine. Its
+[Webmaster API](https://reporter.seznam.cz/wm/) is free but gives no clicks,
+impressions or positions, only how it crawls and indexes the blog, so it sits
+under **Other services** rather than beside the engines that do. The key
+(credentials `seznam.api_key`) belongs to one site; making a new one on
+Webmaster stops the old one working.
+
+- **Seznam → Crawl and indexing** (`seznam:sync_indexing`) shows pages in the
+  index, downloaded, redirecting and failing by day, and lists the addresses
+  behind the last two along with any indexed page the sitemap leaves out.
+  Seznam gives about a month of days and at most 1,000 addresses of each kind.
+- **Seznam → URL status** (`seznam:sync_url_statuses`) asks about each sitemap
+  page: in the index, crawled but not in it, redirecting, failing or not
+  found, with the title and description Seznam read. Seznam allows 100 calls
+  a minute, so 500 pages take about six minutes.
+- **Seznam → Reindex requests** asks Seznam to crawl pages again: paste URLs,
+  or fill in the waiting pages (changed since Seznam last crawled them or was
+  asked to, or never crawled), at most 100 at once and 500 a day. The key
+  needs write access. Seznam doesn't say what came of a request, so it counts
+  as done once URL status sees a later crawl. IndexNow already tells Seznam of
+  every change, so sending is on demand only, there or with
+  `bin/rails seznam:submit_reindex`.
+
+Both sync on demand with **Sync** on each page. A newly added site has no
+data until Seznam has gathered it, and both fail saying so until then.
+
 ## Feed entries
 
 `/feed-entries` lists everything the blog's Atom feed publishes
@@ -588,6 +616,10 @@ bing:
 yandex:
   client_id: ...
   client_secret: ...
+
+# Seznam Webmaster (its "Klíč k API" page), with write access for reindexing.
+seznam:
+  api_key: ...
 
 # Mixpanel's raw export and app APIs, through a service account
 # (Organization settings → Service accounts) with access to the project.
