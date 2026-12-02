@@ -36,9 +36,8 @@ module Google
 
       private
 
-      # Only real links: GA marks a click it couldn't tie to one as "(not set)".
       def links
-        Analytics::OutboundLinkStat.distinct(:link_url).select { |url| url.to_s.match?(%r{\Ahttps?://}i) }.sort
+        Mixpanel::OutboundLinks.urls
       end
 
       def threats(batch)
