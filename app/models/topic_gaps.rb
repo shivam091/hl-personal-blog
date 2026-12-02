@@ -90,7 +90,7 @@ class TopicGaps
   end
 
   def site_search
-    @site_search ||= Google::Analytics::SiteSearch.new(period)
+    @site_search ||= Mixpanel::SiteSearch.new(period, country: country)
   end
 
   def not_found_terms(limit: 20)
@@ -100,12 +100,12 @@ class TopicGaps
   def to_csv(export = EXPORTS.keys.first)
     CSV.generate do |csv|
       if export == "site-search"
-        csv << ["Search term", "Searches finding nothing", "Searches"]
+        csv << ["Search term", "Searches finding nothing", "Searches", "Sessions"]
         earlier = previous_terms
         not_found_terms(limit: nil).each do |term|
           before = earlier&.[](term.term)
           csv << [term.term, CompareChange.cell(term.not_found, before&.not_found, compare: !earlier.nil?),
-            CompareChange.cell(term.searches, before&.searches, compare: !earlier.nil?)]
+            CompareChange.cell(term.searches, before&.searches, compare: !earlier.nil?), term.sessions]
         end
       else
         csv << ["Topic", "Query", "Clicks", "Impressions", "Position", "Ranking page", "Closest entry", "Why"]

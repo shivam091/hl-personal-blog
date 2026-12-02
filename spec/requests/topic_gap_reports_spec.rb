@@ -22,12 +22,13 @@ RSpec.describe "Topic gaps report", type: :request do
     search_console_row(date: Date.new(2026, 10, 5), impressions: 120, clicks: 1, position: 9.0)
     search_console_row(date: Date.new(2026, 10, 5), query: "rust lifetimes", impressions: 108, clicks: 1, position: 9.0)
     Google::SearchConsole::QueryCountryStat.create!(date: Date.new(2026, 10, 5), query: "rust lifetimes", country: "IN", impressions: 12, position: 9.0)
-    Google::Analytics::SearchTermStat.create!(date: Date.new(2026, 10, 5), search_term: "webgl", event_name: "search_no_results", event_count: 4)
+    mixpanel_visit(at: Time.zone.parse("2026-10-05 10:00"), pages: ["/search"],
+      events: Array.new(4) { {name: "search_no_results", path: "/search", props: {"search_term" => "WebGL "}} })
 
     get topic_gap_report_path
 
     expect(page.css("#search-gaps ~ div tbody tr").map { |row| row.text.squish }).to eq(["rust · 1 query 120", "rust lifetimes No entry covers it 120 1 9.0"])
-    expect(page.css("#site-search-gaps ~ div tbody td").map { |cell| cell.text.squish }).to eq(%w[webgl 4 4])
+    expect(page.css("#site-search-gaps ~ div tbody td").map { |cell| cell.text.squish }).to eq(%w[webgl 4 4 1])
 
     get topic_gap_report_path(country: "IN", min_impressions: "50")
     expect(page.at_css("#search-gaps").parent.text).to include("Every query seen this often")
