@@ -19,7 +19,8 @@ class ContentStats
   NEW_ENTRY_DAYS = 14
   # Below this, an entry's engagement rate is mostly noise.
   MIN_SEARCH_CLICKS = 10
-  ORGANIC_CHANNEL = "Organic Search"
+  # Mixpanel's source for a visit from a search engine.
+  SEARCH_SOURCE = "search"
 
   Item = Struct.new(:entry, :path, :views, :likes, :clicks, :impressions, :crawled, :indexed, keyword_init: true) do
     def type
@@ -36,7 +37,15 @@ class ContentStats
 
   SearchReaders = Struct.new(:item, :sessions, :engagement_rate, :engagement_seconds_per_session, :below_site, keyword_init: true)
 
-  Reading = Struct.new(:item, :views, :engagement_seconds_per_reader, :read_through, keyword_init: true)
+  Reading = Struct.new(:item, :views, :engagement_seconds_per_reader, :read_through, :stop, keyword_init: true)
+
+  # The visits that came from a search engine, so their landing pages can be
+  # read as search readers' first impression.
+  class SearchVisits < Mixpanel::Insights::CountryReport
+    def sessions
+      @search_sessions ||= super.select { |session| session.source == SEARCH_SOURCE }
+    end
+  end
 
   attr_reader :blog_stats
 
@@ -290,11 +299,9 @@ class ContentStats
     item.entry.published_at.to_date > period.to - NEW_ENTRY_DAYS
   end
 
-  # Every entry with search clicks or search sessions, so one GA saw no
-  # search readers for still shows beside its clicks.
+  # Every entry with search clicks or search sessions, so one Mixpanel saw
+  # no search readers for still shows beside its clicks.
   def search_readers
-    return [] if other_country?
-
     @search_readers ||= begin
       site_rate = organic_totals.engagement_rate
       items.filter_map do |item|
@@ -305,7 +312,7 @@ class ContentStats
           item: item,
           sessions: row&.sessions.to_i,
           engagement_rate: (row.engagement_rate if row&.sessions&.positive?),
-          engagement_seconds_per_session: (row.average_engagement_seconds_per_session if row&.sessions&.positive?),
+          engagement_seconds_per_session: (row.seconds_per_session if row&.sessions&.positive?),
           below_site: row.present? && row.sessions.positive? && row.engagement_rate < site_rate
         )
       end
@@ -321,7 +328,7 @@ class ContentStats
   end
 
   def site_search_engagement_rate
-    organic_totals.engagement_rate if organic_totals.sessions.positive?
+    organic_totals.engagement_rate
   end
 
   def most_viewed(limit: 25)
@@ -331,20 +338,18 @@ class ContentStats
 
   # Most read first, since that's where a reader not finishing costs most.
   def reading(limit: 15)
-    return [] if other_country?
-
     @reading ||= begin
       pages = analytics_pages
-      scrolls = scroll_counts
       items.filter_map do |item|
         row = pages[item.path]
-        next unless row && row.views >= Google::Analytics::Insights::MIN_VIEWS
+        next unless row && row.views >= Mixpanel::Insights::MIN_VIEWS
 
         Reading.new(
           item: item,
           views: row.views,
-          engagement_seconds_per_reader: row.average_engagement_seconds,
-          read_through: scrolls.fetch(item.path, 0).fdiv(row.views)
+          engagement_seconds_per_reader: row.engaged_seconds.fdiv(row.visitors),
+          read_through: row.read_through_rate,
+          stop: row.headings.max_by { |heading, count| [count, heading] }&.first
         )
       end.sort_by { |row| [-row.views, row.item.path] }
     end
@@ -352,15 +357,19 @@ class ContentStats
   end
 
   def site_engagement_seconds_per_reader
-    analytics_totals.average_engagement_seconds if analytics_totals.active_users.positive?
+    totals = mixpanel.totals
+    totals.engaged_seconds.fdiv(totals.visitors) if totals.visitors.positive?
   end
 
+  # Over views whose reading Mixpanel measured, as one that sent no
+  # page_leave says nothing about how far it was read.
   def site_read_through
-    analytics_totals.views.positive? ? scroll_counts.values.sum.fdiv(analytics_totals.views) : nil
+    read = analytics_pages.values.sum(&:engaged_views)
+    analytics_pages.values.sum(&:read_through).fdiv(read) if read.positive?
   end
 
   def scrolls?
-    scroll_counts.values.any?(&:positive?)
+    analytics_pages.values.any? { |row| row.engaged_views.positive? }
   end
 
   def to_csv(export = "entries")
@@ -392,7 +401,7 @@ class ContentStats
         end
       when "search-readers"
         csv << [
-          "URL", "Title", "Search clicks", "Search impressions", "Search sessions (GA)", "Engagement rate",
+          "URL", "Title", "Search clicks", "Search impressions", "Search sessions (Mixpanel)", "Engagement rate",
           "Engagement per session (s)", "Under the site's rate"
         ]
         search_readers.sort_by { |row| [-row.item.clicks, row.item.path] }.each do |row|
@@ -408,7 +417,7 @@ class ContentStats
           ]
         end
       when "reading"
-        csv << ["URL", "Title", "Views (GA)", "Engagement per reader (s)", "Read-through rate"]
+        csv << ["URL", "Title", "Views (Mixpanel)", "Engagement per reader (s)", "Read-through rate", "Most stop at"]
         earlier = previous&.reading(limit: nil)&.index_by { |row| row.item.path }.presence
         reading(limit: nil).each do |row|
           before = earlier&.[](row.item.path)
@@ -417,7 +426,8 @@ class ContentStats
             row.item.entry.name,
             CompareChange.cell(row.views, before&.views, compare: !earlier.nil?),
             CompareChange.cell(row.engagement_seconds_per_reader.round(1), before&.engagement_seconds_per_reader&.round(1), compare: !earlier.nil?),
-            CompareChange.cell(row.read_through.round(4), before&.read_through&.round(4), compare: !earlier.nil?)
+            CompareChange.cell(row.read_through&.round(4), before&.read_through&.round(4), compare: !earlier.nil?),
+            row.stop
           ]
         end
       else
@@ -449,8 +459,8 @@ class ContentStats
     @within || blog_stats.period
   end
 
-  # Search Console and Analytics aren't split by country, so a picked
-  # country's dates would only read back this period's own figures.
+  # Search Console isn't split by country, so a picked country's dates
+  # would only read back this period's own figures.
   def other_country?
     !@within.nil? && blog_stats.period.compare_countries?
   end
@@ -498,30 +508,27 @@ class ContentStats
     end.sort_by { |row| [-row[:views], row[key]] }.then { |rows| rows.first(limit || rows.size) }
   end
 
-  def organic_criteria
-    period.apply(Google::Analytics::SourceStat.where(channel_group: ORGANIC_CHANNEL))
+  # A compared country's figures are its own, as Mixpanel's visits each
+  # carry theirs.
+  def mixpanel
+    @mixpanel ||= Mixpanel::Insights::CountryReport.new(period, period.country || blog_stats.country)
+  end
+
+  def search_visits
+    @search_visits ||= SearchVisits.new(period, period.country || blog_stats.country)
   end
 
   def organic_pages
-    @organic_pages ||= Google::Analytics::SourceStat.grouped(organic_criteria, by: [:page_path]).index_by { |row| row[:page_path] }
+    @organic_pages ||= search_visits.landing_pages(limit: nil).index_by(&:key)
   end
 
   def organic_totals
-    @organic_totals ||= Google::Analytics::SourceStat.grouped(organic_criteria, by: []).totals
+    search_visits.totals
   end
 
-  # GA's own views rather than the blog's, so read-through divides scrolls
-  # by views counted the same way.
+  # Mixpanel's own views rather than the blog's, so read-through divides
+  # reads by views counted the same way.
   def analytics_pages
-    @analytics_pages ||= Google::Analytics::Stat.grouped(period.apply(Google::Analytics::Stat.all), by: [:page_path]).index_by { |row| row[:page_path] }
-  end
-
-  def analytics_totals
-    @analytics_totals ||= Google::Analytics::Stat.grouped(period.apply(Google::Analytics::Stat.all), by: []).totals
-  end
-
-  def scroll_counts
-    @scroll_counts ||= Google::Analytics::EventStat.grouped(period.apply(Google::Analytics::EventStat.where(event_name: Google::Analytics::Insights::SCROLL_EVENT)), by: [:page_path])
-      .to_h { |row| [row[:page_path], row.event_count] }
+    @analytics_pages ||= mixpanel.pages.index_by(&:path)
   end
 end

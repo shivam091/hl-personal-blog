@@ -99,7 +99,7 @@
   %p{class: "mt-3 text-xs text-slate-500"}
     Green is an entry's top quarter on a measure and amber its bottom. Likes per view needs #{BlogStats::MIN_VIEWS_FOR_RATE}+ views and
     CTR #{Google::SearchConsole::Summary::MIN_IMPRESSIONS}+ impressions; time engaged and read-through need
-    #{Google::Analytics::Insights::MIN_VIEWS}+ Analytics views. Speed is Lighthouse's phone score. Search and Analytics cover every country.
+    #{Mixpanel::Insights::MIN_VIEWS}+ Analytics views. Speed is Lighthouse's phone score. Search and Analytics cover every country.
     - if @ai.covered
       AI impressions are Google's totals for #{l(@ai.covered.begin)} – #{l(@ai.covered.end)} from the latest Generative AI upload, whatever
       period is picked, so they're shown but don't count toward the score.
