@@ -24,8 +24,8 @@ class Anomalies
   # settled snapshots, since a tag or banner breaking shows as a step change, not a drift.
   CONSENT_BASELINE_DAYS = 14
   MIN_CONSENT_BASELINE = 5
-  # Yesterday's GA-to-ours ratio below this share of the usual means GA lost views it used to keep.
-  GA_RATIO_DROP = 0.7
+  # Yesterday's Mixpanel-to-ours ratio below this share of the usual means Mixpanel lost views it used to keep.
+  MIXPANEL_RATIO_DROP = 0.7
   # In percentage points off the usual share of readers whose tag loaded, as a blocker list or a broken
   # script moves it by tens of points while ordinary days wander by a few.
   LOADED_SHARE_DROP = 0.15
@@ -61,10 +61,9 @@ class Anomalies
     daily = stats.daily(:views)
     latest = daily.last
     # The same weekday in each earlier week, every seventh day back, but only
-    # from when Google Analytics began, which the views before the blog
-    # counted its own are estimated from, so the weeks before read as unknown
+    # from when Mixpanel's events begin, so the weeks before read as unknown
     # rather than as none.
-    since = Google::Analytics::TrackedSince::ANALYTICS
+    since = tracked_since
     weeks = (1..WEEKS_BACK).select { |back| since && yesterday - back * 7 >= since }
     return if weeks.size < MIN_WEEKS
 
@@ -89,22 +88,22 @@ class Anomalies
 
     latest = ConsentSnapshot.where(day: yesterday.iso8601).first || ConsentSnapshot.compose(ConsentStats.inputs_for(yesterday, today: @today))
     path = [:consent_report_path, {from: yesterday.iso8601, to: yesterday.iso8601}]
-    [ga_ratio_flag(latest, usual, path), loaded_share_flag(latest, usual, path), banner_flag(latest, usual, path), no_answer_flag(latest, usual, path)].compact
+    [mixpanel_ratio_flag(latest, usual, path), loaded_share_flag(latest, usual, path), banner_flag(latest, usual, path), no_answer_flag(latest, usual, path)].compact
   end
 
-  def ga_ratio_flag(latest, usual, path)
-    before = median(usual.filter_map(&:ga_ratio))
-    return unless latest.ga_ratio && before && latest.ga_ratio < before * GA_RATIO_DROP
+  def mixpanel_ratio_flag(latest, usual, path)
+    before = median(usual.filter_map(&:mixpanel_ratio))
+    return unless latest.mixpanel_ratio && before && latest.mixpanel_ratio < before * MIXPANEL_RATIO_DROP
 
-    Flag.new(level: :warning, icon: "alert-triangle", title: "GA is missing more views than usual",
-      detail: "GA counted #{percent(latest.ga_ratio)} of our views yesterday, against a usual #{percent(before)}.", path: path)
+    Flag.new(level: :warning, icon: "alert-triangle", title: "Mixpanel is missing more views than usual",
+      detail: "Mixpanel counted #{percent(latest.mixpanel_ratio)} of our views yesterday, against a usual #{percent(before)}.", path: path)
   end
 
   def loaded_share_flag(latest, usual, path)
     before = median(usual.filter_map(&:loaded_share))
     return unless latest.loaded_share && before && latest.loaded_share < before - LOADED_SHARE_DROP
 
-    Flag.new(level: :warning, icon: "alert-triangle", title: "The GA tag is loading less often",
+    Flag.new(level: :warning, icon: "alert-triangle", title: "The tracking tag is loading less often",
       detail: "It loaded for #{percent(latest.loaded_share)} of readers yesterday, against a usual #{percent(before)}.", path: path)
   end
 
@@ -125,6 +124,13 @@ class Anomalies
 
     Flag.new(level: :warning, icon: "cookie", title: "More banners are going unanswered",
       detail: "#{percent(share)} of banners got no answer yesterday, against a usual #{percent(before)}.", path: path)
+  end
+
+  # Nil before any event is synced, so no weeks count as known.
+  def tracked_since
+    return @tracked_since if defined?(@tracked_since)
+
+    @tracked_since = Mixpanel::Event.min(:date)&.to_date
   end
 
   def median(values)

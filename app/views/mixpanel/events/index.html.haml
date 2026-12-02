@@ -1,0 +1,18 @@
+- report = @report
+
+= render "mixpanel/header", title: "Events",
+  subtitle: "Every event Mixpanel received in the period, the blog's own and those Mixpanel captures itself ($mp_…). Open one for what its properties held and its latest occurrences."
+
+- rows = report.event_names
+- if rows.empty?
+  = render "shared/empty_state", message: "No events in this period."
+- else
+  %div{class: table_card_class}
+    = report_table([report_th("Event"), report_th("Count", :right), report_th("Sessions", :right), report_th("Visitors", :right), report_th("Per session", :right)]) do
+      - rows.each do |row|
+        %tr{class: table_row_class}
+          %td{class: name_cell_class}= mixpanel_event_badge(row[:name])
+          %td{class: cell_class}= number_with_delimiter(row[:count])
+          %td{class: cell_class}= number_with_delimiter(row[:sessions])
+          %td{class: cell_class}= number_with_delimiter(row[:visitors])
+          %td{class: cell_class}= row[:sessions].positive? ? number_with_precision(row[:count].fdiv(row[:sessions]), precision: 1) : "—"

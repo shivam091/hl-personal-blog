@@ -42,12 +42,12 @@ class LaunchReport
   end
 
   def measures
-    @measures ||= [views, likes, search_clicks, analytics_views]
+    @measures ||= [views, likes, search_clicks, mixpanel_views]
   end
 
-  # From the same days as Analytics views, so the two lines describe one window.
-  def ga_share
-    LaunchGaShare.new(@slug, days).share
+  # From the same days as Mixpanel views, so the two lines describe one window.
+  def mixpanel_share
+    LaunchMixpanelShare.new(@slug, days).share
   end
 
   def summary
@@ -66,7 +66,7 @@ class LaunchReport
     @curve ||= LaunchCurve.new(PageView.where(_id: @slug).first || PageView.new(slug: @slug), entry, today: @today)
   end
 
-  # Peers by the path Search Console and Analytics name them by, beside the
+  # Peers by the path Search Console and Mixpanel name them by, beside the
   # day each was published.
   def peers
     @peers ||= curve.peers.map { |page_view, published| [page_view.slug, published] }
@@ -102,27 +102,38 @@ class LaunchReport
   end
 
   def search_clicks
-    daily_measure("Search clicks", :clicks, Google::SearchConsole::Stat.page_totals)
+    scope = Google::SearchConsole::Stat.page_totals
+    daily_measure("Search clicks", scope) do |paths, dates|
+      Google::SearchConsole::Stat.grouped(scope.where(:page_path.in => paths, date: dates), by: %i[page_path date])
+        .map { |row| [row[:page_path], row[:date], row.clicks] }
+    end
   end
 
-  def analytics_views
-    daily_measure("Analytics views", :views, Google::Analytics::Stat.all)
+  # Counted from the page_viewed events, as Mixpanel::Summary counts a page's views.
+  def mixpanel_views
+    daily_measure("Mixpanel views", Mixpanel::Event) do |paths, dates|
+      scope = Mixpanel::Event.human.where(name: Mixpanel::Event::PAGE_VIEW, :path.in => paths, date: dates)
+      Mixpanel::Event.collection.aggregate([
+        {"$match" => scope.selector},
+        {"$group" => {"_id" => {"path" => "$path", "date" => "$date"}, "views" => {"$sum" => 1}}}
+      ]).map { |row| [row["_id"]["path"], row["_id"]["date"], row["views"]] }
+    end
   end
 
   # Peers published before a source was first synced would read as having
   # had none, so only those it covered from their first day count. Not
   # settled while the source hasn't reached the window's last day, as
-  # Google fills in recent days late. Paths are asked for with and without
-  # a trailing slash, since Google names a page however it was linked.
-  def daily_measure(label, field, scope)
+  # Search Console fills in recent days late and Mixpanel is synced
+  # overnight. Paths are asked for with and without a trailing slash, since
+  # Google names a page however it was linked.
+  def daily_measure(label, scope)
     first, last = scope.min(:date)&.to_date, scope.max(:date)&.to_date
     covered = first ? peers.select { |_, published| published >= first } : []
     paths = [@slug, *covered.map(&:first)].flat_map do |slug|
       [slug, "#{slug.chomp("/")}/"]
     end.uniq
     from = [@published, *covered.map(&:last)].min
-    rows = scope.klass.grouped(scope.where(:page_path.in => paths, date: from..days.last), by: %i[page_path date]).to_a
-    totals = rows.each_with_object(Hash.new(0)) { |row, sums| sums[[slug_of(row[:page_path]), row[:date].to_date]] += row.value(field).to_i }
+    totals = yield(paths, from..days.last).each_with_object(Hash.new(0)) { |(path, date, count), sums| sums[[slug_of(path), date.to_date]] += count.to_i }
     total = ->(slug, published) { window(published).sum { |date| totals[[slug, date]] } }
     Measure.new(label: label, value: total.(@slug, @published), typical: typical(covered.map { |slug, published| total.(slug, published) }),
       settled: last.present? && last >= days.last)

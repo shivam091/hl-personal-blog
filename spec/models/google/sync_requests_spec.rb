@@ -32,13 +32,13 @@ RSpec.describe SyncRequest, "for Google's syncs" do
     expect(described_class.find_by(kind: "url_inspections").limit).to eq(100)
   end
 
-  it "updates the request an Analytics job was enqueued for" do
-    allow(Google::Analytics::SyncService).to receive(:call) { SyncResult.new(0, 0, 0, ["Analytics: quota exceeded"]) }
-    request = described_class.enqueue("analytics", from_date: Date.new(2026, 10, 6), to_date: Date.new(2026, 10, 12))
+  it "updates the request a Mixpanel job was enqueued for" do
+    allow(Mixpanel::SyncService).to receive(:call) { SyncResult.new(0, 0, 0, ["Mixpanel: quota exceeded"]) }
+    request = described_class.enqueue("mixpanel", from_date: Date.new(2026, 10, 6), to_date: Date.new(2026, 10, 12))
 
-    Google::Analytics::SyncJob.perform_now(7, "2026-10-12", request_id: request.id.to_s)
+    Mixpanel::SyncJob.perform_now(7, "2026-10-12", request_id: request.id.to_s)
 
     expect(described_class.count).to eq(1)
-    expect(request.reload).to have_attributes(status: "failed", error_messages: ["Analytics: quota exceeded"])
+    expect(request.reload).to have_attributes(status: "failed", error_messages: ["Mixpanel: quota exceeded"])
   end
 end

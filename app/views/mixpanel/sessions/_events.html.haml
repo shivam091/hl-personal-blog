@@ -1,0 +1,25 @@
+-# A page's or a session's events in order, with the time since it began,
+-# so what a reader did can be followed step by step.
+- start = local_assigns[:start] || events.first&.time
+%div{class: "inner-table"}
+  %table
+    %thead
+      %tr
+        %th{scope: "col", class: "text-left"} When
+        %th{scope: "col", class: "text-left"} Event
+        %th{scope: "col", class: "text-left"} Detail
+        - if local_assigns[:paths]
+          %th{scope: "col", class: "text-left"} Page
+        %th{scope: "col", class: "text-left"}
+          %span{class: "sr-only"} Replay
+    %tbody
+      - events.each do |event|
+        %tr
+          %td{class: "whitespace-nowrap tabular-nums text-slate-500", title: (l(event.time, format: :long) if event.time)}= mixpanel_offset(event.time, start)
+          %td= mixpanel_event_badge(event.name)
+          %td{class: "max-w-md break-words text-slate-700"}= event.detail
+          - if local_assigns[:paths]
+            %td{class: "font-mono text-xs text-slate-500"}= event.path
+          %td
+            - if event.replay_id && %w[$mp_rage_click $mp_dead_click js_error].include?(event.name)
+              = mixpanel_replay_link(event.replay_id, distinct_id: event.distinct_id, time: event.time)

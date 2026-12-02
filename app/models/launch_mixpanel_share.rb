@@ -1,0 +1,31 @@
+# encoding: UTF-8
+
+# Mixpanel's share of an entry's own views over its first days, set beside its Mixpanel views in the launch
+# mail, so an entry read mostly by readers Mixpanel can't see doesn't look like a weak launch.
+class LaunchMixpanelShare
+  def initialize(slug, days)
+    @slug = slug
+    @days = days
+  end
+
+  # Nil when Mixpanel hasn't synced any of the days, or either side is too few views to judge, as PageGap does.
+  # Only the days Mixpanel has synced count on both sides, so a day it hasn't reached doesn't read as missed.
+  def share
+    return @share if defined?(@share)
+
+    @share = begin
+      synced = Mixpanel::Event.where(date: @days.first..@days.last).distinct(:date).map { |date| date.to_date.iso8601 }.to_set
+      ours = (PageView.where(_id: @slug).first&.views_by_day || {}).sum do |day, count|
+        synced.include?(day) ? count : 0
+      end
+      theirs = mixpanel_views
+      theirs.fdiv(ours) if ours >= PageGap::MIN_VIEWS && theirs >= PageGap::MIN_VIEWS
+    end
+  end
+
+  private
+
+  def mixpanel_views
+    Mixpanel::Event.human.where(name: Mixpanel::Event::PAGE_VIEW, path: PageGapShift.slug_of(@slug), date: @days.first..@days.last).count
+  end
+end

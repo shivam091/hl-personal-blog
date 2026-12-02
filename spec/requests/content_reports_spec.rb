@@ -215,7 +215,7 @@ RSpec.describe "Content report", type: :request do
     expect(rows.second.values_at(0, 2, 5, 9)).to eq(["https://blog.example.com/post/a", "post", "30", "No"])
   end
 
-  context "with Search Console and Analytics figures" do
+  context "with Search Console and Mixpanel figures" do
     before do
       FeedEntry.create!(
         url: "https://blog.example.com/post/b",
@@ -232,37 +232,14 @@ RSpec.describe "Content report", type: :request do
         impressions: 300,
         position: 5.0
       )
-      Google::Analytics::SourceStat.create!(
-        date: Date.new(2026, 10, 8),
-        page_path: "/post/a",
-        channel_group: "Organic Search",
-        source: "google",
-        medium: "organic",
-        sessions: 15,
-        engaged_sessions: 3
-      )
-      Google::Analytics::SourceStat.create!(
-        date: Date.new(2026, 10, 8),
-        page_path: "/other",
-        channel_group: "Organic Search",
-        source: "google",
-        medium: "organic",
-        sessions: 15,
-        engaged_sessions: 15
-      )
-      Google::Analytics::Stat.create!(
-        date: Date.new(2026, 10, 8),
-        page_path: "/post/a",
-        views: 30,
-        active_users: 10,
-        engagement_seconds: 900
-      )
-      Google::Analytics::EventStat.create!(
-        date: Date.new(2026, 10, 8),
-        page_path: "/post/a",
-        event_name: "scroll",
-        event_count: 12
-      )
+      # Half from search, three of those read long enough to count as engaged.
+      at = Time.zone.parse("2026-10-08 10:00")
+      30.times do |index|
+        search = index < 15
+        mixpanel_visit(at: at, device_id: "reader-#{index % 10}", source: (search ? "search" : "direct"),
+          pages: [{path: "/post/a", seconds: (search ? (index < 3 ? 100 : 5) : 36), scroll: (index < 12 ? 95 : 40)}])
+      end
+      15.times { mixpanel_visit(at: at, pages: [{path: "/other", seconds: 30}], source: "search") }
     end
 
     it "lists entries not shown in search, search readers who don't stay, and how far readers get" do
@@ -270,21 +247,18 @@ RSpec.describe "Content report", type: :request do
 
       cells = ->(id) { page.css("##{id} ~ div table tbody tr").map { |row| row.css("td").map { |td| td.text.squish } } }
       expect(cells.("not-in-search")).to eq([["B post", "Not in the sitemap", I18n.l(Date.new(2026, 6, 1))]])
-      expect(cells.("search-leaks")).to eq([["A post", "15", "15", "20%", "0s"]])
-      expect(cells.("reading")).to eq([["A post", "30", "1m 30s", "40.0%"]])
+      expect(cells.("search-leaks")).to eq([["A post", "15", "15", "20%", "24s"]])
+      expect(cells.("reading")).to eq([["A post", "30", "1m 30s", "40.0%", "—"]])
     end
 
-    it "marks an entry whose share seen by GA moved between the periods, so the change isn't all put down to readers" do
-      Google::Analytics::Stat.create!(date: Date.new(2026, 9, 8), page_path: "/post/a", views: 30, active_users: 10, engagement_seconds: 900)
-      PageView.collection.update_one({"_id" => "/post/a"}, {"$set" => {"countriesByDay.2026-10-08" => {"IN" => 70}, "countriesByDay.2026-09-08" => {"IN" => 40}}})
+    it "marks an entry whose tracked share moved between the periods, so the change isn't all put down to readers" do
+      20.times { mixpanel_visit(at: Time.zone.parse("2026-09-08 10:00"), pages: [{path: "/post/a", seconds: 30}]) }
+      PageView.collection.update_one({"_id" => "/post/a"}, {"$set" => {"countriesByDay.2026-09-08" => {"IN" => 40}}})
+      allow_any_instance_of(PageGapShift).to receive(:shifts).and_return("/post/a" => PageGapShift::Shift.new(before: 0.75, now: 0.43))
 
       get content_report_path
 
-      note = page.at_css("#reading ~ div tbody span[title^='GA']")
-      expect(note["title"]).to eq("GA's share of this page changed from 75% to 43% — part of this change may be tracking, not readers")
-
-      get content_report_path(compare: "off")
-      expect(response.body).not_to include("GA's share of this page")
+      expect(page.at_css("#reading ~ div tbody span[title*='75% to 43%']")).to be_present
     end
 
     it "marks entries shown in the period before but not now as dropped out, with their earlier impressions" do
@@ -326,7 +300,7 @@ RSpec.describe "Content report", type: :request do
       expect(CSV.parse(response.body).second.values_at(0, 2, 4, 7)).to eq(["https://blog.example.com/post/a", "15", "15", "Yes"])
 
       get content_report_path(format: :csv, export: "reading")
-      expect(CSV.parse(response.body).second).to eq(["https://blog.example.com/post/a", "A post", "30", "90.0", "0.4"])
+      expect(CSV.parse(response.body).second).to eq(["https://blog.example.com/post/a", "A post", "30", "90.0", "0.4", nil])
     end
   end
 

@@ -7,7 +7,7 @@ module PageGapsHelper
   # Views marked on the log axis, so ticks land on round figures however busy the busiest page is.
   LOG_STEPS = [1, 2, 5].freeze
   MAX_LOG_TICKS = 7
-  # GA counting twice our views is as far down as the chart goes, so one page GA counts many times over
+  # Mixpanel counting twice our views is as far down as the chart goes, so one page Mixpanel counts many times over
   # can't squash the rest; it sits on the bottom edge, its figure in the tooltip.
   LOWEST_PERCENT = -1.0
 
@@ -37,9 +37,9 @@ module PageGapsHelper
   def page_gap_dumbbell(rows)
     step, top = axis_scale(rows.flat_map { |row| [row.first_party, row.analytics] }.max.to_f)
     dumbbell_chart(rows.map { |row| [row.slug, [row.first_party, row.analytics]] }, top: top, ticks: (0..(top / step).round).map { |index| (index * step).round },
-      keys: [["Our views", ChartsHelper::LINE_COLORS.first, :circle], ["GA views", ORDINARY_COLOR, :square]],
+      keys: [["Our views", ChartsHelper::LINE_COLORS.first, :circle], ["Mixpanel views", ORDINARY_COLOR, :square]],
       links: rows.to_h { |row| [row.slug, page_gap_link(row)] }, x_title: "Views", y_title: "Page",
-      label: "Our views against GA's for each flagged page")
+      label: "Our views against Mixpanel's for each flagged page")
   end
 
   def page_gap_trend(slug, page_gap)
@@ -90,7 +90,7 @@ module PageGapsHelper
       ChartsHelper::ScatterPoint.new(x: Math.log10(row.first_party), y: row.percent, color: color,
         tip: chart_tip(row.slug, [
           {value: number_with_delimiter(row.first_party), name: "Our views"},
-          {value: number_with_delimiter(row.analytics), name: "GA views"},
+          {value: number_with_delimiter(row.analytics), name: "Mixpanel views"},
           {value: page_gap_percent(row.percent), name: "Gap", color: color}
         ], href: page_gap_link(row)))
     end

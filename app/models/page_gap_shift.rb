@@ -1,7 +1,7 @@
 # encoding: UTF-8
 
-# Pages whose share seen by GA moved between a period and the one it's compared with, so a page rising or
-# falling in GA's views can be told apart from one whose tracking changed under it.
+# Pages whose share seen by Mixpanel moved between a period and the one it's compared with, so a page rising or
+# falling in Mixpanel's views can be told apart from one whose tracking changed under it.
 class PageGapShift
   # As fractions of the blog's own views, so two periods with different traffic can still be compared.
   Shift = Struct.new(:before, :now, keyword_init: true)
@@ -24,7 +24,7 @@ class PageGapShift
     @shifts ||= active? ? moved : {}
   end
 
-  # The blog names a page without its trailing slash and GA by the address it was loaded at.
+  # The blog names a page without its trailing slash, and a path sent with one or with a query is the same page.
   def self.slug_of(path)
     path.to_s.sub(/[?#].*\z/, "").chomp("/").presence || "/"
   end

@@ -15,11 +15,11 @@
   actions: chart_granularity_picker(granularity, "Gap causes", "causes-by")} do
   %div{class: "px-4 py-3"}
     = stacked_chart(keys, series, y_title: "Views", per: granularity.per, total_name: "Gap", previous: earlier, previous_name: (local_assigns[:previous_name] if earlier),
-      label: "Our views minus GA's per #{granularity.by}, split by what each missing view is put down to")
+      label: "Our views minus Mixpanel's per #{granularity.by}, split by what each missing view is put down to")
   %p{class: footnote_class}
     - left_out = dates.size - by_date.size
     - if left_out.positive?
-      #{pluralize(left_out, "day")} without GA's figures or the consent split #{left_out == 1 ? "is" : "are"} left out.
+      #{pluralize(left_out, "day")} without Mixpanel's figures or the consent split #{left_out == 1 ? "is" : "are"} left out.
     A cause recorded only from partway through leaves its part empty on the days before.
     - if over.positive?
       On #{pluralize(over, granularity.by)} the causes found add up to more than the gap, so Unexplained is below zero: those bars stand taller than the gap, Unexplained isn't drawn, and the readout gives its figure.

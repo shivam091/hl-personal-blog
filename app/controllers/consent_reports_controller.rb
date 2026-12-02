@@ -18,7 +18,7 @@ class ConsentReportsController < ApplicationController
     @granularity = ChartGranularity.new({by: params[:by].presence || DEFAULT_GRANULARITY}, period: @period)
     @granularity_state = GranularityState.new(params[:by].presence_in(ChartGranularity::BUCKETS.keys))
     @consent = ConsentStats.new(@period, country: @stats.country)
-    @analytics = Google::Analytics::Summary.new(@period)
+    @analytics = Mixpanel::Summary.new(@period)
     @first_party_views = first_party_views
     @analytics_views = analytics_views
     @gap = known_gap(@first_party_views, @analytics_views)
@@ -39,7 +39,7 @@ class ConsentReportsController < ApplicationController
 
   private
 
-  # The banner is split by country, so its answers can be set against another country's; views, GA's figures and
+  # The banner is split by country, so its answers can be set against another country's; views, Mixpanel's figures and
   # the gap aren't, so against another country they are left without an earlier figure.
   def load_comparison
     @previous = @period.previous
@@ -61,7 +61,7 @@ class ConsentReportsController < ApplicationController
     @decomposition_before = decomposition_before if decomposition_before.any?
   end
 
-  # A period GA hasn't synced would otherwise read as having no gap.
+  # A period Mixpanel hasn't synced would otherwise read as having no gap.
   def known_gap(first_party, analytics, consent = @consent)
     return unless @analytics.any?
 
@@ -69,12 +69,12 @@ class ConsentReportsController < ApplicationController
     gap if gap.days.any?
   end
 
-  # Every country, as GA's site-wide views and the consent split aren't cut by one.
+  # Every country, as Mixpanel's site-wide views and the consent split aren't cut by one.
   def first_party_views(within = @period)
     within.from.upto(within.to).zip(@stats.daily(:views, within, country: nil)).to_h
   end
 
-  # Left out on days GA hasn't synced, which come back nil.
+  # Left out on days Mixpanel hasn't synced, which come back nil.
   def analytics_views(within = @period)
     within.from.upto(within.to).zip(@analytics.daily_views(within)).to_h.compact
   end

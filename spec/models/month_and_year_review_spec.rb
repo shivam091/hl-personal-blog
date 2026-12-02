@@ -24,7 +24,7 @@ RSpec.describe MonthAndYearReview do
     let(:period) { described_class.span("2026-09", today: today).period }
 
     subject(:review) do
-      described_class.new(BlogStats.new(period), search: Google::SearchConsole::Summary.new(period), analytics: Google::Analytics::Summary.new(period))
+      described_class.new(BlogStats.new(period), search: Google::SearchConsole::Summary.new(period), mixpanel: Mixpanel::Summary.new(period))
     end
 
     before do
@@ -51,7 +51,23 @@ RSpec.describe MonthAndYearReview do
       expect(figures["Entries published"]).to eq([1, 0])
       expect(figures["Search clicks"]).to eq([nil, nil])
       expect(figures["AI impressions"]).to eq([nil, nil])
+      expect(figures["Mixpanel sessions"]).to eq([nil, nil])
       expect(period.previous.from).to eq(Date.new(2026, 8, 1))
+    end
+
+    it "counts Mixpanel's visitors and sessions, against the month before once it was synced then" do
+      store_mixpanel(
+        Date.new(2026, 8, 1) => [mixpanel_view(Date.new(2026, 8, 1), "/post/a", session: "s-0", device: "reader")],
+        Date.new(2026, 9, 10) => [
+          mixpanel_view(Date.new(2026, 9, 10), "/post/a", session: "s-1", device: "reader"),
+          mixpanel_view(Date.new(2026, 9, 10), "/post/b", session: "s-2", device: "reader"),
+          mixpanel_view(Date.new(2026, 9, 10), "/post/a", session: "s-3", device: "visitor")
+        ]
+      )
+      figures = review.figures.to_h { |figure| [figure.label, [figure.current, figure.previous]] }
+
+      expect(figures["Mixpanel visitors"]).to eq([2, 1])
+      expect(figures["Mixpanel sessions"]).to eq([3, 1])
     end
 
     it "lists the most read pages, what was published, top countries and movers" do

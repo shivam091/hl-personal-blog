@@ -112,7 +112,7 @@ RSpec.describe BlogStats do
     india = stats.funnel(search_clicks: {"IN" => 12}).find { |row| row.country == "IN" }
 
     expect(india.search_clicks).to eq(12)
-    expect(india.analytics_views).to be_nil
+    expect(india.mixpanel_views).to be_nil
   end
 
   it "splits each week's views into the period's top countries and the rest" do

@@ -31,14 +31,14 @@ RSpec.describe SyncDigest do
   end
 
   it "counts what went wrong, a lost run as stalled" do
-    sync("analytics", "succeeded")
-    sync("analytics", "failed", error_count: 1, error_messages: ["boom"])
+    sync("mixpanel", "succeeded")
+    sync("mixpanel", "failed", error_count: 1, error_messages: ["boom"])
     sync("url_inspections", "partial", error_count: 4)
     sync("sitemap", "running", at: now - 2.hours)
     sync("feed", "queued", at: now - 1.minute)
 
     expect(digest.summary).to eq("1 failed, 1 with errors, 1 stalled, and 1 still running of 5")
-    expect(digest.problems.map(&:kind)).to eq(%w[sitemap analytics url_inspections])
+    expect(digest.problems.map(&:kind)).to eq(%w[sitemap mixpanel url_inspections])
     expect(digest).not_to be_healthy
   end
 

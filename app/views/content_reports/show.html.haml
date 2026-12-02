@@ -23,8 +23,8 @@
 - else
   - if @stats.country
     %p{class: "mb-4 text-sm text-slate-600"}
-      Views and likes are from #{country_label(@stats.country)}; search clicks, indexing and Analytics'
-      figures cover every country.
+      Views, likes and Mixpanel's figures are from #{country_label(@stats.country)}; search clicks and indexing cover every
+      country.
 
   %div{class: split_grid_class}
     = render layout: "shared/card", locals: {id: "by-type", title: "By type", icon: "book-open"} do
@@ -78,9 +78,8 @@
                     %td{class: "px-3 py-1.5 text-right whitespace-nowrap text-slate-500"}= l(item.entry.published_at.to_date)
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "not-in-search"))
 
-    -# GA's Organic Search sessions rather than its landing pages, since
-    -# landing pages aren't split by channel and Search Console's clicks are
-    -# only search readers.
+    -# Visits Mixpanel saw come from a search engine, by the page they landed
+    -# on, since Search Console's clicks are only search readers too.
     = render layout: "shared/card", locals: {id: "search-leaks", title: "Search readers who don't stay", icon: "log-out"} do
       %p{class: lead_note_class}
         Entries with #{ContentStats::MIN_SEARCH_CLICKS}+ search clicks whose readers from search engage less often than
@@ -93,7 +92,7 @@
       - else
         = report_table([report_th("Entry"),
           report_th("Clicks", :right, title: "Clicks from Google Search, Search Console"),
-          report_th("Sessions", :right, title: "Organic Search sessions, Analytics"),
+          report_th("Sessions", :right, title: "Visits from a search engine landing here, Mixpanel"),
           report_th("Engaged", :right),
           report_th("Time", :right, title: "Engagement per session")]) do
           - rows.each do |row|
@@ -119,7 +118,7 @@
     = render layout: "shared/card", locals: {id: "views-by-entry", title: "Views by entry", icon: "eye"} do
       - rows = content.most_viewed
       %p{class: lead_note_class}
-        Feed entries only, most viewed first; the blog's own views, not Analytics'. Top #{rows.size} of #{pluralize(content.items.size, "entry")}.
+        Feed entries only, most viewed first; the blog's own views, not Mixpanel's. Top #{rows.size} of #{pluralize(content.items.size, "entry")}.
       = report_table([report_th("Entry"), report_th("Type"), report_th("Views", :right), report_th("Likes", :right)]) do
         - rows.each do |item|
           %tr{class: table_row_class}
@@ -145,22 +144,24 @@
       - site_time = content.site_engagement_seconds_per_reader
       - site_read_through = content.site_read_through
       %p{class: lead_note_class}
-        Entries with #{Google::Analytics::Insights::MIN_VIEWS}+ Analytics views, most read first. Read-through is the share
-        of views that reached the end of the page (GA's scroll event). Under the site's #{metric_value(site_time, :duration)}
-        per reader or #{metric_value(site_read_through, :percent)} read-through is in amber.
+        Entries with #{Mixpanel::Insights::MIN_VIEWS}+ Mixpanel views, most read first. Read-through is the share of views
+        Mixpanel measured that scrolled #{Mixpanel::Report::READ_THROUGH_PERCENT}% of the way down, and the heading is where most
+        of the rest stopped. Under the site's #{metric_value(site_time, :duration)} per reader or
+        #{metric_value(site_read_through, :percent)} read-through is in amber.
       - rows = content.reading
       - earlier_reading = before&.reading(limit: nil)&.index_by { |row| row.item.path }.presence
       - gap_shifts = PageGapShift.new(@period) if earlier_reading
       - if rows.empty?
-        %p{class: empty_note_class} No entry has enough Analytics views in this period.
+        %p{class: empty_note_class} No entry has enough Mixpanel views in this period.
       - else
         - if !content.scrolls?
           %p{class: "border-b border-slate-200 px-4 py-2 text-xs text-amber-700"}
-            No scroll events in this period: is enhanced measurement's scroll tracking on in GA?
+            No reading measured in this period: the blog sends it with page_leave as a reader moves on.
         = report_table([report_th("Entry"),
           report_th("Views", :right),
-          report_th("Engaged per reader", :right, title: "Engagement time per active user"),
-          report_th("Read-through", :right)]) do
+          report_th("Engaged per reader", :right, title: "Reading time per visitor"),
+          report_th("Read-through", :right),
+          report_th("Most stop at")]) do
           - rows.each do |row|
             %tr{class: table_row_class}
               %td{class: title_cell_class}
@@ -173,9 +174,10 @@
               %td{class: "#{cell_class} #{below_class if site_time && row.engagement_seconds_per_reader < site_time}"}
                 = metric_value(row.engagement_seconds_per_reader, :duration)
                 = row_change(row.engagement_seconds_per_reader, earlier&.engagement_seconds_per_reader, more) if earlier
-              %td{class: "#{cell_class} #{below_class if site_read_through && row.read_through < site_read_through}"}
+              %td{class: "#{cell_class} #{below_class if site_read_through && row.read_through && row.read_through < site_read_through}"}
                 = metric_value(row.read_through, :percent)
-                = row_change(row.read_through, earlier&.read_through, more) if earlier
+                = row_change(row.read_through, earlier&.read_through, more) if earlier&.read_through && row.read_through
+              %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-500"}= row.stop ? "##{row.stop}" : "—"
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "reading"), "Every entry as CSV")
 
   - decay_months = params[:decay_months].to_i.presence_in(ContentStats::DECAY_SPANS) || ContentStats::DECAY_MONTHS

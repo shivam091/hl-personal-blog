@@ -1,4 +1,4 @@
--# From GA rather than the upload, so it follows the period whether or not
+-# From Mixpanel rather than the upload, so it follows the period whether or not
 -# anything was uploaded for it.
 - period = assistants.period
 - days = (period.from..period.to).to_a
@@ -7,7 +7,7 @@
 = render layout: "shared/card", locals: {id: "ai-assistant-visits", title: "Visits from AI assistants", icon: "message-square", class: "mb-6"} do
   %div{class: "px-4 py-3"}
     - if !assistants.any?
-      %p{class: "text-sm text-slate-500"} Google Analytics hasn't synced any days in #{period}.
+      %p{class: "text-sm text-slate-500"} Mixpanel hasn't synced any days in #{period}.
     - elsif totals.sessions.zero?
       %p{class: "text-sm text-slate-500"} No visits from AI assistants in #{period}.
     - else
@@ -18,12 +18,12 @@
         ·
         #{number_to_percentage(totals.engagement_rate * 100, precision: 0)} engaged
         ·
-        #{number_with_delimiter(totals.key_events)} key #{"event".pluralize(totals.key_events)}
+        #{number_with_delimiter(totals.key_events)} #{"goal".pluralize(totals.key_events)} reached
       = line_chart(granularity.dates(days), [ChartsHelper::Series.new(name: "Visits", values: granularity.sums(days, assistants.daily))],
         y_title: "Visits", per: granularity.per, label: "Visits from AI assistants per #{granularity.by}")
       %div{class: "mt-4"}
         = ranking_chart(assistants.by_assistant.map { |name, figures| [name, figures.sessions, "bg-slate-600", ChartsHelper::BAR_COLOR] },
           total: totals.sessions, x_title: "Visits", y_title: "Assistant", label: "Visits by AI assistant")
   %p{class: footnote_class}
-    Sessions Google Analytics credits to ChatGPT, Perplexity, Gemini, Copilot, Claude and other assistants, by the site or utm_source they came from.
+    Sessions Mixpanel credits to ChatGPT, Perplexity, Gemini, Copilot, Claude and other assistants, by the site or utm_source they came from.
     These are clicks, which the Generative AI report above doesn't give; assistants that strip the referrer arrive as direct visits and can't be told apart.

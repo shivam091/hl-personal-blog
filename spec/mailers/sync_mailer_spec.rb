@@ -36,7 +36,7 @@ RSpec.describe SyncMailer, type: :mailer do
 
   it "lists each sync that went wrong with its first errors, escaped" do
     SyncRequest.create!(
-      kind: "analytics",
+      kind: "mixpanel",
       status: "partial",
       trigger: "rake",
       created_at: now - 1.hour,
@@ -52,7 +52,7 @@ RSpec.describe SyncMailer, type: :mailer do
     expect(message.subject).to eq("Sync digest: 1 with errors of 1")
     expect(html).to include("Needs a look", "With errors", "Day &lt;1&gt; failed", "Day 3 failed", "and 2 more errors")
     expect(html).not_to include("Day 4 failed")
-    expect(text).to include("- Analytics acquisition, engagement, users & retention: With errors", "  Day <1> failed", "  and 2 more errors")
+    expect(text).to include("- Mixpanel events & sessions: With errors", "  Day <1> failed", "  and 2 more errors")
   end
 
   it "says when a consent snapshot is missing, though no sync failed" do
@@ -70,24 +70,24 @@ RSpec.describe SyncMailer, type: :mailer do
     expect(digest_message.subject).to eq("Sync digest: the 1 sync succeeded")
   end
 
-  it "says what share of our views GA saw last week against the usual week, once both are known" do
+  it "says what share of our views Mixpanel saw last week against the usual week, once both are known" do
     SyncRequest.create!(kind: "feed", status: "succeeded", created_at: now - 1.hour, finished_at: now - 1.hour)
     {"2026-10-15" => 30, "2026-10-08" => 70, "2026-10-01" => 80, "2026-09-24" => 60}.each do |day, analytics|
-      ConsentSnapshot.create!(day: day, first_party: 100, analytics: analytics)
+      ConsentSnapshot.create!(day: day, first_party: 100, analytics: analytics, analytics_source: "mixpanel")
     end
 
     message = digest_message
 
-    expect(message.html_part.body.to_s).to include("GA saw 30% of our views last week (usual 70%).")
-    expect(message.text_part.body.to_s).to include("GA saw 30% of our views last week (usual 70%).")
+    expect(message.html_part.body.to_s).to include("Mixpanel saw 30% of our views last week (usual 70%).")
+    expect(message.text_part.body.to_s).to include("Mixpanel saw 30% of our views last week (usual 70%).")
   end
 
   it "leaves the share out without enough earlier weeks to call one usual" do
     SyncRequest.create!(kind: "feed", status: "succeeded", created_at: now - 1.hour, finished_at: now - 1.hour)
-    ConsentSnapshot.create!(day: "2026-10-15", first_party: 100, analytics: 30)
-    ConsentSnapshot.create!(day: "2026-10-08", first_party: 100, analytics: 70)
+    ConsentSnapshot.create!(day: "2026-10-15", first_party: 100, analytics: 30, analytics_source: "mixpanel")
+    ConsentSnapshot.create!(day: "2026-10-08", first_party: 100, analytics: 70, analytics_source: "mixpanel")
 
-    expect(digest_message.text_part.body.to_s).not_to include("GA saw")
+    expect(digest_message.text_part.body.to_s).not_to include("Mixpanel saw")
   end
 
   it "asks for the Generative AI report again once its upload is out of date" do

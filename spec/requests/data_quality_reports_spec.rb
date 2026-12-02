@@ -17,14 +17,16 @@ RSpec.describe "Data quality report", type: :request do
       "visitorCount" => 15,
       "countriesByDay" => {"2026-10-10" => {"IN" => 40}}
     )
-    Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: "/post/a", views: 30)
+    store_mixpanel(Date.new(2026, 10, 10) => Array.new(30) { mixpanel_view(Date.new(2026, 10, 10), "/post/a") })
   end
 
-  it "sets the blog's count against GA's, and shows missing days and known gaps" do
+  it "sets the blog's count against Mixpanel's, and shows missing days and known gaps" do
     get data_quality_report_path
 
     expect(response).to have_http_status(:ok)
     expect(page.css("#page-comparison ~ div tbody tr:first-child td").map { it.text.strip }).to eq(%w[/post/a 40 30 −25%])
+    expect(page.at_css("section[aria-labelledby=own-vs-mixpanel]").text.squish).to include("40 counted by the blog, 30 by Mixpanel (Mixpanel sees 75.0% of them).")
+    expect(page.css("section[aria-labelledby=own-vs-mixpanel] li").map { it.text.squish }).to eq(["Blog's own count", "Mixpanel"])
     expect(page.at_css("#coverage ~ div").text).to include("27 days missing")
     expect(page.at_css("#caveats ~ ul").text.squish).to include("Bots made 5 of 20 hits (25.0%)")
     expect(page.at_css("#data-freshness")).to be_present
@@ -40,7 +42,7 @@ RSpec.describe "Data quality report", type: :request do
     get data_quality_report_path(from: "2026-10-06", to: "2026-10-11")
 
     strips = page.css("#coverage ~ div > div").to_h { |strip| [strip.at_css("p span").text.squish, strip] }
-    expect(strips.keys).to eq(["Blog views", "Search Console", "Google Analytics", "reCAPTCHA",
+    expect(strips.keys).to eq(["Blog views", "Search Console", "Mixpanel", "reCAPTCHA",
       "Consent split from 8 Oct", "Tag loading from 10 Oct", "Automation from 10 Oct"])
     tips = ->(name) { strips.fetch(name).css("[data-tip]").map { JSON.parse(it["data-tip"])["rows"].first["value"] } }
     expect(strips["Consent split from 8 Oct"].text).to include("2 days missing")
@@ -52,7 +54,7 @@ RSpec.describe "Data quality report", type: :request do
 
   it "says a tally wasn't recorded in the period compared with, rather than that it had every day" do
     PageView.collection.update_one({"_id" => "/post/a"}, {"$set" => {"consentByDay" => {"2026-10-10" => {"granted" => 3}}, "countriesByDay.2026-10-08" => {"IN" => 5}}})
-    Google::Analytics::Stat.create!(date: Date.new(2026, 10, 8), page_path: "/post/a", views: 4)
+    store_mixpanel(Date.new(2026, 10, 8) => Array.new(4) { mixpanel_view(Date.new(2026, 10, 8), "/post/a") })
 
     get data_quality_report_path(from: "2026-10-10", to: "2026-10-11")
 
@@ -63,10 +65,11 @@ RSpec.describe "Data quality report", type: :request do
   end
 
   it "marks the pages Page gaps flags and links to it for the same period" do
-    %w[/post/b /post/c /post/d /post/broken].each do |slug|
+    views = %w[/post/b /post/c /post/d /post/broken].flat_map do |slug|
       PageView.collection.insert_one("_id" => slug, "slug" => slug, "countriesByDay" => {"2026-10-10" => {"IN" => 100}})
-      Google::Analytics::Stat.create!(date: Date.new(2026, 10, 10), page_path: "#{slug}/", views: slug == "/post/broken" ? 20 : 75)
+      Array.new(slug == "/post/broken" ? 20 : 75) { mixpanel_view(Date.new(2026, 10, 10), slug) }
     end
+    store_mixpanel(Date.new(2026, 10, 10) => Array.new(30) { mixpanel_view(Date.new(2026, 10, 10), "/post/a") } + views)
 
     get data_quality_report_path(from: "2026-10-01", to: "2026-10-11")
 
@@ -74,7 +77,7 @@ RSpec.describe "Data quality report", type: :request do
     marked = rows.select { |_, cell| cell.at_css("[title^='Page gaps flags']") }
     expect(marked.keys).to eq(["/post/broken"])
     expect(marked["/post/broken"].at_css("[title^='Page gaps flags']")["title"]).to eq(
-      "Page gaps flags this page: GA misses 80% of its views, against a median of 25% across pages."
+      "Page gaps flags this page: Mixpanel misses 80% of its views, against a median of 25% across pages."
     )
     link = page.css("#page-comparison ~ p a").find { it.text.squish == "Page gaps" }
     expect(link["href"]).to eq(consent_page_gap_report_path(from: "2026-10-01", to: "2026-10-11"))
@@ -82,7 +85,7 @@ RSpec.describe "Data quality report", type: :request do
 
   it "sets each page's counts against the period before, and leaves the changes out with the comparison off" do
     PageView.collection.update_one({"_id" => "/post/a"}, {"$set" => {"countriesByDay.2026-09-01" => {"IN" => 20}}})
-    Google::Analytics::Stat.create!(date: Date.new(2026, 9, 1), page_path: "/post/a", views: 15)
+    store_mixpanel(Date.new(2026, 9, 1) => Array.new(15) { mixpanel_view(Date.new(2026, 9, 1), "/post/a") })
 
     get data_quality_report_path
 
@@ -98,7 +101,7 @@ RSpec.describe "Data quality report", type: :request do
 
   it "adds the earlier difference to the export once there is a period before" do
     PageView.collection.update_one({"_id" => "/post/a"}, {"$set" => {"countriesByDay.2026-09-01" => {"IN" => 20}}})
-    Google::Analytics::Stat.create!(date: Date.new(2026, 9, 1), page_path: "/post/a", views: 15)
+    store_mixpanel(Date.new(2026, 9, 1) => Array.new(15) { mixpanel_view(Date.new(2026, 9, 1), "/post/a") })
 
     get data_quality_report_path(format: :csv)
 

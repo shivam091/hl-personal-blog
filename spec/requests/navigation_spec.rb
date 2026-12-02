@@ -25,8 +25,8 @@ RSpec.describe "Navigation", type: :request do
       expect(crumbs).to eq(%w[Dashboard Reports Content])
       expect(current).to eq("Content")
 
-      get google_analytics_acquisition_path
-      expect(crumbs).to eq(["Dashboard", "Google", "Analytics", "Acquisition", "User acquisition"])
+      get mixpanel_sessions_path
+      expect(crumbs).to eq(["Dashboard", "Mixpanel", "Sessions"])
 
       get root_path
       expect(crumbs).to be_empty
@@ -51,9 +51,9 @@ RSpec.describe "Navigation", type: :request do
     end
 
     it "ends on a record's own name, whichever name its section has in the title" do
-      get google_analytics_event_path("click")
+      get mixpanel_event_path("page_viewed")
 
-      expect(crumbs).to eq(["Dashboard", "Google", "Analytics", "Engagement", "click"])
+      expect(crumbs).to eq(["Dashboard", "Mixpanel", "Events", "page_viewed"])
     end
 
     it "links back to the list from a record's own page, ending on the record" do
@@ -96,14 +96,14 @@ RSpec.describe "Navigation", type: :request do
     end
 
     it "names every menu a submenu's page is under" do
-      get google_analytics_funnels_path
-      expect(page.at_css("nav[aria-label=Main] p.md\\:hidden").text.squish).to eq("Google › Analytics › Funnels")
+      get google_search_console_sitemaps_path
+      expect(page.at_css("nav[aria-label=Main] p.md\\:hidden").text.squish).to eq("Google › Search Console › Sitemaps")
     end
 
     it "lists a submenu's pages under its heading and offers sign out" do
       google = page.css("#mobile-nav details").find { |details| details.at_css("summary").text.squish == "Google" }
-      analytics = google.css("ul[aria-label]").find { |list| list["aria-label"] == "Analytics" }
-      expect(analytics.css("a").map { |link| link.text.squish }).to include("Acquisition", "Settings")
+      search_console = google.css("ul[aria-label]").find { |list| list["aria-label"] == "Search Console" }
+      expect(search_console.css("a").map { |link| link.text.squish }).to include("Performance", "Sitemaps")
       expect(page.at_css("#mobile-nav form[action='#{session_path}'] button").text.squish).to eq("Sign out")
     end
   end

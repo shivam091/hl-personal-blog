@@ -229,33 +229,13 @@ RSpec.describe ContentStats do
         position: 4.0
       )
 
-      organic = {date: Date.new(2026, 10, 8), channel_group: "Organic Search", source: "google", medium: "organic"}
-
-      Google::Analytics::SourceStat.create!(
-        page_path: "/post/old",
-        sessions: 20,
-        engaged_sessions: 4,
-        engagement_seconds: 200,
-        **organic
-      )
-      Google::Analytics::SourceStat.create!(
-        page_path: "/post/tip",
-        sessions: 10,
-        engaged_sessions: 9,
-        **organic
-      )
-      Google::Analytics::SourceStat.create!(
-        date: Date.new(2026, 10, 8),
-        page_path: "/post/old",
-        channel_group: "Direct",
-        source: "(direct)",
-        medium: "(none)",
-        sessions: 50,
-        engaged_sessions: 50
-      )
+      at = Time.zone.parse("2026-10-08 10:00")
+      20.times { |index| mixpanel_visit(at: at, pages: [{path: "/post/old", seconds: index < 4 ? 50 : 0}], source: "search") }
+      10.times { |index| mixpanel_visit(at: at, pages: [{path: "/post/tip", seconds: index < 9 ? 10 : 0}], source: "search") }
+      3.times { mixpanel_visit(at: at, pages: [{path: "/post/old", seconds: 60}], source: "direct") }
     end
 
-    it "puts GA's search sessions beside the entry's search clicks" do
+    it "puts Mixpanel's search visits beside the entry's search clicks" do
       old = content.search_readers.find { |row| row.item.path == "/post/old" }
 
       expect(old).to have_attributes(
@@ -286,49 +266,24 @@ RSpec.describe ContentStats do
 
   describe "reading" do
     before do
-      Google::Analytics::Stat.create!(
-        date: Date.new(2026, 10, 8),
-        page_path: "/post/old",
-        views: 100,
-        active_users: 50,
-        engagement_seconds: 5000
-      )
-      Google::Analytics::Stat.create!(
-        date: Date.new(2026, 10, 8),
-        page_path: "/post/new",
-        views: 40,
-        active_users: 20,
-        engagement_seconds: 400
-      )
-      Google::Analytics::Stat.create!(
-        date: Date.new(2026, 10, 8),
-        page_path: "/post/tip",
-        views: 5,
-        active_users: 5,
-        engagement_seconds: 50
-      )
-      Google::Analytics::EventStat.create!(
-        date: Date.new(2026, 10, 8),
-        page_path: "/post/old",
-        event_name: "scroll",
-        event_count: 70
-      )
-      Google::Analytics::EventStat.create!(
-        date: Date.new(2026, 10, 8),
-        page_path: "/post/new",
-        event_name: "scroll",
-        event_count: 10
-      )
+      at = Time.zone.parse("2026-10-08 10:00")
+      30.times do |index|
+        mixpanel_visit(at: at, device_id: "old-#{index % 15}",
+          pages: [{path: "/post/old", seconds: 100, scroll: index < 21 ? 95 : 50, heading: "grid-areas"}])
+      end
+      20.times { |index| mixpanel_visit(at: at, pages: [{path: "/post/new", seconds: 20, scroll: index < 5 ? 100 : 10}]) }
+      5.times { mixpanel_visit(at: at, pages: [{path: "/post/tip", seconds: 10}]) }
     end
 
     it "gives each well-read entry's engaged time per reader and read-through, most read first" do
       expect(content.reading.map { |row| [row.item.path, row.views, row.engagement_seconds_per_reader, row.read_through] })
-        .to eq([["/post/old", 100, 100.0, 0.7], ["/post/new", 40, 20.0, 0.25]])
+        .to eq([["/post/old", 30, 200.0, 0.7], ["/post/new", 20, 20.0, 0.25]])
+      expect(content.reading.first.stop).to eq("grid-areas")
     end
 
     it "measures them against the whole site" do
-      expect(content.site_engagement_seconds_per_reader).to eq(5450 / 75.0)
-      expect(content.site_read_through).to eq(80 / 145.0)
+      expect(content.site_engagement_seconds_per_reader).to eq(3450 / 40.0)
+      expect(content.site_read_through).to eq(26 / 55.0)
       expect(content.scrolls?).to be(true)
     end
   end

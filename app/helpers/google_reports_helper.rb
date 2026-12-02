@@ -28,7 +28,7 @@ module GoogleReportsHelper
   end
 
   def report_exports
-    query = [@period, @filtering, @sorting, @event_choice].compact.map(&:query).reduce(:merge)
+    query = [@period, @filtering, @sorting].compact.map(&:query).reduce(:merge)
     [
       ["#{@breakdown.label} totals", url_for(action: :index, format: :csv, **query),
         "One row per #{@breakdown.headings.join(" and ").downcase}, added up over the period, as listed here"],
@@ -111,19 +111,6 @@ module GoogleReportsHelper
     when :score, :ratio then value ? number_with_precision(value, precision: 2) : "—"
     when :duration then engagement_duration(value)
     when :milliseconds then value ? "#{number_with_delimiter(value.round)} ms" : "—"
-    end
-  end
-
-  def event_select(filter, label)
-    id = "event-filter-#{filter.param}"
-    tag.div(class: "mt-1") do
-      safe_join([
-        label_tag(id, "Count #{label.downcase} for", class: "sr-only"),
-        picker_select_tag(nil, options_for_select([["All events", ""], *@event_choice.choices.fetch(filter.field)], @event_choice.events[filter.field]),
-          id: id, class: "h-7 max-w-40 rounded-md border border-slate-300 bg-white px-2 py-0 text-xs font-normal text-slate-900 shadow-sm " \
-            "focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none",
-          data: {controller: "chart-granularity", chart_granularity_param_value: filter.param, action: "chart-granularity#change"})
-      ])
     end
   end
 
@@ -287,7 +274,7 @@ module GoogleReportsHelper
     return tag.span("—", class: "text-slate-400") unless shown
 
     if key == :event_name
-      return link_to(shown, google_analytics_event_path(value, **@period.query), title: "Open #{shown}",
+      return link_to(shown, mixpanel_event_path(value, **@period.query), title: "Open #{shown}",
         class: "font-medium text-slate-900 hover:underline")
     end
 

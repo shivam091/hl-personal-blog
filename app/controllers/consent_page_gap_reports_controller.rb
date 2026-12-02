@@ -28,7 +28,7 @@ class ConsentPageGapReportsController < ApplicationController
 
   private
 
-  # An earlier period GA hadn't synced would read as every page losing nothing.
+  # An earlier period Mixpanel hadn't synced would read as every page losing nothing.
   def load_comparison
     page_gap_before = PageGap.new(@period.previous)
     return unless page_gap_before.days_covered.positive?

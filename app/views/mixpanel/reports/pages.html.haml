@@ -1,0 +1,111 @@
+- report = @report
+- before = report.previous
+- higher = DashboardHelper::HIGHER_IS_BETTER
+
+= render "mixpanel/header", title: "Pages",
+  subtitle: "How each page was read: active time, how far down readers got, where they stopped, and how often it began or ended a visit."
+
+- pages = report.pages
+- if pages.empty?
+  = render "shared/empty_state", message: "No page views in this period."
+- else
+  = render layout: "shared/card", locals: {id: "pages", title: "Pages", icon: "files", class: "mb-6"} do
+    %div{class: "overflow-x-auto"}
+      %table{class: table_class}
+        %thead{class: "text-slate-500"}
+          %tr
+            = report_th "Page"
+            = report_th "Views", :right
+            = report_th "Visitors", :right
+            = report_th "Entrances", :right, title: "Visits that began on this page"
+            = report_th "Exit rate", :right, title: "Views that were the visit's last"
+            = report_th "Reading", :right, title: "Mean active seconds per view read"
+            = report_th "Scroll", :right, title: "Mean furthest point reached"
+            = report_th "Read through", :right, title: "Views that reached #{Mixpanel::Report::READ_THROUGH_PERCENT}%"
+        %tbody
+          - pages.first(100).each do |page|
+            %tr{class: table_row_class}
+              %td{class: name_cell_class}
+                = mixpanel_page_link(page.path, title: page.title)
+                - if page.content_group.present?
+                  %span{class: "text-xs text-slate-400"}= page.content_group
+              %td{class: cell_class}
+                = number_with_delimiter(page.views)
+                - if before
+                  = row_change(page.views, before.page(page.path)&.views.to_i, higher)
+              %td{class: cell_class}= number_with_delimiter(page.visitors)
+              %td{class: cell_class}= number_with_delimiter(page.entrances)
+              %td{class: cell_class}= metric_value(page.exit_rate, :percent)
+              %td{class: cell_class}= mixpanel_seconds(page.seconds_per_view)
+              %td{class: cell_class}= page.mean_scroll ? "#{page.mean_scroll.round}%" : "—"
+              %td{class: cell_class}= metric_value(page.read_through_rate, :percent)
+
+  - read = pages.select { |page| page.engaged_views.positive? }.first(15)
+  - if read.any?
+    = render layout: "shared/card", locals: {id: "drop-off", title: "Where readers drop off", icon: "arrow-down", class: "mb-6"} do
+      %p{class: lead_note_class}
+        Share of each page's read views that got at least so far down, and the section most of those who stopped short were in.
+      %div{class: "overflow-x-auto"}
+        %table{class: table_class}
+          %thead{class: "text-slate-500"}
+            %tr
+              = report_th "Page"
+              = report_th "Read views", :right
+              - Mixpanel::Report::SCROLL_MILESTONES.each do |percent|
+                = report_th "#{percent}%", :right
+              = report_th "Stopped most at"
+          %tbody
+            - read.each do |page|
+              %tr{class: table_row_class}
+                %td{class: name_cell_class}= mixpanel_page_link(page.path, title: page.title)
+                %td{class: cell_class}= number_with_delimiter(page.engaged_views)
+                - Mixpanel::Report::SCROLL_MILESTONES.each do |percent|
+                  - share = page.reached_share(percent)
+                  %td{class: cell_class}= heat_cell(metric_value(share, :percent), share.to_f * 100, 100, class: "h-6 min-w-12 text-xs", tip: chart_tip(page.path, [{value: metric_value(share, :percent), name: "reached #{percent}%"}]))
+                %td{class: "#{muted_cell_class} font-mono text-xs"}
+                  - heading, count = page.headings.max_by(&:last)
+                  = heading ? "##{heading} (#{count})" : "—"
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "landing", title: "Landing pages", icon: "log-in"} do
+      = report_table([report_th("Page"), report_th("Sessions", :right), report_th("Bounce", :right), report_th("Pages/session", :right), report_th("Goals", :right)]) do
+        - report.landing_pages.each do |row|
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= link_to row.key, mixpanel_sessions_path(landing: row.key, **@period.query), class: "font-mono text-xs hover:underline"
+            %td{class: cell_class}= number_with_delimiter(row.sessions)
+            %td{class: cell_class}= metric_value(row.bounce_rate, :percent)
+            %td{class: cell_class}= metric_value(row.pages_per_session, :score)
+            %td{class: cell_class}= number_with_delimiter(row.goals)
+
+    = render layout: "shared/card", locals: {id: "exits", title: "Where visits end", icon: "log-out"} do
+      = report_table([report_th("Page"), report_th("Exits", :right), report_th("Of its views", :right)]) do
+        - report.exit_pages.each do |row|
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= mixpanel_page_link(row.key)
+            %td{class: cell_class}= number_with_delimiter(row.sessions)
+            %td{class: cell_class}= metric_value(report.page(row.key)&.exit_rate, :percent)
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "least-read", title: "Least read through", icon: "arrow-down"} do
+      %p{class: lead_note_class}
+        Pages with #{Mixpanel::Report::MIN_VIEWS} or more read views that readers most often leave before the end; a session on one shows why.
+      - least = report.least_read
+      - if least.empty?
+        %p{class: empty_note_class} No page has enough read views in this period.
+      - else
+        = report_table([report_th("Page"), report_th("Read through", :right), report_th("Scroll", :right), report_th("Reading", :right)]) do
+          - least.each do |page|
+            %tr{class: table_row_class}
+              %td{class: name_cell_class}= mixpanel_page_link(page.path, title: page.title)
+              %td{class: cell_class}= metric_value(page.read_through_rate, :percent)
+              %td{class: cell_class}= "#{page.mean_scroll.round}%"
+              %td{class: cell_class}= mixpanel_seconds(page.seconds_per_view)
+
+    = render layout: "shared/card", locals: {id: "dwell", title: "How long entries hold readers", icon: "timer"} do
+      %p{class: lead_note_class} Views of posts, tutorials and snippets by active reading time, added up over each view's page leaves.
+      - buckets = report.dwell_buckets
+      - if buckets.sum(&:last).zero?
+        %p{class: empty_note_class} No entry was read for 3 seconds or more in this period.
+      - else
+        %div{class: "px-4 py-3"}
+          = funnel_chart(buckets, label: "Entry views by active reading time", unit: "view")

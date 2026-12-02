@@ -13,7 +13,7 @@ RSpec.describe LaunchReport do
     clicks.each do |date, count|
       Google::SearchConsole::Stat.create!(date: date, page: entry.url, page_path: "#{slug}/", clicks: count, impressions: count * 10, position: 5.0)
     end
-    analytics.each { |date, count| Google::Analytics::Stat.create!(date: date, page_path: slug, views: count) }
+    analytics.each { |date, count| mixpanel_views(slug, count, date: date) }
     entry
   end
 
@@ -27,13 +27,13 @@ RSpec.describe LaunchReport do
         clicks: {published => count / 10}, analytics: {published => count})
     end
     Google::SearchConsole::Stat.create!(date: today, page: "https://blog.example.com/", page_path: "/", clicks: 0, impressions: 0)
-    Google::Analytics::Stat.create!(date: today, page_path: "/", views: 0)
+    mixpanel_synced(today)
 
     report = described_class.new(entry, 7, today: today)
 
     expect(report.days).to eq((today - 7)..(today - 1))
     expect(report.measures.map { |measure| [measure.label, measure.value, measure.typical, measure.settled] }).to eq([
-      ["Views", 60, 20, true], ["Likes", 2, 1, true], ["Search clicks", 4, 2, true], ["Analytics views", 25, 20, true]
+      ["Views", 60, 20, true], ["Likes", 2, 1, true], ["Search clicks", 4, 2, true], ["Mixpanel views", 25, 20, true]
     ])
     expect(report.measures.first.verdict).to eq(:above)
     expect(report.summary).to eq("ahead of the typical entry")
