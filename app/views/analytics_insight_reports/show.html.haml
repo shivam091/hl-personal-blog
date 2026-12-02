@@ -1,25 +1,25 @@
 - content_for :title, "Analytics insights"
 - insights = @insights
-- min_views = Google::Analytics::Insights::MIN_VIEWS
-- min_sessions = Google::Analytics::Insights::MIN_SESSIONS
+- min_views = Mixpanel::Insights::MIN_VIEWS
+- min_sessions = Mixpanel::Insights::MIN_SESSIONS
+- read_percent = Mixpanel::Report::READ_THROUGH_PERCENT
 
 %div{class: "mb-6"}
   %h1{class: page_title_class} Analytics insights
   %p{class: subtitle_class}
-    Google Analytics: which pages are gaining or losing readers, which don't hold them, and which sites and channels send
-    the ones worth having.
-  = last_sync_status(Google::Analytics::AcquisitionController::SYNC_KIND)
+    Mixpanel: which pages are gaining or losing readers, which don't hold them and where readers stop, and which sites and
+    channels send the ones worth having.
+  = last_sync_status("mixpanel")
 
 = render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering, keep: [@granularity], likes_note: false
 
 - if !insights.any?
-  = render "shared/empty_state", message: "No Analytics figures yet. Sync them from Analytics acquisition."
+  = render "shared/empty_state", message: "No Mixpanel events yet. Sync them from Mixpanel."
 - else
   - totals = insights.totals
   - if @stats.country
     %p{class: "mb-4 text-sm text-slate-600"}
-      Views, key events and the page lists are for #{country_label(@stats.country)}; GA doesn't split scrolls, landing
-      pages or sources by country here, so those cover every country.
+      Every figure here is for #{country_label(@stats.country)}, except PageSpeed's lab load times, which are the same everywhere.
 
   = render "trend", insights: insights, period: @period, granularity: @granularity, trend: @trend, published: @published
 
@@ -47,64 +47,66 @@
     = render layout: "shared/card", locals: {id: "unengaging-pages", title: "Pages that don't hold readers", icon: "clock"} do
       - rows = insights.unengaging_pages
       %p{class: lead_note_class}
-        Pages with #{min_views}+ views but a lower engagement rate than the site's #{metric_value(totals.engagement_rate, :rate)}:
-        their openings are worth rewriting.
+        Pages with #{min_views}+ views read for less time than the site's
+        #{metric_value(insights.site_seconds_per_view, :duration)} a view, with how far down readers got and how many left
+        the blog from them: their openings are worth rewriting.
       - if rows.empty?
         %p{class: empty_note_class} None in this period.
       - else
-        = report_table([report_th("Page"), report_th("Views", :right), report_th("Engagement rate", :right), report_th("Per user", :right)]) do
+        = report_table([report_th("Page"),
+          report_th("Views", :right),
+          report_th("Time", :right, title: "Reading time per view Mixpanel measured"),
+          report_th("Scrolled", :right, title: "Mean furthest scroll"),
+          report_th("Exits", :right, title: "Views that ended the visit")]) do
           - rows.each do |row|
             %tr{class: table_row_class}
               %td{class: title_cell_class}
-                = blog_page_link(row[:page_path], page_view_path(row[:page_path]))
+                = blog_page_link(row.path, page_view_path(row.path))
               %td{class: cell_class}
                 = number_with_delimiter(row.views)
-                = row_change(row.views, insights.previous_page_views.fetch(row[:page_path], 0), DashboardHelper::HIGHER_IS_BETTER) if insights.previous?
-                = gap_shift_note(@gap_shifts[row[:page_path]]) if insights.previous?
-              %td{class: cell_class}= metric_value(row.engagement_rate, :rate)
-              %td{class: cell_class}= metric_value(row.average_engagement_seconds, :duration)
+                = row_change(row.views, insights.previous_page_views.fetch(row.path, 0), DashboardHelper::HIGHER_IS_BETTER) if insights.previous?
+                = gap_shift_note(@gap_shifts[row.path]) if insights.previous?
+              %td{class: cell_class}= metric_value(row.seconds_per_view, :duration)
+              %td{class: cell_class}= "#{row.mean_scroll.round}%"
+              %td{class: cell_class}= metric_value(row.exit_rate, :percent)
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "unengaging"))
 
     = render layout: "shared/card", locals: {id: "read-through", title: "Least read through", icon: "check"} do
       - rows = insights.read_through
       %p{class: lead_note_class}
-        Pages with #{min_views}+ views whose readers least often reach the end, against the site's
-        #{metric_value(insights.site_read_through, :percent)}.
-        - if insights.reads_since
-          Finished reads from #{l(insights.reads_since, format: "%-d %b %Y")}, when the blog began reporting them; GA's scroll
-          event before that.
-        - else
-          From GA's scroll event, until the blog's finished reads arrive.
+        Pages with #{min_views}+ views whose readers least often scroll #{read_percent}% of the way down, against the site's
+        #{metric_value(insights.site_read_through, :percent)}, with the heading most of the rest stop under.
       - if !insights.scrolls?
-        %p{class: empty_note_class}
-          No finished reads or scroll events in this period. GA records scrolls when enhanced measurement is on.
+        %p{class: empty_note_class} No reading measured in this period.
       - elsif rows.empty?
         %p{class: empty_note_class} None in this period.
       - else
         = report_table([report_th("Page"),
           report_th("Views", :right),
-          report_th("Reads", :right, title: "Finished reads, and scrolls on days before them"),
-          report_th("Time", :right, title: "Reading time per finished read"),
-          report_th("Read-through", :right)]) do
+          report_th("Time", :right, title: "Reading time per view Mixpanel measured"),
+          report_th("Read-through", :right, title: "Measured views scrolled #{read_percent}% or more"),
+          report_th("Most stop at")]) do
           - rows.each do |row|
+            - stop = insights.top_stop(row)
             %tr{class: table_row_class}
               %td{class: title_cell_class}
-                = blog_page_link(row.page_path, page_view_path(row.page_path))
+                = blog_page_link(row.path, page_view_path(row.path))
               %td{class: cell_class}
                 = number_with_delimiter(row.views)
-                = row_change(row.views, insights.previous_page_views.fetch(row.page_path, 0), DashboardHelper::HIGHER_IS_BETTER) if insights.previous?
-                = gap_shift_note(@gap_shifts[row.page_path]) if insights.previous?
-              %td{class: cell_class}= number_with_delimiter(row.completions)
-              %td{class: cell_class}= row.seconds_per_read ? metric_value(row.seconds_per_read, :duration) : "—"
-              %td{class: cell_class}= metric_value(row.rate, :percent)
+                = row_change(row.views, insights.previous_page_views.fetch(row.path, 0), DashboardHelper::HIGHER_IS_BETTER) if insights.previous?
+                = gap_shift_note(@gap_shifts[row.path]) if insights.previous?
+              %td{class: cell_class}= row.seconds_per_view ? metric_value(row.seconds_per_view, :duration) : "—"
+              %td{class: cell_class}= metric_value(row.read_through_rate, :percent)
+              %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-500", title: (pluralize(stop.readers, "reader") if stop)}
+                = stop ? "##{stop.heading}" : "—"
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "read-through"))
 
-  %div{class: "mb-6"}
+  %div{class: split_grid_class}
     = render layout: "shared/card", locals: {id: "leaking-landing-pages", title: "Landing pages that lose readers", icon: "log-out"} do
       - rows = insights.leaking_landing_pages
       %p{class: lead_note_class}
         Pages that start #{min_sessions}+ sessions but engage fewer of them than the site's
-        #{metric_value(insights.landing_totals.engagement_rate, :rate)}: the first page a reader sees is the one to fix.
+        #{metric_value(totals.engagement_rate, :rate)}: the first page a reader sees is the one to fix.
       - if rows.empty?
         %p{class: empty_note_class} None in this period.
       - else
@@ -116,28 +118,46 @@
           - rows.each do |row|
             %tr{class: table_row_class}
               %td{class: title_cell_class}
-                = blog_page_link(row[:page_path], page_view_path(row[:page_path]))
+                = blog_page_link(row.key, page_view_path(row.key))
               %td{class: cell_class}
                 = number_with_delimiter(row.sessions)
-                = row_change(row.sessions, insights.previous_landing_sessions.fetch(row[:page_path], 0), DashboardHelper::HIGHER_IS_BETTER) if insights.previous_unsplit?
-              %td{class: cell_class}= number_with_delimiter(row.engaged_sessions)
+                = row_change(row.sessions, insights.previous_landing_sessions.fetch(row.key, 0), DashboardHelper::HIGHER_IS_BETTER) if insights.previous?
+              %td{class: cell_class}= number_with_delimiter(row.engaged)
               %td{class: cell_class}= metric_value(row.engagement_rate, :rate)
-              %td{class: cell_class}= metric_value(row.average_engagement_seconds_per_session, :duration)
+              %td{class: cell_class}= metric_value(row.seconds_per_session, :duration)
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "landing-pages"))
 
+    = render layout: "shared/card", locals: {id: "reader-stops", title: "Where readers stop", icon: "book-open"} do
+      - stops = insights.stops(limit: 10)
+      %p{class: lead_note_class}
+        The heading readers of pages with #{min_views}+ views were last under when they left short of #{read_percent}%: one many
+        stop at is the section to tighten or split.
+      - if stops.empty?
+        %p{class: empty_note_class} No headings reported in this period.
+      - else
+        = report_table([report_th("Page"), report_th("Heading"), report_th("Readers", :right), report_th("Share", :right, title: "Of the page's measured views")]) do
+          - stops.each do |stop|
+            %tr{class: table_row_class}
+              %td{class: title_cell_class}
+                = blog_page_link(stop.page_path, page_view_path(stop.page_path))
+              %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-700"}= "##{stop.heading}"
+              %td{class: cell_class}= number_with_delimiter(stop.readers)
+              %td{class: cell_class}= metric_value(stop.share, :percent)
+      = csv_footer(list_url(@period, @filtering, format: :csv, export: "stops"))
+
   %div{class: "mb-6"}
-    = render layout: "shared/card", locals: {id: "speed-engagement", title: "Speed against engagement", icon: "zap"} do
+    = render layout: "shared/card", locals: {id: "speed-engagement", title: "Speed against read-through", icon: "zap"} do
       - points = insights.speed_points
       - readers = insights.speed_source == :readers
       %p{class: lead_note_class}
         - if readers
-          Pages with #{min_views}+ views and #{Google::Analytics::Insights::MIN_VITAL_REPORTS}+ Web Vitals reports: readers' mean load
-          time (LCP, every device) against how often their sessions were engaged in the period.
+          Pages with #{min_views}+ views and #{Mixpanel::Insights::MIN_VITAL_REPORTS}+ LCP reports in Mixpanel: the load time
+          three in four readers beat (p75, every device) against how often the page was read to the end in the period.
         - else
-          Pages with #{min_views}+ views and a PageSpeed run: their lab load time on a phone (LCP) against how often their sessions
-          were engaged in the period. Readers' own load times replace it once enough are reported.
+          Pages with #{min_views}+ views and a PageSpeed run: their lab load time on a phone (LCP) against how often the page was
+          read to the end in the period. Readers' own load times from Mixpanel replace it once enough are reported.
       - if points.empty?
-        %p{class: empty_note_class} No page has both enough views and a PageSpeed run. Sync PageSpeed to see them.
+        %p{class: empty_note_class} No page has both enough views and a load time. Sync PageSpeed to see them.
       - else
         - x_max = [(points.map(&:lcp_ms).max / 1000.0).ceil, 1].max
         - correlation = insights.speed_correlation(points)
@@ -146,14 +166,13 @@
         %div{class: "px-4 py-3"}
           = scatter_chart(speed_scatter_points(points), x_min: 0, x_max: x_max, x_ticks: [0, x_max / 2.0, x_max],
             x_tick: ->(seconds) { "#{number_with_precision(seconds, precision: 1, strip_insignificant_zeros: true)} s" },
-            y_tick: ->(rate) { "#{rate.round}%" }, x_title: (readers ? "Readers' mean LCP" : "Lab LCP on a phone"), y_title: "Engagement rate",
-            label: "Each page's load time on a phone against its engagement rate", key: AnalyticsInsightReportsHelper::SPEED_BANDS.values)
+            y_tick: ->(rate) { "#{rate.round}%" }, x_title: (readers ? "Readers' p75 LCP" : "Lab LCP on a phone"), y_title: "Read-through rate",
+            label: "Each page's load time against its read-through rate", key: AnalyticsInsightReportsHelper::SPEED_BANDS.values)
       - if readers && (lab_correlation = insights.speed_correlation(insights.speed_points(source: :lab)))
         %p{class: footnote_class}
           By PageSpeed's lab LCP instead: #{speed_correlation_sentence(lab_correlation)}
       %p{class: footnote_class}
-        Bands are Google's: good up to 2.5 s, poor past 4 s#{", applied to a mean as a guide, since Google rates the 75th percentile" if readers}.
-        Every country for speed; engagement follows the country picked.
+        Bands are Google's: good up to 2.5 s, poor past 4 s.
 
   %div{class: split_grid_class}
     - [["content-groups", "Content types", :content_group, "Type"], ["categories", "Categories", :content_category, "Category"]].each do |id, title, grouping, heading|
@@ -161,18 +180,17 @@
         - rows = insights.content_groups(grouping)
         - groups_before = insights.content_groups(grouping, @period.previous).index_by(&:name) if insights.previous?
         %p{class: lead_note_class}
-          Pages grouped by the #{heading.downcase} the blog tags each view with; engagement and finished reads are the pages' own.
-          "(not set)" is pages viewed only before the blog sent it.
+          Pages grouped by the #{heading.downcase} the blog sends with each view; engagement is the sessions that saw any of
+          them. "(not set)" is pages viewed without one.
         - if !insights.content_groups?
-          %p{class: empty_note_class}
-            No content groups in this period. GA keeps categories and tags out of reports until they're registered (see Analytics settings).
+          %p{class: empty_note_class} No content types in this period.
         - else
           = report_table([report_th(heading),
             report_th("Pages", :right),
             report_th("Views", :right),
             report_th("Engagement rate", :right),
-            report_th("Per view", :right, title: "Engagement time per view"),
-            report_th("Read", :right, title: "Finished reads per view")]) do
+            report_th("Per view", :right, title: "Reading time per view Mixpanel measured"),
+            report_th("Read", :right, title: "Measured views scrolled #{read_percent}% or more")]) do
             - rows.first(10).each do |row|
               %tr{class: table_row_class}
                 %td{class: name_cell_class}= row.name
@@ -181,7 +199,7 @@
                   = number_with_delimiter(row.views)
                   = row_change(row.views, groups_before[row.name]&.views.to_i, DashboardHelper::HIGHER_IS_BETTER) if groups_before
                 %td{class: cell_class}= metric_value(row.engagement_rate, :rate)
-                %td{class: cell_class}= row.engagement_seconds_per_view ? metric_value(row.engagement_seconds_per_view, :duration) : "—"
+                %td{class: cell_class}= row.seconds_per_read_view ? metric_value(row.seconds_per_read_view, :duration) : "—"
                 %td{class: cell_class}= metric_value(row.read_rate, :percent)
         %p{class: "flex justify-end gap-4 border-t border-slate-200 px-4 py-2"}
           - if grouping == :content_category
@@ -195,36 +213,34 @@
   %div{class: "mb-6"}
     = render layout: "shared/card", locals: {id: "reading-times", title: "When readers come", icon: "calendar"} do
       %p{class: lead_note_class}
-        Views by weekday and hour, every country, in the GA property's time zone: a post published just before the busiest ones
-        is read soonest.
+        Views by weekday and hour, in #{Time.zone.tzinfo.friendly_identifier(true)} time: a post published just before the busiest
+        ones is read soonest.
       - if !insights.reading_times?
-        %p{class: empty_note_class} No figures by time in this period.
+        %p{class: empty_note_class} No views in this period.
       - else
         - days = insights.views_by_day
         - hours = insights.views_by_hour
         %p{class: "px-4 pt-3 text-sm text-slate-700"}
-          Busiest: #{Google::DailyReport.value_label(:day_of_week, days.max_by(&:last).first)}, around
-          #{Google::DailyReport.value_label(:hour, hours.max_by(&:last).first)}.
+          Busiest: #{days.max_by(&:last).first}, around #{hours.max_by(&:last).first}.
         %div{class: "grid gap-6 px-4 py-3 lg:grid-cols-2"}
-          = time_chart(days.map { |day, views| [Google::DailyReport.value_label(:day_of_week, day), views] }, x_title: "Day", y_title: "Views",
-            label: "Views by day of week")
-          = time_chart(hours.map { |hour, views| [Google::DailyReport.value_label(:hour, hour), views] }, x_title: "Hour", y_title: "Views",
-            label: "Views by hour of day")
+          = time_chart(days.to_a, x_title: "Day", y_title: "Views", label: "Views by day of week")
+          = time_chart(hours.to_a, x_title: "Hour", y_title: "Views", label: "Views by hour of day")
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "times"))
 
   %div{class: split_grid_class}
     = render layout: "shared/card", locals: {id: "outbound-links", title: "Where readers leave to", icon: "external-link"} do
       - links = insights.outbound_links
       %p{class: lead_note_class}
-        Links out of the blog readers clicked most, every country, with Safe Browsing's latest verdict on each.
+        Links out of the blog readers clicked most, with how many readers followed each and Safe Browsing's latest verdict.
       - if links.empty?
         %p{class: empty_note_class} No outbound clicks in this period.
       - else
         %div{class: "border-b border-slate-200 px-4 py-3"}
           = render "shared/breakdown", counts: insights.outbound_sites, heading: "Site", count_heading: "Clicks", limit: 5, empty: "",
-            previous: (insights.outbound_sites(@period.previous) if insights.previous_unsplit?)
+            previous: (insights.outbound_sites(@period.previous) if insights.previous?)
         = report_table([report_th("Link"),
           report_th("Clicks", :right),
+          report_th("Readers", :right, title: "Visitors who clicked it"),
           report_th("Pages", :right, title: "Pages it was clicked from"),
           report_th("Safety", :right)]) do
           - links.each do |row|
@@ -235,6 +251,7 @@
                 - else
                   %span{class: "block truncate font-medium", title: row.url}= row.url
               %td{class: cell_class}= number_with_delimiter(row.clicks)
+              %td{class: cell_class}= number_with_delimiter(row.readers)
               %td{class: cell_class}= number_with_delimiter(row.pages)
               %td{class: "px-3 py-1.5 text-right whitespace-nowrap"}
                 - if row.check.nil?
@@ -243,7 +260,10 @@
                   %span{class: "rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800", title: row.check.threat_labels.join(", ")} Flagged
                 - else
                   %span{class: "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"} Safe
-      %p{class: card_footer_class}
+      %p{class: "flex justify-end gap-4 border-t border-slate-200 px-4 py-2"}
+        = link_to list_url(@period, @filtering, format: :csv, export: "outbound"), class: export_class do
+          = icon("download", size: 12)
+          CSV
         = link_to google_safe_browsing_link_checks_path, class: export_class do
           Link safety
           = icon("chevron-right", size: 12)
@@ -251,8 +271,8 @@
     = render layout: "shared/card", locals: {id: "outbound-pages", title: "Pages readers leave from", icon: "log-out"} do
       - rows = insights.outbound_pages
       %p{class: lead_note_class}
-        Pages whose links out were clicked most, every country, with clicks per view: high is a page sending readers on, which
-        is its job if it's a roundup and a leak if it isn't.
+        Pages whose links out were clicked most, with clicks per view: high is a page sending readers on, which is its job if
+        it's a roundup and a leak if it isn't.
       - if rows.empty?
         %p{class: empty_note_class} No outbound clicks in this period.
       - else
@@ -270,47 +290,41 @@
       - rows = insights.new_referring_sites
       %p{class: lead_note_class}
         Sites that sent readers this period but none in the period before: a new link worth following up.
-      - if @period.compare_countries?
-        %p{class: empty_note_class} GA doesn't split sources by country, so there's no other country to compare with.
-      - elsif !insights.previous?
+      - if !insights.previous?
         %p{class: empty_note_class}= @period.compare? ? "No earlier figures to compare with yet." : "Pick a comparison in the Compare menu to see these."
       - elsif rows.empty?
         %p{class: empty_note_class} None in this period.
       - else
-        = report_table([report_th("Site"), report_th("Views", :right)]) do
+        = report_table([report_th("Site"), report_th("Sessions", :right), report_th("Engagement rate", :right)]) do
           - rows.each do |row|
             %tr{class: table_row_class}
               %td{class: name_cell_class}= row.host
-              %td{class: cell_class}= number_with_delimiter(row.views)
+              %td{class: cell_class}= number_with_delimiter(row.sessions)
+              %td{class: cell_class}= metric_value(row.engagement_rate, :rate)
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "sites"), "Every site as CSV")
 
     = render layout: "shared/card", locals: {id: "channels", title: "Channels", icon: "globe"} do
       - rows = insights.channels
       %p{class: lead_note_class}
-        Views say how many readers a channel sends and new users how many it first brought; engagement rate and key events
-        say whether they stay.
+        Sessions say how many readers a channel sends, and new visitors how many it first brought; returning visitors, engagement
+        rate and goals say whether they stay.
       - if rows.empty?
-        %p{class: empty_note_class} No channel figures in this period.
+        %p{class: empty_note_class} No sessions in this period.
       - else
-        %div{class: "overflow-x-auto"}
-          %table{class: table_class}
-            %thead{class: "text-slate-500"}
-              %tr
-                = report_th "Channel"
-                = report_th "Views", :right
-                %th{scope: "col", class: "#{th_class} text-right", title: "Readers this channel first brought to the blog"}
-                  New users
-                = report_th "Engagement rate", :right
-                = report_th "Key events", :right
-            %tbody
-              - rows.each do |row|
-                %tr{class: table_row_class}
-                  %td{class: name_cell_class}= row.channel_group
-                  %td{class: cell_class}
-                    = number_with_delimiter(row.views)
-                    - if insights.previous_unsplit?
-                      = row_change(row.views, row.previous_views, DashboardHelper::HIGHER_IS_BETTER)
-                  %td{class: cell_class}= number_with_delimiter(row.new_users)
-                  %td{class: cell_class}= metric_value(row.engagement_rate, :rate)
-                  %td{class: cell_class}= number_with_delimiter(row.key_events)
+        = report_table([report_th("Channel"),
+          report_th("Sessions", :right),
+          report_th("New", :right, title: "Visitors on their first ever visit, brought by this channel"),
+          report_th("Returning", :right, title: "Visitors back for another visit through this channel"),
+          report_th("Engagement rate", :right),
+          report_th("Goals", :right, title: "Sessions that reached a goal")]) do
+          - rows.each do |row|
+            %tr{class: table_row_class}
+              %td{class: "#{name_cell_class} capitalize"}= row.source
+              %td{class: cell_class}
+                = number_with_delimiter(row.sessions)
+                = row_change(row.sessions, row.previous_sessions, DashboardHelper::HIGHER_IS_BETTER) if insights.previous?
+              %td{class: cell_class}= number_with_delimiter(row.new_visitors)
+              %td{class: cell_class}= number_with_delimiter(row.returning_visitors)
+              %td{class: cell_class}= metric_value(row.engagement_rate, :rate)
+              %td{class: cell_class}= number_with_delimiter(row.goals)
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "channels"))
