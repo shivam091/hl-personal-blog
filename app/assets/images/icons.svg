@@ -50,6 +50,12 @@
     <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
     <path d="M2 12h20" />
   </symbol>
+  <symbol id="earth" viewBox="0 0 24 24">
+    <path d="M21.54 15H17a2 2 0 0 0-2 2v4.54" />
+    <path d="M7 3.34V5a3 3 0 0 0 3 3 2 2 0 0 1 2 2c0 1.1.9 2 2 2a2 2 0 0 0 2-2c0-1.1.9-2 2-2h3.17" />
+    <path d="M11 21.95V18a2 2 0 0 0-2-2 2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05" />
+    <circle cx="12" cy="12" r="10" />
+  </symbol>
   <symbol id="search-check" viewBox="0 0 24 24">
     <path d="m8 11 2 2 4-4" />
     <circle cx="11" cy="11" r="8" />
@@ -167,6 +173,13 @@
     <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
     <path d="M21 3v5h-5" />
   </symbol>
+  <symbol id="list-restart" viewBox="0 0 24 24">
+    <path d="M21 5H3" />
+    <path d="M7 12H3" />
+    <path d="M7 19H3" />
+    <path d="M12 18a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L11 14" />
+    <path d="M11 10v4h4" />
+  </symbol>
   <symbol id="repeat" viewBox="0 0 24 24">
     <path d="m17 2 4 4-4 4" />
     <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
@@ -179,6 +192,10 @@
     <path d="M3 15h18" />
     <path d="M9 3v18" />
     <path d="M15 3v18" />
+  </symbol>
+  <symbol id="blocks" viewBox="0 0 24 24">
+    <path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" />
+    <rect x="14" y="2" width="8" height="8" rx="1" />
   </symbol>
   <symbol id="plus" viewBox="0 0 24 24">
     <path d="M5 12h14" />
@@ -406,6 +423,14 @@
     <path d="m9 18-1.5-1.5" />
     <circle cx="5" cy="14" r="3" />
   </symbol>
+  <symbol id="file-scan" viewBox="0 0 24 24">
+    <path d="M20 10V8a2.4 2.4 0 0 0-.706-1.704l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4.35" />
+    <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+    <path d="M16 14a2 2 0 0 0-2 2" />
+    <path d="M16 22a2 2 0 0 1-2-2" />
+    <path d="M20 14a2 2 0 0 1 2 2" />
+    <path d="M20 22a2 2 0 0 0 2-2" />
+  </symbol>
   <symbol id="file-exclamation-point" viewBox="0 0 24 24">
     <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
     <path d="M12 9v4" />
@@ -430,11 +455,24 @@
     <path d="M3 3v16a2 2 0 0 0 2 2h16" />
     <path d="M7 11.207a.5.5 0 0 1 .146-.353l2-2a.5.5 0 0 1 .708 0l3.292 3.292a.5.5 0 0 0 .708 0l4.292-4.292a.5.5 0 0 1 .854.353V16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z" />
   </symbol>
+  <symbol id="chart-column-stacked" viewBox="0 0 24 24">
+    <path d="M11 13H7" />
+    <path d="M19 9h-4" />
+    <path d="M3 3v16a2 2 0 0 0 2 2h16" />
+    <rect x="15" y="5" width="4" height="12" rx="1" />
+    <rect x="7" y="8" width="4" height="9" rx="1" />
+  </symbol>
   <symbol id="mouse-pointer" viewBox="0 0 24 24">
     <path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z" />
   </symbol>
   <symbol id="play" viewBox="0 0 24 24">
     <polygon points="6 3 20 12 6 21 6 3" />
+  </symbol>
+  <symbol id="split" viewBox="0 0 24 24">
+    <path d="M16 3h5v5" />
+    <path d="M8 3H3v5" />
+    <path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" />
+    <path d="m15 9 6-6" />
   </symbol>
   <symbol id="heart-pulse" viewBox="0 0 24 24">
     <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
