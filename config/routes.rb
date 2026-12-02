@@ -63,6 +63,29 @@ Rails.application.routes.draw do
 
   # A report's breakdown is a required segment because url_for only carries
   # required ones into sort and page links.
+  # One section, as Mixpanel's own app has, with the sessions behind every
+  # figure a click away.
+  namespace :mixpanel do
+    get "/", to: "reports#overview", as: :overview
+    post "sync", to: "reports#sync", as: :sync
+    get "sessions", to: "sessions#index", as: :sessions
+    get "sessions/:id", to: "sessions#show", as: :session, constraints: {id: %r{[^/]+}}, format: false
+    get "visitors", to: "visitors#index", as: :visitors
+    get "visitors/:id", to: "visitors#show", as: :visitor, constraints: {id: %r{[^/]+}}, format: false
+    get "pages", to: "reports#pages", as: :pages
+    get "acquisition", to: "reports#acquisition", as: :acquisition
+    get "conversions", to: "reports#conversions", as: :conversions
+    get "retention", to: "reports#retention", as: :retention
+    get "interactions", to: "reports#interactions", as: :interactions
+    get "search", to: "reports#search", as: :search
+    get "web-vitals", to: "reports#web_vitals", as: :web_vitals
+    get "issues", to: "reports#issues", as: :issues
+    get "events", to: "events#index", as: :events
+    # Any character but a slash, since Mixpanel's own names hold "$", "[" and spaces.
+    get "events/:name", to: "events#show", as: :event, constraints: {name: %r{[^/]+}}, format: false
+    get "quota", to: "quotas#show", as: :quota
+  end
+
   namespace :google do
     namespace :search_console, path: "search-console" do
       get "performance", to: "performance#index", defaults: {breakdown: "pages"}, as: :performance

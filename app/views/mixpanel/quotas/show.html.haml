@@ -1,0 +1,53 @@
+- content_for :title, "Mixpanel quota"
+- quota = @quota
+
+%div{class: "mb-6"}
+  %h1{class: page_title_class} Mixpanel quota
+  %p{class: subtitle_class}
+    What this app has asked of Mixpanel, against the limits Mixpanel sets for a project. Mixpanel says nothing of what's
+    left until it refuses a request, so the calls are counted here; a refused one is tried again after
+    #{Mixpanel::Client::RETRY_WAITS.to_sentence} seconds, and each try counts.
+
+- limits = quota.limits
+- low = limits.select(&:low?)
+- if low.any?
+  %div{class: "mb-6 flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900", role: "alert"}
+    = icon("alert-triangle", size: 18, class: "text-amber-500")
+    %p Close to #{low.map(&:label).to_sentence.downcase}: a sync started now may be refused until the hour turns.
+
+%div{class: "grid gap-6"}
+  = render layout: "shared/card", locals: {id: "limits", title: "Limits", icon: "hourglass"} do
+    %div{class: "overflow-x-auto"}
+      %table{class: table_class}
+        %thead{class: "text-slate-500"}
+          %tr
+            = report_th "Limit"
+            = report_th "Used", :right
+            = report_th "Over"
+        %tbody
+          - limits.each do |limit|
+            %tr{class: table_row_class}
+              %td{class: "px-3 py-1.5"}
+                = limit.label
+                %div{class: "mt-1"}= meter(limit.used, limit.limit, label: "#{limit.label} used")
+                %p{class: "mt-1 text-xs text-slate-500"}= limit.note
+              %td{class: "#{cell_class} #{"font-medium text-amber-700" if limit.low?}"} #{limit.used} of #{limit.limit}
+              %td{class: muted_cell_class}= limit.window
+
+  = render layout: "shared/card", locals: {id: "daily", title: "Calls per day", icon: "bar-chart"} do
+    - days = quota.daily_calls
+    %div{class: "px-4 py-3"}
+      = stacked_chart(days.map(&:first), [ChartsHelper::Series.new(name: "Answered", values: days.map { |_, total, failed| total - failed }),
+        ChartsHelper::Series.new(name: "Refused or failed", values: days.map(&:last))], y_title: "Calls", label: "Calls to Mixpanel per day")
+
+  = render layout: "shared/card", locals: {id: "refusals", title: "Refusals in the last 7 days", icon: "alert-circle"} do
+    - refusals = quota.refusals
+    - if refusals.empty?
+      %p{class: empty_note_class} Mixpanel refused nothing.
+    - else
+      = report_table([report_th("When"), report_th("Status"), report_th("Error")]) do
+        - refusals.each do |call|
+          %tr{class: table_row_class}
+            %td{class: muted_cell_class}= l(call.created_at, format: :short)
+            %td{class: cell_class}= call.status || "no answer"
+            %td{class: "#{name_cell_class} break-all"}= call.error.to_s.truncate(160)

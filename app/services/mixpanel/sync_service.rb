@@ -1,0 +1,93 @@
+# encoding: UTF-8
+
+module Mixpanel
+  # Copies each day's events from Mixpanel's raw export, then rebuilds every
+  # session they belong to. A day's export is the whole day, so after it the
+  # stored day matches Mixpanel's exactly: events are written by insert id,
+  # once however often they come, and any Mixpanel no longer has for the day
+  # are removed.
+  class SyncService
+    # Mixpanel accepts events sent up to days late (a phone back online), so
+    # recent days are fetched again.
+    DEFAULT_DAYS = 3
+    # One export query per day against 60 an hour for the project, leaving
+    # room for Mixpanel's own reports and a rerun.
+    MAX_DAYS = 45
+    BATCH = 500
+
+    class << self
+      def call(...)
+        new(...).call
+      end
+    end
+
+    def initialize(days: DEFAULT_DAYS, to: Date.current, client: Client.new, host: Blog.host)
+      @days = days.to_i.clamp(1, MAX_DAYS)
+      @to = to
+      @client = client
+      @host = host
+    end
+
+    def call
+      result = SyncResult.empty
+      return result.tap { result.errors << Client::NOT_CONFIGURED } unless @client.configured?
+
+      synced = SyncLock.hold("mixpanel") do
+        sessions = Set.new
+        ((@to - (@days - 1))..@to).each do |date|
+          sessions.merge(sync_day(date, @client.export(date), result))
+        rescue Client::Error => e
+          result.errors << "Mixpanel #{date.iso8601}: #{e.message}"
+          # A refused login refuses every later day too, and a limit still
+          # hit after every retry won't lift within this run.
+          break if [401, 403, 429].include?(e.status)
+        end
+        Session.rebuild(sessions, result)
+      end
+      result.errors << "Mixpanel: another sync is already running, so this one was skipped" unless synced
+      result
+    end
+
+    private
+
+    # The session ids touched, including those of events removed, so their
+    # sessions are rebuilt without them.
+    def sync_day(date, raw_events, result)
+      documents = raw_events.filter_map do |raw|
+        attributes = Event.attributes_from_export(raw, date, host: @host)
+        stable(Event.new(attributes).as_document) if attributes
+      end
+      # Mixpanel's export can hold an event twice; its insert id says so.
+      documents = documents.index_by { |document| document["_id"] }.values
+
+      documents.each_slice(BATCH) do |batch|
+        outcome = Event.collection.bulk_write(batch.map { |document| {replace_one: {filter: {_id: document["_id"]}, replacement: document, upsert: true}} }, ordered: false)
+        result.created += outcome.upserted_count
+        result.updated += outcome.modified_count
+        result.unchanged += outcome.matched_count - outcome.modified_count
+      end
+
+      touched = documents.filter_map { |document| document["session_id"] }
+      # An empty export is more likely Mixpanel not having the day ready than
+      # every event of it deleted, so nothing stored is dropped on its word.
+      return touched if documents.empty?
+
+      kept = documents.map { |document| document["_id"] }
+      gone = Event.where(date: date, :_id.nin => kept)
+      gone_sessions = gone.distinct(:session_id)
+      # Counted as updated: the day changed, though nothing was written.
+      result.updated += gone.delete_all
+
+      touched + gone_sessions
+    rescue Mongo::Error => e
+      result.errors << "Mixpanel #{date.iso8601}: not stored (#{e.message})"
+      []
+    end
+
+    # MongoDB stores _id first and compares a replacement field by field in
+    # order, so an unchanged event only reads as unchanged in that order.
+    def stable(document)
+      {"_id" => document["_id"]}.merge(document.except("_id").sort.to_h)
+    end
+  end
+end
