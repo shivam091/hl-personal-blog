@@ -6,13 +6,8 @@ RSpec.describe Google::SafeBrowsing::SyncService do
   let(:url) { "https://safebrowsing.googleapis.com/v4/threatMatches:find" }
   let(:requests) { [] }
 
-  def clicked(link)
-    Google::Analytics::OutboundLinkStat.create!(
-      date: Date.new(2026, 10, 10),
-      page_path: "/post",
-      link_url: link,
-      event_count: 1
-    )
+  def clicked(link, name: "$mp_click", key: "href")
+    mixpanel_visit(at: Time.zone.parse("2026-10-10 10:00"), pages: ["/post"], events: [{name: name, path: "/post", props: {key => link}}])
   end
 
   def stub_matches(*matches)
@@ -28,8 +23,12 @@ RSpec.describe Google::SafeBrowsing::SyncService do
 
   before do
     clicked("https://github.com/x")
+    clicked("http://bad.example/", name: "share", key: "destination")
     clicked("http://bad.example/")
-    clicked("(not set)")
+    # On the blog, or not a web address, so not a link out.
+    clicked("/post/other")
+    clicked("https://harshal-ladhe.in/post/other")
+    clicked("github.com", name: "contact_link_clicked", key: "destination")
   end
 
   it "checks every clicked link, marking the ones Google lists as unsafe" do

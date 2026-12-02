@@ -1,9 +1,9 @@
 # encoding: UTF-8
 
-# The banner's answers beside the views GA misses, for one period, so how much of
-# GA's shortfall is readers' own choice can be told from what isn't.
+# The banner's answers beside the views Mixpanel misses, for one period, so how much
+# of Mixpanel's shortfall is readers' own choice can be told from what isn't.
 class ConsentStats
-  # "pending" is a reader the banner was due to ask who hasn't answered, which GA can't see; "default" needs no
+  # "pending" is a reader the banner was due to ask who hasn't answered, which Mixpanel can't see; "default" needs no
   # banner and is counted; "unset" is how views were recorded before the two were told apart.
   STATES = %w[granted denied pending default unset].freeze
   # Short enough for a chart's key.
@@ -42,7 +42,7 @@ class ConsentStats
 
   Day = Struct.new(:date, :first_party, :analytics, :denied, keyword_init: true)
 
-  # Days both sources cover, so a day GA hasn't synced doesn't read as a gap.
+  # Days both sources cover, so a day Mixpanel hasn't synced doesn't read as a gap.
   Gap = Struct.new(:days, keyword_init: true) do
     def first_party
       days.sum(&:first_party)
@@ -65,7 +65,7 @@ class ConsentStats
     end
 
     # Capped at the gap, as declines can't account for more views than went
-    # missing; the rest is blockers, bots and GA's own sampling.
+    # missing; the rest is blockers, bots and views lost before Mixpanel loaded.
     def explained
       difference.positive? ? [denied, difference].min : 0
     end
@@ -82,8 +82,8 @@ class ConsentStats
   # The four figures the morning check flags, each with the side of its usual it is flagged on and how far
   # past the usual that is, taken from Anomalies so the chart's line and the flag never drift apart.
   FLAG_MEASURES = {
-    ga_ratio: {name: "GA's share of our views", below: true, limit: ->(usual) { usual * Anomalies::GA_RATIO_DROP }},
-    loaded_share: {name: "GA tag loaded", below: true, limit: ->(usual) { usual - Anomalies::LOADED_SHARE_DROP }},
+    mixpanel_ratio: {name: "Mixpanel's share of our views", below: true, limit: ->(usual) { usual * Anomalies::MIXPANEL_RATIO_DROP }},
+    loaded_share: {name: "Tracking tag loaded", below: true, limit: ->(usual) { usual - Anomalies::LOADED_SHARE_DROP }},
     banner_per_pending: {name: "Banners per view the banner was due on", below: true, limit: ->(usual) { usual * Anomalies::BANNER_RATE_DROP }},
     no_answer_share: {name: "Banners left unanswered", below: false, limit: ->(usual) { usual + Anomalies::NO_ANSWER_JUMP }}
   }.freeze
@@ -102,11 +102,11 @@ class ConsentStats
 
   class << self
     # For a single day, so the snapshot job and the morning alerts work a day out as the report does;
-    # GA's figure is nil on a day it hasn't synced.
+    # Mixpanel's figure is nil on a day it hasn't synced.
     def inputs_for(date, today: Date.current)
       period = Period.new({from: date.iso8601, to: date.iso8601}, today: today)
       first_party = BlogStats.new(period).daily(:views).first.to_i
-      analytics = Google::Analytics::Summary.new(period).daily_views.first
+      analytics = Mixpanel::Summary.new(period).daily_views.first
       new(period).inputs(date, first_party, analytics)
     end
   end
@@ -153,7 +153,7 @@ class ConsentStats
     PageView.consent_first_day
   end
 
-  # Nil without GA's figures, so the report can tell no comparison from an even
+  # Nil without Mixpanel's figures, so the report can tell no comparison from an even
   # one; only days both sources know are set against each other.
   def gap(first_party, analytics)
     return unless analytics
@@ -167,26 +167,27 @@ class ConsentStats
     Gap.new(days: days)
   end
 
-  # Nil without GA's figures. A day already snapshotted is read from its snapshot, so GA revising its numbers later
-  # doesn't rewrite it; other days are worked out now, as the snapshot job would.
+  # Nil without Mixpanel's figures. A day already snapshotted is read from its snapshot, so a later resync doesn't
+  # rewrite it; other days, and any still holding GA's figure, are worked out now, as the snapshot job would.
   def decomposition(first_party, analytics)
     return unless analytics
 
     stored = ConsentSnapshot.stored(period)
     snapshots = analytics.keys.sort.reverse.map do |date|
       snapshot = stored[date.iso8601]
-      snapshot&.analytics.nil? ? ConsentSnapshot.compose(inputs(date, first_party.fetch(date, 0), analytics[date])) : snapshot
+      snapshot&.mixpanel? ? snapshot : ConsentSnapshot.compose(inputs(date, first_party.fetch(date, 0), analytics[date]))
     end
     ConsentGap.new(snapshots)
   end
 
-  # Every day of the period, as decomposition reads them, so a figure GA doesn't hang on still shows on a day it hasn't synced.
+  # Every day of the period, as decomposition reads them, so a figure Mixpanel doesn't hang on still shows on a day it hasn't synced.
   def daily_snapshots(first_party, analytics)
     stored = ConsentSnapshot.stored(period)
     period.from.upto(period.to).to_h do |date|
       snapshot = stored[date.iso8601]
-      ga = analytics&.[](date)
-      snapshot = ConsentSnapshot.compose(inputs(date, first_party.fetch(date, 0), ga)) if snapshot.nil? || (snapshot.analytics.nil? && !ga.nil?)
+      views = analytics&.[](date)
+      stale = snapshot && !snapshot.mixpanel? && !(snapshot.analytics.nil? && views.nil?)
+      snapshot = ConsentSnapshot.compose(inputs(date, first_party.fetch(date, 0), views)) if snapshot.nil? || stale
       [date, snapshot]
     end
   end
@@ -205,12 +206,12 @@ class ConsentStats
   def inputs(date, first_party, analytics)
     day = date.iso8601
     ConsentSnapshot::Inputs.new(
-      date: date, first_party: first_party, analytics: analytics, states: daily_states[day], ga: ga_daily[day],
+      date: date, first_party: first_party, analytics: analytics, states: daily_states[day], tag: tag_daily[day],
       suspects: suspect_daily[day], banner: banner_by_day[day]
     )
   end
 
-  def ga_first_day
+  def tag_first_day
     PageView.ga_first_day
   end
 
@@ -241,8 +242,8 @@ class ConsentStats
     @daily_states ||= PageView.consent_daily(period)
   end
 
-  def ga_daily
-    @ga_daily ||= PageView.ga_daily(period)
+  def tag_daily
+    @tag_daily ||= PageView.ga_daily(period)
   end
 
   def suspect_daily

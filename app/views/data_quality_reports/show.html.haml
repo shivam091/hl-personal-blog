@@ -1,7 +1,7 @@
 - content_for :title, "Data quality"
 - dates = (@period.from..@period.to).to_a
 - own_total = @stats.total(:views)
-- ga_total = @analytics.views
+- mixpanel_total = @mixpanel.views
 - before = @previous_rows
 - earlier_period = @period.previous
 - vs = ("#{earlier_period}" if before)
@@ -19,31 +19,31 @@
 = render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering, keep: [@granularity], likes_note: false
 
 %div{class: "mb-6"}
-  = render layout: "shared/card", locals: {id: "own-vs-ga", title: "Blog views against Google Analytics", icon: "activity",
-    actions: chart_granularity_picker(@granularity, "Views", "own-vs-ga-by")} do
+  = render layout: "shared/card", locals: {id: "own-vs-mixpanel", title: "Blog views against Mixpanel", icon: "activity",
+    actions: chart_granularity_picker(@granularity, "Views", "own-vs-mixpanel-by")} do
     %div{class: "px-4 py-3"}
       %p{class: "mb-3 text-sm text-slate-600"}
-        #{number_with_delimiter(own_total)} counted by the blog, #{number_with_delimiter(ga_total)}
-        by Google Analytics
-        - if own_total.positive? && @analytics.any?
-          (GA sees #{number_to_percentage(ga_total * 100.0 / own_total, precision: 1)} of them).
+        #{number_with_delimiter(own_total)} counted by the blog, #{number_with_delimiter(mixpanel_total)}
+        by Mixpanel
+        - if own_total.positive? && @mixpanel.any?
+          (Mixpanel sees #{number_to_percentage(mixpanel_total * 100.0 / own_total, precision: 1)} of them).
         - if before
           - earlier_own = @stats.total(:views, earlier_period)
-          - earlier_ga = @analytics.views(earlier_period)
+          - earlier_mixpanel = @mixpanel.views(earlier_period)
           %span{class: "block text-xs text-slate-500"}
             #{vs}: #{number_with_delimiter(earlier_own)} by the blog #{metric_change(own_total, earlier_own, CompareHelper::MORE_IS_BETTER)},
-            #{number_with_delimiter(earlier_ga)} by Google Analytics #{metric_change(ga_total, earlier_ga, CompareHelper::MORE_IS_BETTER)}
+            #{number_with_delimiter(earlier_mixpanel)} by Mixpanel #{metric_change(mixpanel_total, earlier_mixpanel, CompareHelper::MORE_IS_BETTER)}
       - buckets = @granularity.dates(dates)
       - own = ChartsHelper::Series.new(name: "Blog's own count", values: @granularity.sums(dates, @stats.daily(:views)))
-      - analytics_now = ChartsHelper::Series.new(name: "Google Analytics", values: @granularity.sums(dates, @analytics.daily_views), dashed: true)
-      - lines = [own, analytics_now]
+      - mixpanel_now = ChartsHelper::Series.new(name: "Mixpanel", values: @granularity.sums(dates, @mixpanel.daily_views), dashed: true)
+      - lines = [own, mixpanel_now]
       - if before
         - lines << ChartsHelper::Series.new(name: "Blog's own count, #{vs}", values: aligned(@granularity.sums_for(earlier_period, @stats.daily(:views, earlier_period)), buckets.size), dotted: true, color: ChartsHelper::LINE_COLORS[0], against: own)
-        - lines << ChartsHelper::Series.new(name: "Google Analytics, #{vs}", values: aligned(@granularity.sums_for(earlier_period, @analytics.daily_views(earlier_period)), buckets.size), dotted: true, color: ChartsHelper::LINE_COLORS[1], against: analytics_now)
+        - lines << ChartsHelper::Series.new(name: "Mixpanel, #{vs}", values: aligned(@granularity.sums_for(earlier_period, @mixpanel.daily_views(earlier_period)), buckets.size), dotted: true, color: ChartsHelper::LINE_COLORS[1], against: mixpanel_now)
       = line_chart(buckets, lines, per: @granularity.per,
-        y_title: "Views", label: "The blog's own views against Google Analytics views, per #{@granularity.by}")
+        y_title: "Views", label: "The blog's own views against Mixpanel page views, per #{@granularity.by}")
     %p{class: footnote_class}
-      GA misses readers who block its script, and the blog leaves out hits it takes for bots, so neither count
+      Mixpanel misses readers who block its script, and the blog leaves out hits it takes for bots, so neither count
       is the whole truth; a gap that suddenly widens is the thing to look into.
 
 %div{class: split_grid_class}
@@ -53,12 +53,12 @@
     - else
       = report_table([report_th("Page"),
         report_th("Blog", :right),
-        report_th("GA", :right),
-        report_th("Difference", :right, title: "GA's count against the blog's")]) do
+        report_th("Mixpanel", :right),
+        report_th("Difference", :right, title: "Mixpanel's count against the blog's")]) do
         - flagged = @page_gap.flagged.index_by(&:slug)
-        - @rows.first(15).each do |path, blog, google, difference|
-          -# Named the way Page gaps names a page, as GA's paths can carry a trailing slash or a query; only the
-          -# blog's own row is marked, so a page GA lists under two paths isn't flagged twice.
+        - @rows.first(15).each do |path, blog, mixpanel, difference|
+          -# Named the way Page gaps names a page, as a tracked path can carry a trailing slash or a query; only the
+          -# blog's own row is marked, so a page listed under two paths isn't flagged twice.
           - gap = flagged[path.to_s.sub(/[?#].*\z/, "").chomp("/").presence || "/"] if blog.positive?
           %tr{class: table_row_class}
             %td{class: title_cell_class}
@@ -66,7 +66,7 @@
                 = blog_page_link(path, page_view_path(path))
                 - if gap
                   %span{class: "inline-flex shrink-0 text-amber-600",
-                    title: "Page gaps flags this page: GA misses #{number_to_percentage(gap.percent * 100, precision: 0)} of its views, against a median of #{number_to_percentage(@page_gap.median_percent * 100, precision: 0)} across pages."}
+                    title: "Page gaps flags this page: Mixpanel misses #{number_to_percentage(gap.percent * 100, precision: 0)} of its views, against a median of #{number_to_percentage(@page_gap.median_percent * 100, precision: 0)} across pages."}
                     = icon("alert-triangle", size: 14)
                     %span{class: "sr-only"} Wide gap
             - earlier = before&.[](path)
@@ -74,14 +74,14 @@
               = number_with_delimiter(blog)
               = row_change(blog, earlier&.first, CompareHelper::MORE_IS_BETTER) if before
             %td{class: cell_class}
-              = number_with_delimiter(google)
-              = row_change(google, earlier&.[](1), CompareHelper::MORE_IS_BETTER) if before
+              = number_with_delimiter(mixpanel)
+              = row_change(mixpanel, earlier&.[](1), CompareHelper::MORE_IS_BETTER) if before
             %td{class: cell_class}
               - if difference
                 %span{class: difference.abs > 0.5 ? "font-medium text-amber-700" : "text-slate-600"}
                   #{difference.negative? ? "−" : "+"}#{number_to_percentage(difference.abs * 100, precision: 0)}
               - else
-                %span{class: "text-slate-400"} GA only
+                %span{class: "text-slate-400"} Mixpanel only
               -# A gap against the blog's own count, so what matters is whether it widened, not whether the figure rose.
               - if before && earlier&.last.is_a?(Float) && difference
                 %span{class: "block text-xs text-slate-400", title: "Difference in #{vs}"}
@@ -95,7 +95,7 @@
   %div{class: "grid gap-6"}
     = render layout: "shared/card", locals: {id: "coverage", title: "Days with data", icon: "calendar"} do
       - sources_in = ->(within, blog_daily) { [DayCoverage.new("Blog views", blog_daily.each_with_index.filter_map { |count, index| (within.from + index) if count.positive? }),
-        DayCoverage.new("Search Console", @search.days_with_data(within)), DayCoverage.new("Google Analytics", @analytics.days_with_data(within)),
+        DayCoverage.new("Search Console", @search.days_with_data(within)), DayCoverage.new("Mixpanel", @mixpanel.days_with_data(within)),
         DayCoverage.new("reCAPTCHA", Google::Recaptcha::Stat.where(date: within.from..within.to).distinct(:date).map(&:to_date)),
         *DayCoverage.tallies(within)] }
       - sources = sources_in.(@period, @stats.daily(:views))

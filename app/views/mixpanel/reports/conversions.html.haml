@@ -1,0 +1,91 @@
+- report = @report
+- before = report.previous
+
+= render "mixpanel/header", title: "Conversions",
+  subtitle: "From opening a page to subscribing or getting in touch: where readers go on and where they stop, by session."
+
+- if report.sessions.empty?
+  = render "shared/empty_state", message: "No sessions in this period."
+- else
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "reading-funnel", title: "From reading to subscribing", icon: "funnel"} do
+      %p{class: lead_note_class} Sessions at each step that also took every step before it in the same visit.
+      %div{class: "px-4 py-3"}
+        = funnel_chart(report.reading_funnel, label: "Sessions at each step from visiting to subscribing", unit: "session",
+          previous: before&.reading_funnel, previous_name: (@period.previous.to_s if before))
+
+    = render layout: "shared/card", locals: {id: "goals", title: "What visits achieved", icon: "goal"} do
+      = report_table([report_th("Did"), report_th("Sessions", :right), report_th("Visitors", :right)]) do
+        - report.conversions.each do |key, label, count, people|
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= link_to label, mixpanel_sessions_path(goal: key, **@period.query), class: "hover:underline"
+            %td{class: cell_class}= number_with_delimiter(count)
+            %td{class: cell_class}= number_with_delimiter(people)
+
+  - %w[newsletter contact].each do |form|
+    %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+      = render layout: "shared/card", locals: {id: "#{form}-form", title: "#{form.capitalize} form", icon: (form == "newsletter" ? "send" : "message-square")} do
+        %p{class: lead_note_class} Sessions that reached each step with the form, each counted on its own, so an error and a retry both show.
+        - steps = report.form_steps(form)
+        - if steps.sum(&:last).zero?
+          %p{class: empty_note_class} Nobody saw the form in this period.
+        - else
+          %div{class: "px-4 py-3"}
+            = funnel_chart(steps.reject { |step, _| step == "Error" }, label: "Sessions at each step with the #{form} form", unit: "session")
+          - errors = steps.to_h["Error"]
+          - if errors.positive?
+            %p{class: "px-4 pb-3 text-sm text-red-700"}= "#{pluralize(errors, "session")} got an error."
+        - if form == "contact" && report.time_to_submit
+          %p{class: footnote_class} Readers took #{mixpanel_seconds(report.time_to_submit)} on average from starting to sending.
+
+      = render layout: "shared/card", locals: {id: "#{form}-where", title: "Where the #{form} form works", icon: "map"} do
+        - by_source = report.forms_by_source(form)
+        - sources = (by_source["seen"].keys | by_source["submitted"].keys)
+        - if sources.empty?
+          %p{class: empty_note_class} None in this period.
+        - else
+          = report_table([report_th("Form"), report_th("Seen", :right), report_th("Submitted", :right), report_th("Rate", :right)]) do
+            - sources.each do |source|
+              - seen = by_source["seen"][source].to_i
+              - sent = by_source["submitted"][source].to_i
+              %tr{class: table_row_class}
+                %td{class: name_cell_class}= source.humanize
+                %td{class: cell_class}= seen
+                %td{class: cell_class}= sent
+                %td{class: cell_class}= metric_value((sent.fdiv(seen) if seen.positive?), :percent)
+        - errors = report.form_errors(form)
+        - if errors.any?
+          = report_table([report_th("Error shown"), report_th("Times", :right)]) do
+            - errors.each do |message, count, _|
+              %tr{class: table_row_class}
+                %td{class: name_cell_class}= message
+                %td{class: cell_class}= count
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "goal-sources", title: "Goals by source", icon: "compass"} do
+      = render "mixpanel/reports/breakdown", rows: report.goal_sources, label: "Source", filter: :source
+    = render layout: "shared/card", locals: {id: "goal-landing", title: "Goals by landing page", icon: "log-in"} do
+      = render "mixpanel/reports/breakdown", rows: report.goal_landing_pages, label: "Page", filter: :landing
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "subscriber-reads", title: "Read in the visit that subscribed", icon: "book-open"} do
+      - reads = report.subscriber_reads
+      - if reads.empty?
+        %p{class: empty_note_class} No subscriptions in this period.
+      - else
+        = report_table([report_th("Page"), report_th("Sessions", :right)]) do
+          - reads.each do |path, count|
+            %tr{class: table_row_class}
+              %td{class: name_cell_class}= mixpanel_page_link(path)
+              %td{class: cell_class}= count
+    = render layout: "shared/card", locals: {id: "contact-origin", title: "Pages that led to a message", icon: "message-square"} do
+      %p{class: lead_note_class} The entry a reader came from before sending a message, as the contact form records it.
+      - rows = report.counted("contact_form_submitted", by: :attributed_source_page_slug)
+      - if rows.empty?
+        %p{class: empty_note_class} No messages in this period.
+      - else
+        = report_table([report_th("Entry"), report_th("Messages", :right)]) do
+          - rows.each do |slug, count, _|
+            %tr{class: table_row_class}
+              %td{class: "#{name_cell_class} font-mono text-xs"}= slug
+              %td{class: cell_class}= count

@@ -7,7 +7,7 @@ RSpec.describe PageView, type: :model do
     {
       "_id" => "/post/git/advanced-git-techniques-and-workflows",
       "slug" => "/post/git/advanced-git-techniques-and-workflows",
-      "url" => "https://harshal-ladhe.vercel.app/post/git/advanced-git-techniques-and-workflows",
+      "url" => "https://harshal-ladhe.in/post/git/advanced-git-techniques-and-workflows",
       "countries" => {"IN" => 2},
       "devices" => {"desktop" => 2},
       "referrers" => {"internal" => 2},
@@ -26,7 +26,7 @@ RSpec.describe PageView, type: :model do
     view = PageView.find(source_doc["_id"])
 
     expect(view.slug).to eq("/post/git/advanced-git-techniques-and-workflows")
-    expect(view.url).to eq("https://harshal-ladhe.vercel.app/post/git/advanced-git-techniques-and-workflows")
+    expect(view.url).to eq("https://harshal-ladhe.in/post/git/advanced-git-techniques-and-workflows")
     expect(view.legacy_countries).to eq("IN" => 2)
     expect(view.devices).to eq("desktop" => 2)
     expect(view.referrers).to eq("internal" => 2)

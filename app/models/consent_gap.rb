@@ -3,7 +3,7 @@
 # Summed only over the days whose gap can be pinned on a cause, so what is left
 # unexplained isn't swollen by days that couldn't say.
 class ConsentGap
-  # In the order a reader would rule them out, with what each says about how GA lost the view.
+  # In the order a reader would rule them out, with what each says about how Mixpanel lost the view.
   CAUSES = {
     denied_gap: "Declined the banner",
     pending_gap: "Not yet answered the banner",
@@ -16,7 +16,7 @@ class ConsentGap
 
   attr_reader :snapshots
 
-  # Every day GA has figures for, newest first; only those with the consent split known can be explained.
+  # Every day Mixpanel has figures for, newest first; only those with the consent split known can be explained.
   def initialize(snapshots)
     @snapshots = snapshots
   end
@@ -34,7 +34,7 @@ class ConsentGap
     @by_date ||= days.index_by(&:date)
   end
 
-  # Days GA had figures for that couldn't be explained, as the consent split wasn't recorded on them.
+  # Days Mixpanel had figures for that couldn't be explained, as the consent split wasn't recorded on them.
   def days_unexplained
     snapshots.size - days.size
   end
@@ -64,7 +64,7 @@ class ConsentGap
     sum(:remainder)
   end
 
-  # Negative when the causes found add up to more than the gap, which is GA counting more than they leave room for.
+  # Negative when the causes found add up to more than the gap, which is Mixpanel counting more than they leave room for.
   def over_counted?
     remainder.negative?
   end

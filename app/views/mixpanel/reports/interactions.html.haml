@@ -1,0 +1,37 @@
+- report = @report
+
+= render "mixpanel/header", title: "Interactions",
+  subtitle: "What readers do on a page beyond reading: sharing, copying code, opening sandboxes and demos, downloading and clicking."
+
+- cards = [["shares", "Shares", "send", "share", %i[event_label method], "Where"],
+  ["copies", "Copied from entries", "copy", "prose_copy", %i[entry_title], "Entry"],
+  ["copy-kinds", "What was copied", "copy", "prose_copy", %i[language whole_block], "Language · whole block"],
+  ["sandbox-downloads", "Sandbox downloads", "download", "sandbox_download", %i[event_label method], "Sandbox · how"],
+  ["sandbox-external", "Sandboxes opened elsewhere", "external-link", "sandbox_open_external", %i[event_label], "Sandbox"],
+  ["sandbox-edits", "Sandboxes edited", "pencil", "sandbox_edit", %i[event_label], "Sandbox"],
+  ["demos", "Demos played with", "mouse-pointer", "demo_interact", %i[demo method], "Demo · how"],
+  ["contact-links", "Contact links followed", "message-square", "contact_link_clicked", %i[destination link_location], "Where to · from"],
+  ["downloads", "Downloads", "download", "download_resume", %i[event_label], "File"],
+  ["covers", "Cover images opened", "image", "cover_image_open", %i[path], "Page"],
+  ["not-found", "Pages not found", "alert-circle", "page_not_found", %i[path], "Address"],
+  ["consent", "Cookie answers", "cookie", "consent_choice", %i[choice previous_choice], "Answer · before"]]
+
+%div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+  - cards.each do |id, title, icon_name, name, by, label|
+    = render layout: "shared/card", locals: {id: id, title: title, icon: icon_name} do
+      = render "mixpanel/reports/counted", rows: report.counted(name, by: by), label: label
+      %p{class: card_footer_class}= mixpanel_event_badge(name)
+
+= render layout: "shared/card", locals: {id: "clicks", title: "Most clicked elements", icon: "mouse-pointer-click", class: "mb-6"} do
+  %p{class: lead_note_class} From Mixpanel's heatmap click capture, the elements clicked most on each page.
+  - clicks = report.clicks
+  - if clicks.empty?
+    %p{class: empty_note_class} No clicks captured in this period.
+  - else
+    = report_table([report_th("Page"), report_th("Element"), report_th("Clicks", :right), report_th("Visitors", :right)]) do
+      - clicks.each do |path, target, count, visitors|
+        %tr{class: table_row_class}
+          %td{class: name_cell_class}= mixpanel_page_link(path)
+          %td{class: "#{name_cell_class} break-all font-mono text-xs"}= target
+          %td{class: cell_class}= count
+          %td{class: cell_class}= visitors

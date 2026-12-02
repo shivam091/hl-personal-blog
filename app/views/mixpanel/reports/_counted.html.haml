@@ -1,0 +1,9 @@
+- if rows.empty?
+  %p{class: empty_note_class}= local_assigns.fetch(:empty, "None in this period.")
+- else
+  = report_table([report_th(label), report_th("Times", :right), report_th("Sessions", :right)]) do
+    - rows.each do |value, count, sessions|
+      %tr{class: table_row_class}
+        %td{class: "#{name_cell_class} break-all"}= value
+        %td{class: cell_class}= number_with_delimiter(count)
+        %td{class: cell_class}= number_with_delimiter(sessions)

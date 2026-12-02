@@ -18,7 +18,7 @@
 = render "shared/stats", stats: page_view_stats(page_view)
 
 = render "page_views/scorecard", page_view: page_view, page_like: @page_like, period: @period, granularity: @granularity, search: @search, ai: @ai, assistants: @assistants,
-  analytics: @analytics, feed_entry: @feed_entry, crawled_page: @crawled_page
+  mixpanel: @mixpanel, mixpanel_page: @mixpanel_page, feed_entry: @feed_entry, crawled_page: @crawled_page
 
 = render "page_views/speed", results: @page_speed
 
@@ -55,14 +55,14 @@
 - consent = @page_consent
 - if consent.any?
   - signed = ->(share) { "#{"−" if share.negative?}#{number_to_percentage(share.abs * 100, precision: 1)}" }
-  = render layout: "shared/card", locals: {id: "page-vs-ga", title: "This page against GA", icon: "split", class: "mt-6"} do
+  = render layout: "shared/card", locals: {id: "page-vs-mixpanel", title: "This page against Mixpanel", icon: "split", class: "mt-6"} do
     %p{class: lead_note_class}
       - if consent.percent
         - synced = pluralize(consent.page_gap.days_covered, "day")
         - if consent.percent.negative?
-          GA counted #{number_to_percentage(-consent.percent * 100, precision: 1)} more views of this page than the blog over the #{synced} it has synced
+          Mixpanel counted #{number_to_percentage(-consent.percent * 100, precision: 1)} more views of this page than the blog over the #{synced} it has synced
         - else
-          GA missed #{number_to_percentage(consent.percent * 100, precision: 1)} of this page's views over the #{synced} it has synced
+          Mixpanel missed #{number_to_percentage(consent.percent * 100, precision: 1)} of this page's views over the #{synced} it has synced
         - if consent.median_percent
           (median across pages #{signed.(consent.median_percent)}).
         - if consent.flagged?
@@ -70,9 +70,9 @@
             title: "At least #{(PageGap::MARGIN * 100).round} points above the median, so this page is losing views for a reason of its own."}
             Well above the median
       - elsif consent.row
-        Fewer than #{PageGap::MIN_VIEWS} views on the days GA has synced, too few to judge this page's gap.
+        Fewer than #{PageGap::MIN_VIEWS} views on the days Mixpanel has synced, too few to judge this page's gap.
       - else
-        No views of this page on the days GA has synced, so its gap can't be judged.
+        No views of this page on the days Mixpanel has synced, so its gap can't be judged.
     %div{class: "grid gap-6 px-4 py-3 lg:grid-cols-2"}
       %div{class: "min-w-0"}
         %p{class: "mb-2 text-xs font-medium text-slate-500"} Views by consent state
@@ -86,17 +86,17 @@
         - parts = parts.select { |_, count, _| count.positive? }
         - total = parts.sum { |_, count, _| count }
         - if !consent.gap?
-          %p{class: "text-sm text-slate-500"} GA counted as many of this page's views as the blog or more, so there's no gap to put down to causes.
+          %p{class: "text-sm text-slate-500"} Mixpanel counted as many of this page's views as the blog or more, so there's no gap to put down to causes.
         - elsif total.zero?
           %p{class: "text-sm text-slate-500"} Nothing on this page's synced days is put down to a cause.
         - else
           = swatch_legend(parts.map { |name, _, color| [name, color] })
           = share_bar(parts.map { |name, count, color| [name, count.fdiv(total), color, [{value: "#{number_with_delimiter(count)} #{"view".pluralize(count)} · #{number_to_percentage(count * 100.0 / total, precision: 1)}", name: name, color: color}]] },
-            label: "What this page's gap with GA is put down to", height: "h-4")
+            label: "What this page's gap with Mixpanel is put down to", height: "h-4")
         - if consent.gap?
           %p{class: "mt-2 text-xs text-slate-500"}
             Over the #{consent.days_explained} of #{pluralize(consent.days_compared, "day")} with views whose consent split is known, scaled as on
-            the consent report: a blocked, undetected or datacentre view counts only for the share of readers GA could have seen.
+            the consent report: a blocked, undetected or datacentre view counts only for the share of readers Mixpanel could have seen.
             - if !consent.complete?
               The unexplained rest is left out until every day can be explained.
             - elsif !consent.unexplained

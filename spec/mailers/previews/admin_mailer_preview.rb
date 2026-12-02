@@ -9,10 +9,10 @@ class AdminMailerPreview < ActionMailer::Preview
     undelivered { AdminMailer.launch_report(week_old_report) }
   end
 
-  # The same with GA's share filled in, since a young entry rarely has the views to work one out.
-  def launch_report_with_ga_share
+  # The same with Mixpanel's share filled in, since a young entry rarely has the views to work one out.
+  def launch_report_with_mixpanel_share
     report = week_old_report
-    report.define_singleton_method(:ga_share) { 0.42 }
+    report.define_singleton_method(:mixpanel_share) { 0.42 }
     undelivered { AdminMailer.launch_report(report) }
   end
 

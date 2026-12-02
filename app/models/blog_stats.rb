@@ -195,11 +195,11 @@ class BlogStats
 
   FUNNEL_CSV_HEADERS = [
     "Country", "Views", "Likes", "Like rate", "Subscribers", "Subscribers per view", "Messages",
-    "Search clicks", "GA views", "Banners", "Accept rate"].freeze
+    "Search clicks", "Mixpanel views", "Banners", "Accept rate"].freeze
 
   FunnelRow = Struct.new(
     :country, :views, :likes, :subscribers, :messages, :trend, :search_clicks,
-    :analytics_views, keyword_init: true
+    :mixpanel_views, keyword_init: true
   ) do
     class << self
       def to_csv(rows, ai: nil, previous: nil, banners: nil)
@@ -218,7 +218,7 @@ class BlogStats
               row.subscriber_rate&.round(4),
               counted.(row, :messages),
               extra.(row, :search_clicks),
-              extra.(row, :analytics_views),
+              extra.(row, :mixpanel_views),
               banners&.shown(row.country),
               banners&.acceptance_rate(row.country)&.round(4),
               *(ai.countries.fetch(row.country, 0) if ai)

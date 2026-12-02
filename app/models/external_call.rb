@@ -13,8 +13,6 @@ class ExternalCall
   SERVICES = {
     "oauth2.googleapis.com" => "Google sign-in",
     "searchconsole.googleapis.com" => "Search Console",
-    "analyticsdata.googleapis.com" => "Google Analytics",
-    "analyticsadmin.googleapis.com" => "Google Analytics",
     "www.googleapis.com/pagespeedonline" => "PageSpeed Insights",
     "chromeuxreport.googleapis.com" => "Chrome UX Report",
     "safebrowsing.googleapis.com" => "Safe Browsing",

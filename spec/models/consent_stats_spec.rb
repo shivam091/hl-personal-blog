@@ -67,11 +67,11 @@ RSpec.describe ConsentStats, type: :model do
   describe "#gap" do
     let(:first_party) { {Date.new(2026, 10, 10) => 100, Date.new(2026, 10, 11) => 50, Date.new(2026, 10, 12) => 40} }
 
-    it "has none without GA's figures" do
+    it "has none without Mixpanel's figures" do
       expect(ConsentStats.new(period).gap(first_party, nil)).to be_nil
     end
 
-    it "sets our views against GA's on the days both are known, newest first" do
+    it "sets our views against Mixpanel's on the days both are known, newest first" do
       analytics = {Date.new(2026, 10, 10) => 70, Date.new(2026, 10, 11) => 45, Date.new(2026, 10, 12) => 38}
       gap = ConsentStats.new(period).gap(first_party, analytics)
 
@@ -92,7 +92,7 @@ RSpec.describe ConsentStats, type: :model do
       expect([small.difference, small.explained, small.unexplained]).to eq([1, 1, 0])
     end
 
-    it "explains nothing when GA counts more than we do" do
+    it "explains nothing when Mixpanel counts more than we do" do
       gap = ConsentStats.new(period).gap(first_party, {Date.new(2026, 10, 10) => 120})
 
       expect([gap.difference, gap.explained, gap.unexplained, gap.explained_share]).to eq([-20, 0, 0, nil])
@@ -118,11 +118,11 @@ RSpec.describe ConsentStats, type: :model do
       )
     end
 
-    it "has none without GA's figures" do
+    it "has none without Mixpanel's figures" do
       expect(ConsentStats.new(period).decomposition(first_party, nil)).to be_nil
     end
 
-    it "puts each GA-synced day's gap down to its causes, newest first, leaving out days it can't split" do
+    it "puts each Mixpanel-synced day's gap down to its causes, newest first, leaving out days it can't split" do
       gap = ConsentStats.new(period).decomposition(first_party, {Date.new(2026, 10, 10) => 40, Date.new(2026, 10, 11) => 40})
 
       expect(gap.snapshots.map(&:day)).to eq(%w[2026-10-11 2026-10-10])
@@ -132,16 +132,22 @@ RSpec.describe ConsentStats, type: :model do
       expect(gap.remainder).to eq(60 - 20 - 20 - 6 - 6)
     end
 
-    it "reads a day already snapshotted from its snapshot, whatever GA says now" do
-      ConsentSnapshot.create!(day: "2026-10-10", first_party: 100, analytics: 99, gap: 1, remainder: 1, split_recorded: true)
+    it "reads a day already snapshotted from its snapshot, whatever Mixpanel says now" do
+      ConsentSnapshot.create!(day: "2026-10-10", first_party: 100, analytics: 99, analytics_source: "mixpanel", gap: 1, remainder: 1, split_recorded: true)
 
       gap = ConsentStats.new(period).decomposition(first_party, {Date.new(2026, 10, 10) => 40})
 
       expect(gap.gap).to eq(1)
     end
 
-    it "works a snapshotted day out again when its snapshot never had GA's figure" do
+    it "works a snapshotted day out again when its snapshot never had Mixpanel's figure" do
       ConsentSnapshot.create!(day: "2026-10-10", first_party: 100)
+
+      expect(ConsentStats.new(period).decomposition(first_party, {Date.new(2026, 10, 10) => 40}).gap).to eq(60)
+    end
+
+    it "works a snapshotted day out again when its snapshot holds GA's figure" do
+      ConsentSnapshot.create!(day: "2026-10-10", first_party: 100, analytics: 99, gap: 1, remainder: 1, split_recorded: true)
 
       expect(ConsentStats.new(period).decomposition(first_party, {Date.new(2026, 10, 10) => 40}).gap).to eq(60)
     end
@@ -151,26 +157,35 @@ RSpec.describe ConsentStats, type: :model do
     let(:first_party) { {Date.new(2026, 10, 10) => 100, Date.new(2026, 10, 11) => 100, Date.new(2026, 10, 12) => 100} }
 
     it "gives every day of the period, read from its snapshot where stored and worked out where not" do
-      ConsentSnapshot.create!(day: "2026-10-10", first_party: 100, analytics: 80, ga_ratio: 0.8)
+      ConsentSnapshot.create!(day: "2026-10-10", first_party: 100, analytics: 80, analytics_source: "mixpanel", mixpanel_ratio: 0.8)
 
       days = ConsentStats.new(period).daily_snapshots(first_party, {Date.new(2026, 10, 11) => 30})
 
       expect(days.keys).to eq((Date.new(2026, 10, 10)..Date.new(2026, 10, 12)).to_a)
-      expect(days.values.map(&:ga_ratio)).to eq([0.8, 0.3, nil])
+      expect(days.values.map(&:mixpanel_ratio)).to eq([0.8, 0.3, nil])
       expect(days.values.map(&:persisted?)).to eq([true, false, false])
     end
 
+    it "works a day out again when its snapshot holds GA's figure" do
+      ConsentSnapshot.create!(day: "2026-10-10", first_party: 100, analytics: 80)
+
+      days = ConsentStats.new(period).daily_snapshots(first_party, {})
+
+      expect(days.values.map(&:analytics)).to eq([nil, nil, nil])
+      expect(days.values.map(&:persisted?)).to eq([false, false, false])
+    end
+
     it "sets each day against its usual and the flag's line from Anomalies, and picks out the days past it" do
-      (1..5).each { |back| ConsentSnapshot.create!(day: (Date.new(2026, 10, 10) - back).iso8601, ga_ratio: 0.8) }
+      (1..5).each { |back| ConsentSnapshot.create!(day: (Date.new(2026, 10, 10) - back).iso8601, mixpanel_ratio: 0.8) }
       days = ConsentStats.new(period).daily_snapshots(first_party, {Date.new(2026, 10, 10) => 40, Date.new(2026, 10, 11) => 75})
 
-      ratio = ConsentStats.new(period).flag_measures(days).find { |measure| measure.field == :ga_ratio }
+      ratio = ConsentStats.new(period).flag_measures(days).find { |measure| measure.field == :mixpanel_ratio }
 
       expect(ratio.values).to eq([0.4, 0.75, nil])
       expect(ratio.usual.first).to eq(0.8)
-      expect(ratio.threshold.first).to be_within(1e-9).of(0.8 * Anomalies::GA_RATIO_DROP)
+      expect(ratio.threshold.first).to be_within(1e-9).of(0.8 * Anomalies::MIXPANEL_RATIO_DROP)
       expect(ratio.flagged).to eq([Date.new(2026, 10, 10)])
-      expect(ConsentStats.new(period).flag_measures(days).map(&:field)).to eq(%i[ga_ratio loaded_share banner_per_pending no_answer_share])
+      expect(ConsentStats.new(period).flag_measures(days).map(&:field)).to eq(%i[mixpanel_ratio loaded_share banner_per_pending no_answer_share])
     end
   end
 
@@ -194,7 +209,7 @@ RSpec.describe ConsentStats, type: :model do
   end
 
   describe ".inputs_for" do
-    it "works one day out from the live data, with GA's figure nil on a day it hasn't synced" do
+    it "works one day out from the live data, with Mixpanel's figure nil on a day it hasn't synced" do
       travel_to(Time.zone.parse("2026-10-13 12:00")) do
         PageView.collection.insert_one("_id" => "/z", "slug" => "/z", "countriesByDay" => {"2026-10-10" => {"IN" => 7}})
 
@@ -202,6 +217,17 @@ RSpec.describe ConsentStats, type: :model do
 
         expect(inputs).to have_attributes(first_party: 7, analytics: nil)
         expect(inputs.banner.shown).to eq(12)
+      end
+    end
+
+    it "takes Mixpanel's human page views for the day" do
+      travel_to(Time.zone.parse("2026-10-13 12:00")) do
+        PageView.collection.insert_one("_id" => "/z", "slug" => "/z", "countriesByDay" => {"2026-10-10" => {"IN" => 7}})
+        mixpanel_views("/z", 5, date: Date.new(2026, 10, 10))
+        mixpanel_views("/z", 2, date: Date.new(2026, 10, 10), bot: true)
+        mixpanel_views("/z", 9, date: Date.new(2026, 10, 11))
+
+        expect(ConsentStats.inputs_for(Date.new(2026, 10, 10))).to have_attributes(first_party: 7, analytics: 5)
       end
     end
   end

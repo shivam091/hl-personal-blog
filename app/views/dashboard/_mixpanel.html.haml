@@ -1,0 +1,51 @@
+- dates = (mixpanel.period.from..mixpanel.period.to).to_a
+- sessions = mixpanel.sessions
+- daily = MixpanelDaily.new(mixpanel.period, country: mixpanel.country)
+= render layout: "shared/card", locals: {id: "mixpanel", title: "Mixpanel", icon: "bar-chart",
+  actions: (chart_granularity_picker(granularity, "Views", "mixpanel-by") if mixpanel.any?)} do
+  - if !mixpanel.any?
+    %p{class: empty_note_class}
+      No Mixpanel figures yet.
+      = link_to "Sync them", mixpanel_overview_path, class: "font-medium text-slate-700 underline hover:text-slate-900"
+  - else
+    - before = mixpanel.period.previous if mixpanel.previous?
+    - before_sessions = mixpanel.sessions(before) if before
+    %dl{class: "grid grid-cols-2 gap-3 px-4 pt-3"}
+      = render "dashboard/tile", label: "Visitors", tile_icon: "user", value: number_with_delimiter(sessions.active_users),
+        spark: daily.visitors.map(&:to_i),
+        hint: "Browsers with a session in the period, each counted once. A reader who clears their storage or switches device counts again.",
+        change: metric_change(sessions.active_users, before_sessions&.active_users, DashboardHelper::HIGHER_IS_BETTER),
+        compared_with: mixpanel.period.previous
+      = render "dashboard/tile", label: "Sessions", tile_icon: "activity", value: number_with_delimiter(sessions.sessions),
+        spark: daily.sessions.map(&:to_i),
+        hint: "Visits to the site, with bots left out.",
+        change: metric_change(sessions.sessions, before_sessions&.sessions, DashboardHelper::HIGHER_IS_BETTER),
+        compared_with: mixpanel.period.previous
+      = render "dashboard/tile", label: "Engagement rate", tile_icon: "trending-up", value: metric_value(sessions.engagement_rate, :rate),
+        hint: "The share of sessions read for #{Mixpanel::Session::ENGAGED_SECONDS} seconds or more, with 2 or more page views, or reaching a goal.",
+        change: metric_change(sessions.engagement_rate, before_sessions&.engagement_rate, DashboardHelper::HIGHER_IS_BETTER, format: :rate),
+        compared_with: mixpanel.period.previous
+      = render "dashboard/tile", label: "Reading time per session", tile_icon: "clock",
+        value: metric_value(mixpanel.engagement_seconds_per_session, :duration),
+        hint: "Time spent reading, added up over every page, divided by sessions.",
+        change: metric_change(mixpanel.engagement_seconds_per_session, (mixpanel.engagement_seconds_per_session(before) if before), DashboardHelper::HIGHER_IS_BETTER, format: :duration),
+        compared_with: mixpanel.period.previous
+    %div{class: "px-4 py-3"}
+      %p{class: "mb-1 text-xs font-medium text-slate-500"} Views per #{granularity.by}
+      - lines = [ChartsHelper::Series.new(name: "Blog's own count", values: granularity.sums(dates, @stats.daily(:views))),
+        ChartsHelper::Series.new(name: "Mixpanel", values: granularity.sums(dates, mixpanel.daily_views), dashed: true)]
+      = line_chart(granularity.dates(dates), lines,
+        y_title: "Views", label: "The blog's own views against Mixpanel page views, per #{granularity.by}", per: granularity.per)
+  %p{class: "flex justify-end gap-4 border-t border-slate-200 px-4 py-2 text-xs"}
+    = link_to mixpanel_overview_path(**@period.query),
+      class: "inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-900 hover:underline" do
+      Overview
+      = icon("chevron-right", size: 14)
+    = link_to mixpanel_acquisition_path(**@period.query),
+      class: "inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-900 hover:underline" do
+      Acquisition
+      = icon("chevron-right", size: 14)
+    = link_to data_quality_report_path(**@period.query),
+      class: "inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-900 hover:underline" do
+      Data quality
+      = icon("chevron-right", size: 14)

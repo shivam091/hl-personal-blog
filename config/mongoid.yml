@@ -38,7 +38,9 @@ development:
 test:
   clients:
     default:
-      database: hl-personal-blog-test
+      # Overridable, so two checkouts can run the suite at once without one
+      # emptying the other's collections.
+      database: <%= ENV.fetch("TEST_DATABASE", "hl-personal-blog-test") %>
       hosts:
         - localhost:27017
       options:

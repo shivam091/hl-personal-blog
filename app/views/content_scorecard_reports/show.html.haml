@@ -20,16 +20,16 @@
 
 -# Neither is split by country, so an earlier figure only means something for an earlier period.
 - consent_before = @period.previous if @period.compare? && !@period.compare_countries?
-- ga_share = @consent.ga_share
+- mixpanel_share = @consent.mixpanel_share
 - acceptance = @consent.acceptance_rate
-- ga_share_hint = "GA's views as a share of the blog's own, on the nightly snapshots' days GA has figures for. Lower means more readers GA can't see (declined, blocked or not yet answered), not fewer readers, so read the Analytics measures below with it. Every country."
+- mixpanel_share_hint = "Mixpanel's views as a share of the blog's own, on the nightly snapshots' days Mixpanel has figures for. Lower means more readers Mixpanel can't see (declined, blocked or not yet answered), not fewer readers, so read the Mixpanel measures below with it. Every country."
 - acceptance_hint = "Accepted as a share of answers to the consent banner, once there are #{CountryBanners::MIN_ANSWERS_FOR_RATE}+. Only readers in the EEA, UK and Switzerland are asked. Every country."
 %dl{id: "consent-kpis", class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
-  = render "dashboard/tile", label: "GA's share of our views", tile_icon: "eye",
-    value: (ga_share ? number_to_percentage(ga_share * 100, precision: 1) : "—"),
-    change: metric_change(ga_share, (@consent.ga_share(consent_before) if consent_before), CompareHelper::HIGHER_RATE_IS_BETTER),
+  = render "dashboard/tile", label: "Mixpanel's share of our views", tile_icon: "eye",
+    value: (mixpanel_share ? number_to_percentage(mixpanel_share * 100, precision: 1) : "—"),
+    change: metric_change(mixpanel_share, (@consent.mixpanel_share(consent_before) if consent_before), CompareHelper::HIGHER_RATE_IS_BETTER),
     compared_with: consent_before,
-    hint: ga_share_hint
+    hint: mixpanel_share_hint
   = render "dashboard/tile", label: "Banner acceptance", tile_icon: "check",
     value: (acceptance ? number_to_percentage(acceptance * 100, precision: 1) : "—"),
     change: metric_change(acceptance, (@consent.acceptance_rate(consent_before) if consent_before), CompareHelper::HIGHER_RATE_IS_BETTER),
@@ -99,7 +99,7 @@
   %p{class: "mt-3 text-xs text-slate-500"}
     Green is an entry's top quarter on a measure and amber its bottom. Likes per view needs #{BlogStats::MIN_VIEWS_FOR_RATE}+ views and
     CTR #{Google::SearchConsole::Summary::MIN_IMPRESSIONS}+ impressions; time engaged and read-through need
-    #{Google::Analytics::Insights::MIN_VIEWS}+ Analytics views. Speed is Lighthouse's phone score. Search and Analytics cover every country.
+    #{Mixpanel::Insights::MIN_VIEWS}+ Mixpanel views. Speed is Lighthouse's phone score. Search and Mixpanel cover every country.
     - if @ai.covered
       AI impressions are Google's totals for #{l(@ai.covered.begin)} – #{l(@ai.covered.end)} from the latest Generative AI upload, whatever
       period is picked, so they're shown but don't count toward the score.

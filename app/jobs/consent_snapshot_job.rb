@@ -1,14 +1,14 @@
 # encoding: UTF-8
 
-# Re-snapshots the last few days rather than only yesterday, since GA fills a day in late and the
+# Re-snapshots the last few days rather than only yesterday, since Mixpanel's sync can reach a day late and the
 # frontend's last beacons of a day can land after midnight; each run is an upsert, so repeats are harmless.
 class ConsentSnapshotJob < ApplicationJob
   queue_as :default
 
   RECENT_DAYS = 3
 
-  # Returns the days written, for the rake task to report; a day GA hasn't synced is written without
-  # GA's figure rather than held up for it. Recorded like a sync, so a failed night shows where theirs do.
+  # Returns the days written, for the rake task to report; a day Mixpanel hasn't synced is written without
+  # Mixpanel's figure rather than held up for it. Recorded like a sync, so a failed night shows where theirs do.
   def perform(days: RECENT_DAYS, today: Date.current, from: nil, to: nil, request_id: nil, trigger: "job")
     last = to || today - 1
     first = from || last - (days - 1)

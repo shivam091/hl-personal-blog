@@ -7,7 +7,7 @@ RSpec.describe PageLike, type: :model do
     {
       "_id" => "/post/git/advanced-git-techniques-and-workflows",
       "slug" => "/post/git/advanced-git-techniques-and-workflows",
-      "url" => "https://harshal-ladhe.vercel.app/post/git/advanced-git-techniques-and-workflows",
+      "url" => "https://harshal-ladhe.in/post/git/advanced-git-techniques-and-workflows",
       "likeCount" => 1,
       "countriesByDay" => {"2026-08-23" => {"IN" => 1}},
       "createdAt" => Time.zone.parse("2026-08-23T07:00:42.538Z"),
@@ -20,7 +20,7 @@ RSpec.describe PageLike, type: :model do
     like = PageLike.find(source_doc["_id"])
 
     expect(like.slug).to eq("/post/git/advanced-git-techniques-and-workflows")
-    expect(like.url).to eq("https://harshal-ladhe.vercel.app/post/git/advanced-git-techniques-and-workflows")
+    expect(like.url).to eq("https://harshal-ladhe.in/post/git/advanced-git-techniques-and-workflows")
     expect(like.like_count).to eq(1)
     expect(like.likes_by_day).to eq("2026-08-23" => 1)
     expect(like.countries_by_day).to eq("2026-08-23" => {"IN" => 1})
