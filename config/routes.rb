@@ -68,6 +68,7 @@ Rails.application.routes.draw do
   namespace :mixpanel do
     get "/", to: "reports#overview", as: :overview
     post "sync", to: "reports#sync", as: :sync
+    post "annotations", to: "reports#annotate", as: :annotations
     get "sessions", to: "sessions#index", as: :sessions
     get "sessions/:id", to: "sessions#show", as: :session, constraints: {id: %r{[^/]+}}, format: false
     get "visitors", to: "visitors#index", as: :visitors

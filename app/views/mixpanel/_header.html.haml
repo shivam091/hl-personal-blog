@@ -19,6 +19,10 @@
         - Mixpanel::ReportsController::SYNC_DAYS.each do |days|
           = button_to "Last #{pluralize(days, "day")}", mixpanel_sync_path(days: days), form_class: "block",
             class: "block w-full rounded px-2 py-1.5 text-left hover:bg-slate-100"
+        %div{class: "mt-2 border-t border-slate-100 pt-2"}
+          = button_to "Mark recent posts", mixpanel_annotations_path, form_class: "block",
+            class: "block w-full rounded px-2 py-1.5 text-left hover:bg-slate-100",
+            title: "Adds an annotation on Mixpanel's charts for each post of the last #{Mixpanel::AnnotationService::LOOKBACK_DAYS} days not yet marked"
 
 = render "shared/period_bar", period: period, keep: local_assigns.fetch(:keep, [])
 = mixpanel_tabs(period)

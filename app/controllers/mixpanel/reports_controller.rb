@@ -2,7 +2,7 @@
 
 module Mixpanel
   class ReportsController < BaseController
-    before_action :load_report, except: :sync
+    before_action :load_report, except: [:sync, :annotate]
 
     # Choices rather than any number, as each day is one of the project's
     # 60 export queries an hour.
@@ -38,6 +38,12 @@ module Mixpanel
       SyncRequest.enqueue("mixpanel", **SyncRequest.range(days))
       redirect_back_or_to mixpanel_overview_path,
         notice: "Copying the last #{days} days of events from Mixpanel in the background, then rebuilding their sessions. Refresh in a moment."
+    end
+
+    def annotate
+      SyncRequest.enqueue("mixpanel_annotations")
+      redirect_back_or_to mixpanel_overview_path,
+        notice: "Marking posts from the last #{AnnotationService::LOOKBACK_DAYS} days on Mixpanel's charts in the background."
     end
   end
 end
