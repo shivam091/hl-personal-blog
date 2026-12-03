@@ -10,6 +10,7 @@ Rails.application.routes.draw do
   get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker, defaults: {format: "js"}
 
   resource :session, only: %i[new create destroy]
+  resource :session_code, path: "session/code", only: %i[new create]
 
   root "dashboard#show"
 end
