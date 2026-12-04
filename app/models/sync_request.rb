@@ -291,6 +291,18 @@ class SyncRequest
       enqueue: ->(request) {
         Google::Recaptcha::MetricsSyncJob.perform_later(request_id: request.id.to_s)
       }
+    ),
+    Kind.new(
+      key: "page_speed",
+      section: "PageSpeed",
+      source: "PageSpeed Insights",
+      page: :google_page_speed_results_path,
+      enqueue: ->(request) {
+        Google::PageSpeed::SyncJob.perform_later(
+          limit: (request.limit || Google::PageSpeed::SyncService::DEFAULT_LIMIT),
+          request_id: request.id.to_s
+        )
+      }
     )
   ].index_by(&:key).freeze
 
@@ -312,7 +324,9 @@ class SyncRequest
   # A run over the whole blog outlasts STALE_AFTER, and would read as stalled
   # while still going.
   STALE_AFTER_PER_PAGE = {
-    "bing_url_inspections" => 12.seconds
+    "bing_url_inspections" => 12.seconds,
+    "page_speed" => Google::PageSpeed::SyncService::TIME_PER_PAGE,
+    "url_inspections" => Google::SearchConsole::UrlInspectionSyncService::TIME_PER_PAGE
   }.freeze
 
   field :kind, type: String
