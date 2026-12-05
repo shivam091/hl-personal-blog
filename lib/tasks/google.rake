@@ -52,6 +52,15 @@ namespace :google do
     end
   end
 
+  namespace :safe_browsing do
+    desc "Check every outbound link readers have clicked against Google Safe Browsing"
+    task sync: :environment do
+      SyncTask.run("Safe Browsing sync", "safe_browsing") do
+        Google::SafeBrowsing::SyncService.call
+      end
+    end
+  end
+
   namespace :recaptcha do
     desc "Create and update daily reCAPTCHA score stats for every day Google still holds (credentials google.*, recaptcha.site_key)"
     task sync: :environment do
