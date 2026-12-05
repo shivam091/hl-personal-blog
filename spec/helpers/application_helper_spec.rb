@@ -37,6 +37,10 @@ RSpec.describe ApplicationHelper, type: :helper do
     expect(html.at_css("span span").text).to eq("https://blog.example.com/post/a")
   end
 
+  it "picks the verb that agrees with a count" do
+    expect([0, 1, 2].map { |count| helper.is_or_are(count) }).to eq(%w[are is are])
+  end
+
   describe "#period_dates" do
     def dates(from, to, **options)
       Nokogiri::HTML5.fragment(helper.period_dates(Period.new({from: from, to: to}), **options))

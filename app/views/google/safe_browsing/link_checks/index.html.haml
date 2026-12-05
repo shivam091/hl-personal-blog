@@ -1,0 +1,55 @@
+- content_for :title, "Link safety"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Link safety
+    %p{class: subtitle_class}
+      Every link readers have clicked out of the blog, checked against Google Safe Browsing's malware and
+      phishing lists.
+    = last_sync_status("safe_browsing")
+  %div{class: toolbar_class}
+    = columns_button(@layout)
+    = link_to list_url(@filtering, @sorting, format: :csv),
+      class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+    = button_to sync_google_safe_browsing_link_checks_path, form_class: "inline-flex",
+      class: primary_button_class do
+      = icon("refresh", size: 14)
+      Check links
+
+- if @flagged_count.positive?
+  %div{class: "mb-4 flex gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800", role: "alert"}
+    = icon("alert-triangle", size: 18, class: "text-red-500")
+    %p
+      #{flagged_links_summary(@flagged_count)} Find where each is linked from and remove or replace it.
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = render "shared/empty_state", icon: (@filtering.filtered? ? "search" : "inbox"),
+    message: (@filtering.filtered? ? "No links match." : "No links checked yet. Check links to look up every outbound link readers have clicked.")
+- else
+  - columns = @layout.visible_keys
+  - sort_keep = [@filtering, @pagination]
+  = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: sort_keep)) do
+    - @checks.each.with_index(@pagination.first_item) do |check, number|
+      %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - case column
+          - when "url"
+            -# Not a live link: a flagged one shouldn't be a click away.
+            %td{class: "max-w-xl px-3 py-2"}
+              %span{class: "block truncate font-medium", title: check.url}= check.url
+          - when "status"
+            %td{class: "px-3 py-2 whitespace-nowrap"}= link_check_badge(check)
+          - when "flagged_at"
+            %td{class: muted_cell_class}= time_or_dash(check.flagged_at)
+          - when "checked_at"
+            %td{class: muted_cell_class}= time_or_dash(check.checked_at)
+
+  = pagination_nav @pagination, keep: [@filtering, @sorting]
+
+= turbo_frame_tag "modal"

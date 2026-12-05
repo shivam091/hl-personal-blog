@@ -632,7 +632,7 @@ mixpanel:
   monthly_replays: 10000
 
 # A service account with access to the Search Console property, and an API
-# key for PageSpeed.
+# key for PageSpeed and Safe Browsing.
 google:
   client_email: ...
   private_key: ...
