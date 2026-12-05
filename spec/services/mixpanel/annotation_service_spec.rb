@@ -7,7 +7,7 @@ RSpec.describe Mixpanel::AnnotationService do
   let(:posted) { [] }
 
   def entry(name, published_at)
-    FeedEntry.create!(name: name, url: "https://harshal-ladhe.vercel.app/post/#{name.parameterize}", type: "post", published_at: published_at, last_modified_at: published_at)
+    FeedEntry.create!(name: name, url: "https://harshal-ladhe.in/post/#{name.parameterize}", type: "post", published_at: published_at, last_modified_at: published_at)
   end
 
   def stub_list(results)

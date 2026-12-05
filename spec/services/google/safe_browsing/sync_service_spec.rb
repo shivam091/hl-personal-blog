@@ -27,7 +27,7 @@ RSpec.describe Google::SafeBrowsing::SyncService do
     clicked("http://bad.example/")
     # On the blog, or not a web address, so not a link out.
     clicked("/post/other")
-    clicked("https://harshal-ladhe.vercel.app/post/other")
+    clicked("https://harshal-ladhe.in/post/other")
     clicked("github.com", name: "contact_link_clicked", key: "destination")
   end
 

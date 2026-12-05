@@ -4,6 +4,6 @@
 # CI has none; a spec can still stub its own.
 RSpec.configure do |config|
   config.before do
-    allow(Rails.application.credentials).to receive(:blog) { {url: "https://harshal-ladhe.vercel.app"} }
+    allow(Rails.application.credentials).to receive(:blog) { {url: "https://harshal-ladhe.in"} }
   end
 end

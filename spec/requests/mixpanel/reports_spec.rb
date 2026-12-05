@@ -30,16 +30,16 @@ RSpec.describe "Mixpanel reports", type: :request do
   context "with a stored visit" do
     before do
       store(
-        mixpanel_event("session_started", time: at(0), initial_source: "search", first_landing_page: "https://harshal-ladhe.vercel.app/post/css/grid"),
+        mixpanel_event("session_started", time: at(0), initial_source: "search", first_landing_page: "https://harshal-ladhe.in/post/css/grid"),
         mixpanel_event("page_viewed", time: at(0), page_title: "Grid", referrer_source: "search", "$referring_domain" => "www.google.com"),
         mixpanel_event("post_scroll_depth_reached", time: at(1), scroll_percent: 50, post_id: "grid"),
         mixpanel_event("page_leave", time: at(2), view_id: "v1", path: "/post/css/grid", engaged_seconds: 70, max_scroll_percent: 80, last_heading: "subgrid"),
         mixpanel_event("LCP", time: at(0), metric_value: 2400, metric_rating: "good", path: "/post/css/grid"),
         mixpanel_event("view_search_results", time: at(2), search_term: "flexbox", results_count: 3),
-        mixpanel_event("page_viewed", time: at(3), path: "/contact", "$current_url" => "https://harshal-ladhe.vercel.app/contact", page_title: "Contact"),
-        mixpanel_event("contact_form_seen", time: at(3), path: "/contact", "$current_url" => "https://harshal-ladhe.vercel.app/contact", form_source: "contact"),
-        mixpanel_event("contact_form_submitted", time: at(4), path: "/contact", "$current_url" => "https://harshal-ladhe.vercel.app/contact", form_source: "contact", time_to_submit_seconds: 40),
-        mixpanel_event("$mp_dead_click", time: at(4), path: "/contact", "$current_url" => "https://harshal-ladhe.vercel.app/contact", "$el_tag_name" => "p", "$mp_replay_id" => "rep"),
+        mixpanel_event("page_viewed", time: at(3), path: "/contact", "$current_url" => "https://harshal-ladhe.in/contact", page_title: "Contact"),
+        mixpanel_event("contact_form_seen", time: at(3), path: "/contact", "$current_url" => "https://harshal-ladhe.in/contact", form_source: "contact"),
+        mixpanel_event("contact_form_submitted", time: at(4), path: "/contact", "$current_url" => "https://harshal-ladhe.in/contact", form_source: "contact", time_to_submit_seconds: 40),
+        mixpanel_event("$mp_dead_click", time: at(4), path: "/contact", "$current_url" => "https://harshal-ladhe.in/contact", "$el_tag_name" => "p", "$mp_replay_id" => "rep"),
         mixpanel_event("share", time: at(1), event_label: "X (Twitter)", method: "social")
       )
     end

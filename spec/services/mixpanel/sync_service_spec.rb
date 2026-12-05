@@ -62,13 +62,13 @@ RSpec.describe Mixpanel::SyncService do
 
   it "builds each session's pages in order, with how each was read and what was done" do
     events.push(
-      mixpanel_event("session_started", time: at(0), initial_source: "search", initial_medium: "organic", first_landing_page: "https://harshal-ladhe.vercel.app/post/css/grid"),
+      mixpanel_event("session_started", time: at(0), initial_source: "search", initial_medium: "organic", first_landing_page: "https://harshal-ladhe.in/post/css/grid"),
       mixpanel_event("page_viewed", time: at(0), page_title: "Grid"),
       mixpanel_event("page_leave", time: at(1), view_id: "v1", path: "/post/css/grid", engaged_seconds: 40, max_scroll_percent: 60, exit_type: "hidden"),
       mixpanel_event("page_leave", time: at(2), view_id: "v1", path: "/post/css/grid", engaged_seconds: 20, max_scroll_percent: 95, last_heading: "subgrid", exit_type: "navigation"),
-      mixpanel_event("page_viewed", time: at(2), path: "/contact", "$current_url" => "https://harshal-ladhe.vercel.app/contact", page_title: "Contact"),
-      mixpanel_event("contact_form_submitted", time: at(3), path: "/contact", "$current_url" => "https://harshal-ladhe.vercel.app/contact"),
-      mixpanel_event("$mp_rage_click", time: at(3), path: "/contact", "$current_url" => "https://harshal-ladhe.vercel.app/contact", "$mp_replay_id" => "rep")
+      mixpanel_event("page_viewed", time: at(2), path: "/contact", "$current_url" => "https://harshal-ladhe.in/contact", page_title: "Contact"),
+      mixpanel_event("contact_form_submitted", time: at(3), path: "/contact", "$current_url" => "https://harshal-ladhe.in/contact"),
+      mixpanel_event("$mp_rage_click", time: at(3), path: "/contact", "$current_url" => "https://harshal-ladhe.in/contact", "$mp_replay_id" => "rep")
     )
     sync
 

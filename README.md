@@ -110,7 +110,7 @@ Exports put tags and categories comma-separated in one cell:
 
 ```csv
 #,URL,Title,Description,Type,Published,Updated,Tags,Categories
-1,https://harshal-ladhe.vercel.app/post/css/css-z-index-and-stacking-contexts,Mastering CSS z-index,Learn how…,post,2026-10-08T05:10:25.000Z,2026-10-08T05:10:25.000Z,"css, z-index",CSS
+1,https://harshal-ladhe.in/post/css/css-z-index-and-stacking-contexts,Mastering CSS z-index,Learn how…,post,2026-10-08T05:10:25.000Z,2026-10-08T05:10:25.000Z,"css, z-index",CSS
 ```
 
 Syncing matches on URL: new URLs are added, changed entries
@@ -125,7 +125,7 @@ bin/rails feed_entries:sync_feed
 ### Feed sync
 
 [`FeedSyncService`](app/services/feed_sync_service.rb) reads the feed at
-`/atom.xml` on credentials `blog.url` (`https://harshal-ladhe.vercel.app`
+`/atom.xml` on credentials `blog.url` (`https://harshal-ladhe.in`
 in both development and production). An `ATOM_FEED_URL` environment
 variable overrides it, to point at another feed without re-encrypting
 credentials. **Sync feed** on the list queues
@@ -404,7 +404,7 @@ ipinfo:
 # in mail and on pages here, are all taken from it. ATOM_FEED_URL still
 # overrides the feed.
 blog:
-  url: https://harshal-ladhe.vercel.app
+  url: https://harshal-ladhe.in
 
 # Mixpanel's raw export and app APIs, through a service account
 # (Organization settings → Service accounts) with access to the project.

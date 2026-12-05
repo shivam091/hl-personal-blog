@@ -60,7 +60,7 @@ RSpec.describe Mixpanel::Insights do
       20.times { |index| mixpanel_visit(at: day + index.minutes, pages: ["/post/dull"], source: "search") }
       mixpanel_visit(at: day, pages: ["/post/up", "/post/dull"], referring_domain: "www.reddit.com", source: "social", device_id: "loyal")
       mixpanel_visit(at: day, pages: ["/post/up"], referring_domain: "news.ycombinator.com", source: "social")
-      mixpanel_visit(at: day, pages: ["/post/up"], referring_domain: "harshal-ladhe.vercel.app", source: "internal")
+      mixpanel_visit(at: day, pages: ["/post/up"], referring_domain: "harshal-ladhe.in", source: "internal")
     end
 
     it "finds landing pages engaging fewer sessions than the site" do
@@ -119,7 +119,7 @@ RSpec.describe Mixpanel::Insights do
       click("/post/b", "https://developer.mozilla.org/en-US/docs/Web/CSS/grid")
       click("/post/b", "https://bad.example.com/")
       click("/post/b", "/post/a")
-      click("/post/b", "https://harshal-ladhe.vercel.app/post/a")
+      click("/post/b", "https://harshal-ladhe.in/post/a")
       mixpanel_visit(at: day, pages: ["/post/c"], events: [{name: "contact_link_clicked", path: "/post/c", props: {"destination" => "github.com"}}])
       Google::SafeBrowsing::LinkCheck.create!(url: "https://bad.example.com/", threat_types: ["MALWARE"])
     end

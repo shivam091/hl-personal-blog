@@ -28,7 +28,7 @@ module MixpanelApiHelpers
       event: name,
       properties: {
         "time" => time.to_i, "distinct_id" => "$device:dev-1", "$device_id" => "dev-1", "$insert_id" => insert_id,
-        "$current_url" => "https://harshal-ladhe.vercel.app#{properties[:path] || "/post/css/grid"}", "session_id" => "s-1",
+        "$current_url" => "https://harshal-ladhe.in#{properties[:path] || "/post/css/grid"}", "session_id" => "s-1",
         "mp_country_code" => "IN", "$browser" => "Chrome", "$os" => "Linux", "$screen_width" => 1920, "$screen_height" => 1080,
         "theme" => "dark", "consent_status" => "default", "initial_source" => "search"
       }.merge(properties.transform_keys(&:to_s))
