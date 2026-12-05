@@ -15,6 +15,7 @@ class ExternalCall
     "searchconsole.googleapis.com" => "Search Console",
     "www.googleapis.com/pagespeedonline" => "PageSpeed Insights",
     "chromeuxreport.googleapis.com" => "Chrome UX Report",
+    "safebrowsing.googleapis.com" => "Safe Browsing",
     "recaptchaenterprise.googleapis.com" => "reCAPTCHA",
     "www.google.com/recaptcha" => "reCAPTCHA"
   }.freeze
