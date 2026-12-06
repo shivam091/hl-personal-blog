@@ -23,7 +23,7 @@ module Google
       field :first_crawled_at, type: Time
       # Kept apart from the verdict, which each inspection overwrites, so when
       # a page got in is still known after it drops out and comes back.
-      field :first_indexed_at, type: Time
+      field :indexed_at, type: Time
       # Google doesn't say when it indexed a page, only what a check found,
       # so this is the latest the page is known not to have been.
       field :indexed_after, type: Time
@@ -70,11 +70,11 @@ module Google
         def to_csv(inspections)
           CSV.generate do |csv|
             csv << ["URL", "Verdict", "Coverage", "Indexing", "Robots.txt", "Page fetch", "Crawled as", "Last crawled",
-              "Indexed after", "First indexed", "Google canonical", "Declared canonical", "Rich results", "Inspected", "Search Console link"]
+              "Indexed after", "Indexed", "Google canonical", "Declared canonical", "Rich results", "Inspected", "Search Console link"]
             inspections.each do |inspection|
               csv << [inspection.to_s, inspection.verdict, inspection.coverage_state, inspection.indexing_state,
                 inspection.robots_txt_state, inspection.page_fetch_state, inspection.crawled_as, inspection.last_crawled_at&.utc&.iso8601,
-                inspection.indexed_after&.utc&.iso8601, inspection.first_indexed_at&.utc&.iso8601,
+                inspection.indexed_after&.utc&.iso8601, inspection.indexed_at&.utc&.iso8601,
                 inspection.google_canonical, inspection.user_canonical, inspection.rich_results_verdict,
                 inspection.inspected_at&.utc&.iso8601, inspection.inspection_link]
             end

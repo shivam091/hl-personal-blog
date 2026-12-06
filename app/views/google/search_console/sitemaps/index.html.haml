@@ -22,24 +22,6 @@
 = search_panel @filtering
 = filter_tabs @filtering, counts: @tab_counts
 
-- if @history.size > 1
-  - dates = @history.keys
-  %div{class: split_grid_class}
-    = render layout: "shared/card", locals: {id: "sitemap-urls", title: "URLs over time", icon: "trending-up"} do
-      %p{class: lead_note_class}
-        URLs submitted in every sitemap at each day's last sync, against those URL inspection found indexed.
-      %div{class: "px-4 py-3"}
-        = line_chart(dates, [ChartsHelper::Series.new(name: "Submitted", values: @history.values.map { |day| day[:submitted] }),
-          ChartsHelper::Series.new(name: "Indexed", dashed: true, values: @history.values.map { |day| day[:indexed] })],
-          y_title: "URLs", label: "URLs submitted in the sitemaps and found indexed, by day")
-    = render layout: "shared/card", locals: {id: "sitemap-issues", title: "Errors and warnings over time", icon: "alert-triangle"} do
-      %p{class: lead_note_class}
-        Errors and warnings Search Console found across every sitemap, at each day's last sync.
-      %div{class: "px-4 py-3"}
-        = line_chart(dates, [ChartsHelper::Series.new(name: "Errors", values: @history.values.map { |day| day[:errors] }),
-          ChartsHelper::Series.new(name: "Warnings", dashed: true, values: @history.values.map { |day| day[:warnings] })],
-          y_title: "Issues", label: "Sitemap errors and warnings, by day")
-
 - if @sitemaps.empty?
   = render "shared/empty_state", icon: (@filtering.filtered? ? "search" : "inbox"),
     message: (@filtering.filtered? ? "No sitemaps match." : "No sitemaps yet. Sync to fetch them from Search Console.")
@@ -95,25 +77,3 @@
                   %dd= yes_no(sitemap.pending)
               = render "shared/breakdown", counts: sitemap.contents.to_h { |content| [content["type"], content["submitted"]] },
                 heading: "Content", count_heading: "Submitted", empty: "Google listed no contents for this sitemap."
-              - changes = @changes.fetch(sitemap.path, [])
-              - if changes.any?
-                %h3{class: "mt-4 mb-2 text-sm font-medium text-slate-700"} Changes
-                %div{class: "inner-table"}
-                  %table{data: {sitemap_changes: sitemap.path}}
-                    %thead
-                      %tr
-                        %th{scope: "col", class: "text-left"} Synced
-                        %th{scope: "col", class: "text-right"} Submitted
-                        %th{scope: "col", class: "text-right", title: "Pages in this sitemap URL inspection found indexed"} Indexed
-                        %th{scope: "col", class: "text-right"} Errors
-                        %th{scope: "col", class: "text-right"} Warnings
-                    %tbody
-                      - changes.each do |change|
-                        %tr
-                          %td{class: "text-slate-500"}= time_or_dash(change.synced_at)
-                          %td{class: "text-right tabular-nums"}= number_with_delimiter(change.submitted)
-                          %td{class: "text-right tabular-nums"}= change.indexed ? number_with_delimiter(change.indexed) : "—"
-                          %td{class: ["text-right tabular-nums", (change.error_count.positive? ? "font-medium text-red-700" : "text-slate-500")]}
-                            = number_with_delimiter(change.error_count)
-                          %td{class: ["text-right tabular-nums", (change.warning_count.positive? ? "font-medium text-amber-700" : "text-slate-500")]}
-                            = number_with_delimiter(change.warning_count)

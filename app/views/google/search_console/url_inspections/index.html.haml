@@ -75,30 +75,6 @@
                 %td{class: "px-3 py-1.5 whitespace-nowrap #{"text-amber-700" if row.page.nil?}"}= row.status
                 %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-500"}= time_or_dash(row.inspection&.inspected_at)
 
-- if @dropped.any?
-  %div{class: "mb-6"}
-    = render layout: "shared/card", locals: {id: "dropped", title: "Dropped out of the index", icon: "alert-triangle"} do
-      %p{class: lead_note_class}
-        Pages an earlier inspection found indexed that the latest doesn't, latest drop first.
-      %div{class: "overflow-x-auto"}
-        %table{class: table_class}
-          %thead{class: "text-slate-500"}
-            %tr
-              %th{scope: "col", class: "px-3 py-1.5 text-left font-medium whitespace-nowrap"} Page
-              %th{scope: "col", class: "px-3 py-1.5 text-left font-medium whitespace-nowrap"} Now
-              %th{scope: "col", class: "px-3 py-1.5 text-left font-medium whitespace-nowrap"} Indexed since
-              %th{scope: "col", class: "px-3 py-1.5 text-left font-medium whitespace-nowrap"} Dropped
-          %tbody
-            - @dropped.each do |row|
-              %tr{class: table_row_class}
-                %td{class: title_cell_class}
-                  = blog_page_link(row.inspection.to_s, google_search_console_url_inspection_path(row.inspection), live: row.page&.url)
-                %td{class: "px-3 py-1.5 whitespace-nowrap"}
-                  = verdict_badge(row.inspection.verdict)
-                  %span{class: "ml-1 text-xs text-slate-500"}= row.inspection.coverage_state
-                %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-500"}= time_or_dash(row.indexed_since)
-                %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-500"}= time_or_dash(row.dropped_at)
-
 - if @coverage_counts.any?
   %div{class: "mb-6 grid gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "crawl-delays", title: "Days to first crawl", icon: "clock"} do
@@ -154,7 +130,7 @@
           = sort_header @sorting, "Verdict", "verdict", keep: sort_keep, class: list_heading_class
           = sort_header @sorting, "Coverage", "coverage_state", keep: sort_keep, class: list_heading_class
           = sort_header @sorting, "Last crawled", "last_crawled_at", keep: sort_keep, class: list_heading_class
-          = sort_header @sorting, "First indexed", "first_indexed_at", keep: sort_keep, class: list_heading_class
+          = sort_header @sorting, "Indexed", "indexed_at", keep: sort_keep, class: list_heading_class
           = sort_header @sorting, "Inspected", "inspected_at", keep: sort_keep, class: list_heading_class
       %tbody
         - @url_inspections.each.with_index(@pagination.first_item) do |inspection, number|
@@ -169,7 +145,7 @@
             %td{class: "px-3 py-2"}= verdict_badge(inspection.verdict)
             %td{class: "px-3 py-2 text-slate-600"}= inspection.coverage_state.presence || "—"
             %td{class: muted_cell_class}= time_or_dash(inspection.last_crawled_at)
-            %td{class: muted_cell_class}= time_or_dash(inspection.first_indexed_at)
+            %td{class: muted_cell_class}= time_or_dash(inspection.indexed_at)
             %td{class: muted_cell_class}= time_or_dash(inspection.inspected_at)
 
 = pagination_nav @pagination, keep: [@filtering, @sorting]

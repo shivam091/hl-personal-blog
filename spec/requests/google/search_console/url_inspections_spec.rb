@@ -37,19 +37,18 @@ RSpec.describe "Search Console URL inspections", type: :request do
     expect(bars.map { |bar| bar.at_css("div.h-5")["class"][/bg-\[#\h+\]/] }).to eq(%w[bg-[#a8a7a1] bg-[#1baf7a]])
   end
 
-  it "charts indexed and unindexed pages over time, by the pages and series picked" do
+  it "counts indexed and unindexed pages, by the pages picked" do
     get google_search_console_url_inspections_path
 
     card = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=page-indexing]")
-    expect(card.css("button[aria-pressed=true]").map { |tile| tile.text.squish }).to eq(["Not indexed 1 1 reason", "Indexed 1"])
+    expect(card.css("div.min-w-36").map { |tile| tile.text.squish }).to eq(["Not indexed 1 1 reason", "Indexed 1"])
     expect(card.at_css("#indexing-pages option[value='https://example.com/sitemap.xml']").text).to eq("/sitemap.xml")
     expect(card.css("ul[aria-label] a").map(&:text)).to eq(["Alternate page with proper canonical tag"])
 
-    get google_search_console_url_inspections_path(indexing_pages: "submitted", indexing_show: "indexed")
+    get google_search_console_url_inspections_path(indexing_pages: "submitted")
 
     card = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=page-indexing]")
-    expect(card.at_css("button[aria-pressed=true]").text.squish).to eq("Indexed 1")
-    expect(card.css("g[data-tip]").map { |bar| JSON.parse(bar["data-tip"])["rows"].map { |row| row["name"] } }.uniq).to eq([["Indexed"]])
+    expect(card.css("div.min-w-36").map { |tile| tile.text.squish }).to eq(["Not indexed 0 0 reasons", "Indexed 1"])
   end
 
   it "charts how many days new entries waited for their first crawl" do
@@ -65,7 +64,7 @@ RSpec.describe "Search Console URL inspections", type: :request do
 
   it "charts how many days new entries waited to be found indexed" do
     FeedEntry.create!(url: indexed_page.url, name: "Grid", type: "post", published_at: Time.utc(2026, 10, 8), last_modified_at: Time.utc(2026, 10, 8))
-    indexed.update!(first_indexed_at: Time.utc(2026, 10, 10, 12), created_at: Time.utc(2026, 10, 9))
+    indexed.update!(indexed_at: Time.utc(2026, 10, 10, 12), created_at: Time.utc(2026, 10, 9))
 
     get google_search_console_url_inspections_path
 
@@ -74,20 +73,20 @@ RSpec.describe "Search Console URL inspections", type: :request do
     expect(card.css("g[data-tip]").map { |bar| JSON.parse(bar["data-tip"])["rows"].first["value"] }).to eq(%w[0 0 1 0 0 0 0])
   end
 
-  it "shows when a page was first indexed, with the check before it, and sorts and exports by it" do
-    indexed.update!(first_indexed_at: Time.utc(2026, 10, 10, 12), indexed_after: Time.utc(2026, 10, 7, 8))
+  it "shows when a page was indexed, with the check before it, and sorts and exports by it" do
+    indexed.update!(indexed_at: Time.utc(2026, 10, 10, 12), indexed_after: Time.utc(2026, 10, 7, 8))
 
     get google_search_console_url_inspection_path(indexed)
 
-    expect(Nokogiri::HTML5(response.body).text.squish).to match(/First indexed 10 Oct, 2026.*\(not indexed at 7 Oct, 2026/)
+    expect(Nokogiri::HTML5(response.body).text.squish).to match(/Indexed 10 Oct, 2026.*\(not indexed at 7 Oct, 2026/)
 
-    get google_search_console_url_inspections_path(sort: "first_indexed_at", direction: "desc")
-    expect(response.body).to include("First indexed")
+    get google_search_console_url_inspections_path(sort: "indexed_at", direction: "desc")
+    expect(response.body).to include("Indexed")
 
     get google_search_console_url_inspections_path(format: :csv)
     csv = CSV.parse(response.body)
-    expect(csv.first.values_at(*csv.first.each_index.select { |i| csv.first[i].in?(["Indexed after", "First indexed"]) })).to eq(["Indexed after", "First indexed"])
-    expect(csv.find { |row| row.first == indexed_page.url }[csv.first.index("First indexed")]).to eq("2026-10-10T12:00:00Z")
+    expect(csv.first.values_at(*csv.first.each_index.select { |i| csv.first[i].in?(["Indexed after", "Indexed"]) })).to eq(["Indexed after", "Indexed"])
+    expect(csv.find { |row| row.first == indexed_page.url }[csv.first.index("Indexed")]).to eq("2026-10-10T12:00:00Z")
   end
 
   it "lists new entries Google hasn't indexed yet above the verdicts" do
@@ -158,23 +157,6 @@ RSpec.describe "Search Console URL inspections", type: :request do
     expect(page.at_css("a[href='https://search.google.com/search-console/inspect?id=1']").text).to include("Open in Search Console")
     expect(page.at_css("#rich-results + div").text).to include("Breadcrumbs")
     expect(page.at_css("#found-in").parent.text).to include("https://example.com/sitemap.xml")
-  end
-
-  it "times when a page dropped out of the index, on its page and in a list of every such page" do
-    Google::SearchConsole::UrlInspectionHistory.create!(crawled_page: excluded_page, url: excluded_page.url, verdict: "PASS",
-      coverage_state: "Submitted and indexed", inspected_at: Time.utc(2026, 9, 1))
-    Google::SearchConsole::UrlInspectionHistory.create!(crawled_page: excluded_page, url: excluded_page.url, verdict: "NEUTRAL",
-      coverage_state: "Alternate page with proper canonical tag", inspected_at: Time.utc(2026, 10, 11))
-
-    get google_search_console_url_inspections_path
-
-    dropped = Nokogiri::HTML5(response.body).css("#dropped ~ div tbody tr")
-    expect(dropped.map { |row| row.at_css("td").text.squish }).to eq([excluded_page.url])
-
-    get google_search_console_url_inspection_path(excluded)
-
-    rows = Nokogiri::HTML5(response.body).css("#timeline ~ div tbody tr")
-    expect(rows.map { |row| row.css("td")[1].text.squish }).to eq(["Excluded Dropped out of the index", "Indexed"])
   end
 
   it "exports the filtered inspections" do

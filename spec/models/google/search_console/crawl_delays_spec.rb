@@ -28,10 +28,10 @@ RSpec.describe Google::SearchConsole::CrawlDelays do
 
   it "can count the days to first indexed instead" do
     published = Time.zone.local(2026, 10, 1, 9)
-    entry("/slow", published: published, first_crawled: published + 1.day).update!(first_indexed_at: published + 5.days)
+    entry("/slow", published: published, first_crawled: published + 1.day).update!(indexed_at: published + 5.days)
     entry("/unindexed", published: published, first_crawled: published + 1.day)
 
-    expect(described_class.new(:first_indexed_at).days).to eq([5])
+    expect(described_class.new(:indexed_at).days).to eq([5])
   end
 
   it "has no median without entries" do

@@ -20,8 +20,6 @@ module Google
           format.html do
             @sitemaps = sitemaps.to_a
             @tab_counts = @filtering.tab_counts(Sitemap.all)
-            @history = SitemapHistory.daily
-            @changes = @sitemaps.to_a.to_h { |sitemap| [sitemap.path, SitemapHistory.changes(sitemap.path)] }
           end
           format.csv do
             send_csv Sitemap.to_csv(sitemaps), filename: "sitemaps-#{Date.current.iso8601}.csv"

@@ -8,7 +8,7 @@ module Google
           placeholder: "e.g. /post/ or css-grid"),
         Filtering::Contains.new(:coverage, field: :coverage_state, label: "Coverage contains", placeholder: "e.g. Crawled or redirect"),
         Filtering::DateRange.new(:crawled, field: :last_crawled_at, label: "Last crawled"),
-        Filtering::DateRange.new(:indexed, field: :first_indexed_at, label: "First indexed"),
+        Filtering::DateRange.new(:indexed, field: :indexed_at, label: "Indexed"),
         Filtering::DateRange.new(:inspected, field: :inspected_at, label: "Inspected"),
         Filtering::Condition.new(:issue, label: "Issue", conditions: {
           "canonical" => ["Google chose another canonical", {
@@ -24,7 +24,7 @@ module Google
         choices: {"pass" => ["Indexed", "PASS"], "neutral" => ["Excluded", "NEUTRAL"], "fail" => ["Error", "FAIL"], "partial" => ["Partial", "PARTIAL"]})
       UNINSPECTED_SHOWN = 10
       SORT_COLUMNS = {
-        "inspected_at" => "desc", "last_crawled_at" => "desc", "first_indexed_at" => "desc", "verdict" => "asc", "coverage_state" => "asc"
+        "inspected_at" => "desc", "last_crawled_at" => "desc", "indexed_at" => "desc", "verdict" => "asc", "coverage_state" => "asc"
       }.freeze
 
       def index
@@ -47,8 +47,7 @@ module Google
             # compared with indexed ones.
             @coverage_counts = UrlInspection.coverage_counts(@filtering.searched(UrlInspection.all))
             @crawl_delays = CrawlDelays.new
-            @index_delays = CrawlDelays.new(:first_indexed_at)
-            @dropped = UrlInspectionHistory.dropped
+            @index_delays = CrawlDelays.new(:indexed_at)
             @page_indexing = PageIndexing.new(params)
           end
           format.csv do
@@ -59,7 +58,6 @@ module Google
 
       def show
         @url_inspection = UrlInspection.find(params[:id])
-        @timeline = @url_inspection.crawled_page ? UrlInspectionHistory.timeline(@url_inspection.crawled_page).to_a : []
       end
 
       # A batch rather than a range of days, since Google allows only so many

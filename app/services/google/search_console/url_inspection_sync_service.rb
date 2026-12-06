@@ -111,15 +111,15 @@ module Google
         inspection_result = @client.post(INSPECT_URL, {inspectionUrl: page.url, siteUrl: @site}).fetch("inspectionResult", {})
         inspection = page.url_inspection || page.build_url_inspection
         crawled_before = inspection.last_crawled_at
+        checked_before = inspection.inspected_at unless inspection.indexed?
         inspection.assign_attributes(attributes_from(inspection_result))
         # Never once the last inspection had a crawl, so a recrawl can't pass
         # for a first one.
         inspection.first_crawled_at ||= inspection.last_crawled_at if crawled_before.nil?
-        stamp_first_indexed(page, inspection) if inspection.indexed? && inspection.first_indexed_at.nil?
+        stamp_indexed(inspection, checked_before) if inspection.indexed? && inspection.indexed_at.nil?
 
         outcome = inspection.new_record? ? :created : :updated
         if inspection.save
-          UrlInspectionHistory.record(page, inspection)
           result[outcome] += 1
           # Just these fields, so an old row that no longer passes validation
           # is still kept in step. An indexed page's request has landed.
@@ -132,13 +132,11 @@ module Google
         end
       end
 
-      # From the history when the page was inspected before this was kept, so
-      # it isn't dated by the check that happens to fill it in.
-      def stamp_first_indexed(page, inspection)
-        passes = UrlInspectionHistory.where(crawled_page_id: page.id, verdict: "PASS").order(inspected_at: :asc)
-        inspection.first_indexed_at = passes.first&.inspected_at || inspection.inspected_at
-        inspection.indexed_after = UrlInspectionHistory.where(crawled_page_id: page.id, :verdict.ne => "PASS", :inspected_at.lt => inspection.first_indexed_at)
-          .order(inspected_at: :desc).first&.inspected_at
+      # Read before the inspection is overwritten, since no past verdicts are
+      # kept to date it from later.
+      def stamp_indexed(inspection, checked_before)
+        inspection.indexed_at = inspection.inspected_at
+        inspection.indexed_after = checked_before
       end
 
       def attributes_from(inspection_result)

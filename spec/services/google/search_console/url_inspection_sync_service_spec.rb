@@ -151,25 +151,22 @@ RSpec.describe Google::SearchConsole::UrlInspectionSyncService do
     expect(known.reload.url_inspection.first_crawled_at).to be_nil
   end
 
-  it "dates a page by the first check that found it indexed, and the check before it, from its history for one inspected before the field existed" do
-    old = page("/old")
-    old_inspection = Google::SearchConsole::UrlInspection.create!(crawled_page: old, verdict: "PASS", inspected_at: 3.days.ago)
-    Google::SearchConsole::UrlInspectionHistory.create!(crawled_page: old, url: old.url, verdict: "NEUTRAL", inspected_at: Time.utc(2026, 9, 1))
-    Google::SearchConsole::UrlInspectionHistory.create!(crawled_page: old, url: old.url, verdict: "PASS", inspected_at: Time.utc(2026, 9, 8))
+  it "dates a page by the first check that found it indexed, with the unindexed check before it, and keeps that date" do
+    waiting = page("/waiting")
+    waiting_inspection = Google::SearchConsole::UrlInspection.create!(crawled_page: waiting, verdict: "NEUTRAL", inspected_at: Time.utc(2026, 9, 1))
     unindexed = page("/unindexed")
     fresh = page("/fresh")
-    verdicts = {old.url => "PASS", unindexed.url => "NEUTRAL", fresh.url => "PASS"}
+    verdicts = {waiting.url => "PASS", unindexed.url => "NEUTRAL", fresh.url => "PASS"}
     stub_inspections { |body| [200, {}, {inspectionResult: {indexStatusResult: {verdict: verdicts.fetch(body["inspectionUrl"])}}}.to_json] }
 
     sync
-    first = fresh.reload.url_inspection.first_indexed_at
+    first = waiting_inspection.reload.indexed_at
     sync
 
-    expect(old_inspection.reload).to have_attributes(first_indexed_at: Time.utc(2026, 9, 8), indexed_after: Time.utc(2026, 9, 1))
-    expect(fresh.reload.url_inspection.indexed_after).to be_nil
-    expect(unindexed.reload.url_inspection.first_indexed_at).to be_nil
     expect(first).to be_present
-    expect(fresh.reload.url_inspection.first_indexed_at).to eq(first)
+    expect(waiting_inspection.reload).to have_attributes(indexed_at: first, indexed_after: Time.utc(2026, 9, 1))
+    expect(fresh.reload.url_inspection).to have_attributes(indexed_at: be_present, indexed_after: nil)
+    expect(unindexed.reload.url_inspection.indexed_at).to be_nil
   end
 
   it "marks a page Google dropped as not indexed, updating its inspection" do
@@ -180,16 +177,6 @@ RSpec.describe Google::SearchConsole::UrlInspectionSyncService do
     expect(sync.summary).to eq("0 created, 1 updated, 0 unchanged, 0 failed")
     expect(crawled.reload.indexed).to be_falsy
     expect(Google::SearchConsole::UrlInspection.count).to eq(1)
-  end
-
-  it "keeps a page's past verdicts, only those that changed, so a drop out of the index is dated" do
-    crawled = page("/post", indexed: true)
-    stub_inspections(verdicts: %w[PASS PASS NEUTRAL])
-    3.times { sync }
-
-    expect(Google::SearchConsole::UrlInspectionHistory.timeline(crawled).map { |change| [change.verdict, change.url] }).to eq([
-      ["NEUTRAL", crawled.url], ["PASS", crawled.url]
-    ])
   end
 
   it "inspects pages never inspected first, then those inspected longest ago, up to the limit" do
