@@ -63,6 +63,51 @@ shared:
           icon: cookie
           route: consent_report
 
+    # Its own section rather than under Google, in the order of a reader's
+    # visit: who came, from where, what they read, what they did.
+    - label: Mixpanel
+      icon: chart-pie
+      items:
+        - label: Overview
+          full_label: Mixpanel overview
+          icon: layout-dashboard
+          route: mixpanel_overview
+        - label: Sessions
+          icon: route
+          route: mixpanel_sessions
+        - label: Visitors
+          icon: user
+          route: mixpanel_visitors
+        - label: Pages
+          full_label: Pages read
+          icon: files
+          route: mixpanel_pages
+        - label: Acquisition
+          icon: compass
+          route: mixpanel_acquisition
+        - label: Conversions
+          icon: goal
+          route: mixpanel_conversions
+        - label: Retention
+          icon: repeat
+          route: mixpanel_retention
+        - label: Interactions
+          icon: mouse-pointer-click
+          route: mixpanel_interactions
+        - label: Site search
+          icon: scan-search
+          route: mixpanel_search
+        - label: Web Vitals
+          full_label: Web Vitals (readers)
+          icon: heart-pulse
+          route: mixpanel_web_vitals
+        - label: Issues
+          icon: bug
+          route: mixpanel_issues
+        - label: Events
+          icon: list-tree
+          route: mixpanel_events
+
     - label: Google
       icon: globe
       items:
@@ -119,6 +164,12 @@ shared:
         - label: API health
           icon: activity
           route: api_health_report
+        - label: Mixpanel quota
+          icon: hourglass
+          route: mixpanel_quota
+        - label: Mixpanel usage
+          icon: gauge
+          route: mixpanel_usage
 
     - label: Settings
       icon: settings

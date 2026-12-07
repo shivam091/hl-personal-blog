@@ -215,7 +215,7 @@ RSpec.describe "Content report", type: :request do
     expect(rows.second.values_at(0, 2, 5, 9)).to eq(["https://blog.example.com/post/a", "post", "30", "No"])
   end
 
-  context "with Search Console figures" do
+  context "with Search Console and Mixpanel figures" do
     before do
       FeedEntry.create!(
         url: "https://blog.example.com/post/b",
@@ -232,15 +232,23 @@ RSpec.describe "Content report", type: :request do
         impressions: 300,
         position: 5.0
       )
+      # Half from search, three of those read long enough to count as engaged.
+      at = Time.zone.parse("2026-10-08 10:00")
+      30.times do |index|
+        search = index < 15
+        mixpanel_visit(at: at, device_id: "reader-#{index % 10}", source: (search ? "search" : "direct"),
+          pages: [{path: "/post/a", seconds: (search ? (index < 3 ? 100 : 5) : 36), scroll: (index < 12 ? 95 : 40)}])
+      end
+      15.times { mixpanel_visit(at: at, pages: [{path: "/other", seconds: 30}], source: "search") }
     end
 
-    it "lists entries not shown in search" do
+    it "lists entries not shown in search, search readers who don't stay, and how far readers get" do
       get content_report_path
 
       cells = ->(id) { page.css("##{id} ~ div table tbody tr").map { |row| row.css("td").map { |td| td.text.squish } } }
       expect(cells.("not-in-search")).to eq([["B post", "Not in the sitemap", I18n.l(Date.new(2026, 6, 1))]])
-      expect(page.at_css("#search-leaks")).to be_nil
-      expect(page.at_css("#reading")).to be_nil
+      expect(cells.("search-leaks")).to eq([["A post", "15", "15", "20%", "24s"]])
+      expect(cells.("reading")).to eq([["A post", "30", "1m 30s", "40.0%", "—"]])
     end
 
     it "marks entries shown in the period before but not now as dropped out, with their earlier impressions" do
@@ -274,9 +282,15 @@ RSpec.describe "Content report", type: :request do
       expect(page.css("#categories ~ div tbody tr td").map { |cell| cell.text.strip }.last(2)).to eq(["15", "7.5"])
     end
 
-    it "exports the entries not shown in search as CSV" do
+    it "exports each list as CSV" do
       get content_report_path(format: :csv, export: "not-in-search")
       expect(CSV.parse(response.body).drop(1).map(&:first)).to eq(["https://blog.example.com/post/b"])
+
+      get content_report_path(format: :csv, export: "search-readers")
+      expect(CSV.parse(response.body).second.values_at(0, 2, 4, 7)).to eq(["https://blog.example.com/post/a", "15", "15", "Yes"])
+
+      get content_report_path(format: :csv, export: "reading")
+      expect(CSV.parse(response.body).second).to eq(["https://blog.example.com/post/a", "A post", "30", "90.0", "0.4", nil])
     end
   end
 

@@ -83,14 +83,38 @@ class TopicGaps
     topic.gaps.sum { |gap| previous_queries&.dig(gap.query)&.impressions.to_i }
   end
 
-  def to_csv
+  # Nil until site search was counted before the days compared with, so a
+  # term isn't set against a stretch that couldn't have counted it.
+  def previous_terms
+    site_search.previous_terms if site_search.previous
+  end
+
+  def site_search
+    @site_search ||= Mixpanel::SiteSearch.new(period, country: country)
+  end
+
+  def not_found_terms(limit: 20)
+    site_search.not_found_terms(limit: limit)
+  end
+
+  def to_csv(export = EXPORTS.keys.first)
     CSV.generate do |csv|
-      csv << ["Topic", "Query", "Clicks", "Impressions", "Position", "Ranking page", "Closest entry", "Why"]
-      topics(limit: nil).each do |topic|
-        topic.gaps.each do |gap|
-          before = previous_queries&.[](gap.query)
-          csv << [topic.word, gap.query, CompareChange.cell(gap.clicks, before&.clicks, compare: compared?),
-            CompareChange.cell(gap.impressions, before&.impressions, compare: compared?), gap.position&.round(1), gap.page_path, gap.closest&.url, gap.reason]
+      if export == "site-search"
+        csv << ["Search term", "Searches finding nothing", "Searches", "Sessions"]
+        earlier = previous_terms
+        not_found_terms(limit: nil).each do |term|
+          before = earlier&.[](term.term)
+          csv << [term.term, CompareChange.cell(term.not_found, before&.not_found, compare: !earlier.nil?),
+            CompareChange.cell(term.searches, before&.searches, compare: !earlier.nil?), term.sessions]
+        end
+      else
+        csv << ["Topic", "Query", "Clicks", "Impressions", "Position", "Ranking page", "Closest entry", "Why"]
+        topics(limit: nil).each do |topic|
+          topic.gaps.each do |gap|
+            before = previous_queries&.[](gap.query)
+            csv << [topic.word, gap.query, CompareChange.cell(gap.clicks, before&.clicks, compare: compared?),
+              CompareChange.cell(gap.impressions, before&.impressions, compare: compared?), gap.position&.round(1), gap.page_path, gap.closest&.url, gap.reason]
+          end
         end
       end
     end

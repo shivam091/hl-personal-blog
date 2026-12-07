@@ -273,6 +273,11 @@ module GoogleReportsHelper
     shown = key == :country ? country_label(value) : Google::DailyReport.value_label(key, value.presence)
     return tag.span("—", class: "text-slate-400") unless shown
 
+    if key == :event_name
+      return link_to(shown, mixpanel_event_path(value, **@period.query), title: "Open #{shown}",
+        class: "font-medium text-slate-900 hover:underline")
+    end
+
     filter = breakdown_filter(key, value)
     return shown unless filter
 

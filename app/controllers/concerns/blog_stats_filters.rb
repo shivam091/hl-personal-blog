@@ -18,6 +18,7 @@ module BlogStatsFilters
   def load_google_summaries
     @search = Google::SearchConsole::Summary.new(@period, country: @stats.country)
     @ai = Google::SearchConsole::GenerativeAiSummary.new(@period)
+    @mixpanel = Mixpanel::Summary.new(@period, country: @stats.country)
     @recaptcha = Google::Recaptcha::Summary.new(@period)
   end
 
@@ -25,7 +26,8 @@ module BlogStatsFilters
   # every country getting nothing from it.
   def funnel_extras
     {
-      search_clicks: (@search.countries.transform_values(&:clicks) if @search.any?)
+      search_clicks: (@search.countries.transform_values(&:clicks) if @search.any?),
+      mixpanel_views: (@mixpanel.countries if @mixpanel.any?)
     }.compact
   end
 

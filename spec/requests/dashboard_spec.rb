@@ -191,6 +191,14 @@ RSpec.describe "Dashboard", type: :request do
       impressions: 300,
       position: 4.0
     )
+    day = Date.new(2026, 10, 10)
+    store_mixpanel(day => [
+      mixpanel_view(day, "/post/busy", session: "s-1", device: "reader"),
+      mixpanel_view(day, "/post/quiet", session: "s-1", device: "reader", time: Time.zone.parse("2026-10-10 12:05")),
+      mixpanel_event("page_leave", time: Time.zone.parse("2026-10-10 12:06"), path: "/post/quiet", session_id: "s-1",
+        "$device_id" => "reader", "distinct_id" => "$device:reader", engaged_seconds: 60),
+      mixpanel_view(day, "/post/busy", session: "s-2", device: "glancer")
+    ])
     CrawledPage.create!(
       url: "https://blog.example.com/post/busy",
       last_modified_at: Time.zone.parse("2026-10-01"),
@@ -208,10 +216,15 @@ RSpec.describe "Dashboard", type: :request do
     end
     expect(search).to include("Clicks" => "12", "Impressions" => "300")
 
+    mixpanel = page.css("section[aria-labelledby=mixpanel] dl > div").to_h do |tile|
+      [tile.at_css("dt").xpath("text()").text.squish, tile.at_css("dd span").text.strip]
+    end
+    expect(mixpanel).to eq("Visitors" => "2", "Sessions" => "2", "Engagement rate" => "50%", "Reading time per session" => "30s")
+    expect(page.css("section[aria-labelledby=mixpanel] li").map { |li| li.text.squish }).to eq(["Blog's own count", "Mixpanel"])
+
     expect(page.at_css("#index-coverage ~ div").text.squish).to include("1 of 2 pages indexed", "/post/quiet")
     expect(page.css("#data-freshness ~ div table tbody tr").size).to eq(SyncRequest::KINDS.size)
-    expect(page.css("#country-funnel ~ div thead th").map { |th| th.text.strip }).to include("Search clicks")
-    expect(page.at_css("section[aria-labelledby=analytics]")).to be_nil
+    expect(page.css("#country-funnel ~ div thead th").map { |th| th.text.strip }).to include("Search clicks", "Mixpanel views")
   end
 
   it "shows uploaded AI impressions beside search's own, except while a country is picked" do
@@ -230,6 +243,36 @@ RSpec.describe "Dashboard", type: :request do
     get root_path(country: "IN")
     expect(page.at_css("section[aria-labelledby=search]").text.squish).to include("AI impressions aren't split by country")
     expect(page.css("section[aria-labelledby=search] dl dt").map { |dt| dt.text.squish }).not_to include(a_string_starting_with("AI impressions"))
+  end
+
+  it "links the Mixpanel card to its overview and acquisition pages, keeping the period" do
+    get root_path(from: "2026-10-01", to: "2026-10-10")
+
+    links = page.css("section[aria-labelledby=mixpanel] p a").to_h { |a| [a.text.squish, a["href"]] }
+    expect(links).to include("Overview" => mixpanel_overview_path(from: "2026-10-01", to: "2026-10-10"),
+      "Acquisition" => mixpanel_acquisition_path(from: "2026-10-01", to: "2026-10-10"))
+  end
+
+  it "sets Mixpanel's visitors and sessions against the day before, and narrows them to a picked country" do
+    seed
+    store_mixpanel(
+      Date.new(2026, 10, 9) => [mixpanel_view(Date.new(2026, 10, 9), "/post/busy", session: "s-0", device: "reader")],
+      Date.new(2026, 10, 10) => [
+        mixpanel_view(Date.new(2026, 10, 10), "/post/busy", session: "s-1", device: "reader"),
+        mixpanel_view(Date.new(2026, 10, 10), "/post/busy", session: "s-2", device: "visitor", country: "US")
+      ]
+    )
+
+    get root_path(from: "2026-10-10", to: "2026-10-10")
+    tile = page.css("section[aria-labelledby=mixpanel] dl > div").find { |div| div.at_css("dt").text.include?("Sessions") }
+    expect(tile.at_css("dd span").text.strip).to eq("2")
+    expect(tile.css("dd").last["title"]).to eq("Compared with #{Period.new({from: "2026-10-10", to: "2026-10-10"}).previous}")
+    expect(tile.css("dd").last.text.squish).to eq("100.0%")
+
+    get root_path(from: "2026-10-10", to: "2026-10-10", country: "US")
+    expect(page.css("section[aria-labelledby=mixpanel] dl > div").to_h { |div| [div.at_css("dt").xpath("text()").text.squish, div.at_css("dd span").text.strip] })
+      .to include("Visitors" => "1", "Sessions" => "1")
+    expect(page.at_css("section[aria-labelledby=mixpanel]").text).not_to include("GA")
   end
 
   it "counts unique visitors across the period, with no change until the kept markers reach its start" do
@@ -359,6 +402,7 @@ RSpec.describe "Dashboard", type: :request do
       "No views in this period.",
       "No messages yet.",
       "No Search Console figures yet.",
+      "No Mixpanel figures yet.",
       "No crawled pages yet.",
       "No feed entries yet."
     )

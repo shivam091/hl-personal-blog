@@ -11,6 +11,7 @@ class CountryReportsController < ApplicationController
     "subscriber_rate" => "desc",
     "messages" => "desc",
     "search_clicks" => "desc",
+    "mixpanel_views" => "desc",
     "banners" => "desc",
     "accept_rate" => "desc",
     "country" => "asc"
@@ -40,30 +41,34 @@ class CountryReportsController < ApplicationController
 
   private
 
-  # A Google source that hasn't synced is left out rather than shown as nothing.
+  # A source that hasn't synced is left out rather than shown as nothing.
   # Countries with no activity are absent from the funnel, so they read as zero
   # rather than as having fewer figures than the rest.
   def map_details(funnel)
     search = @search.countries if @search.any?
     ai = @ai.countries if @ai&.covered
-    names = ["Likes", "Subscribers", "Messages", *(["Search clicks", "Search impressions"] if search), *("AI impressions" if ai)]
+    mixpanel = funnel.any? { |row| !row.mixpanel_views.nil? }
+    names = ["Likes", "Subscribers", "Messages", *(["Search clicks", "Search impressions"] if search), *("AI impressions" if ai), *("Mixpanel views" if mixpanel)]
     details = Hash.new(names.map { |name| [name, 0] })
     funnel.each do |row|
       figures = [["Likes", row.likes], ["Subscribers", row.subscribers], ["Messages", row.messages]]
       figures += [["Search clicks", search[row.country]&.clicks.to_i], ["Search impressions", search[row.country]&.impressions.to_i]] if search
       figures << ["AI impressions", ai.fetch(row.country, 0)] if ai
+      figures << ["Mixpanel views", row.mixpanel_views.to_i] unless row.mixpanel_views.nil?
       details[row.country] = figures
     end
     details
   end
 
-  # Google's figures aren't split by the country being compared with, and
-  # an unsynced earlier period would read as every country being new.
+  # Search's and Mixpanel's figures aren't split by the country being
+  # compared with, and an unsynced earlier period would read as every
+  # country being new.
   def previous_figures(extras)
     previous = BlogStats::METRICS.index_with { |metric| @stats.compared_by_country(metric) }
     return previous if @period.compare_countries?
 
     previous[:search_clicks] = @search.countries(@period.previous).transform_values(&:clicks) if extras.key?(:search_clicks) && @search.previous_synced?
+    previous[:mixpanel_views] = @mixpanel.countries(@period.previous) if extras.key?(:mixpanel_views) && @mixpanel.previous?
     previous
   end
 

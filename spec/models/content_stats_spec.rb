@@ -210,6 +210,49 @@ RSpec.describe ContentStats do
     end
   end
 
+  describe "search readers" do
+    before do
+      Google::SearchConsole::Stat.create!(
+        date: Date.new(2026, 10, 8),
+        page: "https://blog.example.com/post/old",
+        page_path: "/post/old",
+        clicks: 20,
+        impressions: 200,
+        position: 5.0
+      )
+      Google::SearchConsole::Stat.create!(
+        date: Date.new(2026, 10, 8),
+        page: "https://blog.example.com/post/tip",
+        page_path: "/post/tip",
+        clicks: 12,
+        impressions: 100,
+        position: 4.0
+      )
+
+      at = Time.zone.parse("2026-10-08 10:00")
+      20.times { |index| mixpanel_visit(at: at, pages: [{path: "/post/old", seconds: index < 4 ? 50 : 0}], source: "search") }
+      10.times { |index| mixpanel_visit(at: at, pages: [{path: "/post/tip", seconds: index < 9 ? 10 : 0}], source: "search") }
+      3.times { mixpanel_visit(at: at, pages: [{path: "/post/old", seconds: 60}], source: "direct") }
+    end
+
+    it "puts Mixpanel's search visits beside the entry's search clicks" do
+      old = content.search_readers.find { |row| row.item.path == "/post/old" }
+
+      expect(old).to have_attributes(
+        sessions: 20,
+        engagement_rate: 0.2,
+        engagement_seconds_per_session: 10.0,
+        below_site: true
+      )
+      expect(old.item.clicks).to eq(24)
+    end
+
+    it "picks out entries clicked from search whose readers engage less than the site's search readers" do
+      expect(content.site_search_engagement_rate).to eq(13 / 30.0)
+      expect(content.search_leaks.map { |row| row.item.path }).to eq(["/post/old"])
+    end
+  end
+
   describe "most viewed" do
     it "ranks every entry by views, quiet ones last" do
       expect(content.most_viewed.map { |item| [item.path, item.views] })
@@ -218,6 +261,30 @@ RSpec.describe ContentStats do
 
     it "can be limited" do
       expect(content.most_viewed(limit: 1).map(&:path)).to eq(["/post/old"])
+    end
+  end
+
+  describe "reading" do
+    before do
+      at = Time.zone.parse("2026-10-08 10:00")
+      30.times do |index|
+        mixpanel_visit(at: at, device_id: "old-#{index % 15}",
+          pages: [{path: "/post/old", seconds: 100, scroll: index < 21 ? 95 : 50, heading: "grid-areas"}])
+      end
+      20.times { |index| mixpanel_visit(at: at, pages: [{path: "/post/new", seconds: 20, scroll: index < 5 ? 100 : 10}]) }
+      5.times { mixpanel_visit(at: at, pages: [{path: "/post/tip", seconds: 10}]) }
+    end
+
+    it "gives each well-read entry's engaged time per reader and read-through, most read first" do
+      expect(content.reading.map { |row| [row.item.path, row.views, row.engagement_seconds_per_reader, row.read_through] })
+        .to eq([["/post/old", 30, 200.0, 0.7], ["/post/new", 20, 20.0, 0.25]])
+      expect(content.reading.first.stop).to eq("grid-areas")
+    end
+
+    it "measures them against the whole site" do
+      expect(content.site_engagement_seconds_per_reader).to eq(3450 / 40.0)
+      expect(content.site_read_through).to eq(26 / 55.0)
+      expect(content.scrolls?).to be(true)
     end
   end
 end

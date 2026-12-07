@@ -82,6 +82,7 @@ module Google
         @organic_daily = (@period.from..@period.to).zip(Summary.new(@period).daily(:impressions)).to_h
         @top_pages = top_pages if @breakdown == "pages"
         @search_impressions = search_impressions if @covered && SEARCH_BREAKDOWNS.include?(@breakdown)
+        @assistants = Mixpanel::AiAssistants.new(@period)
       end
 
       def create

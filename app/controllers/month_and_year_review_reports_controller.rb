@@ -16,7 +16,8 @@ class MonthAndYearReviewReportsController < ApplicationController
     @compare_params = params.permit(:compare, :vs_from, :vs_to).to_h.symbolize_keys.compact_blank
     @period = @span.period(@compare_params)
     stats = BlogStats.new(@period)
-    @review = MonthAndYearReview.new(stats, search: Google::SearchConsole::Summary.new(@period), ai: Google::SearchConsole::GenerativeAiSummary.new(@period))
+    @review = MonthAndYearReview.new(stats, search: Google::SearchConsole::Summary.new(@period), mixpanel: Mixpanel::Summary.new(@period),
+      ai: Google::SearchConsole::GenerativeAiSummary.new(@period))
 
     respond_to do |format|
       format.html

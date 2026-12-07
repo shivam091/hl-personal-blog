@@ -63,9 +63,13 @@ RSpec.describe TopicGaps do
     expect(gaps.map { |gap| [gap.query, gap.impressions] }).to eq([["rust lifetimes", 40]])
   end
 
-  it "exports gaps as CSV" do
+  it "exports gaps and empty site searches as CSV" do
+    searches = Array.new(7) { {name: "search_no_results", path: "/search", props: {"search_term" => "webgl"}} } +
+      Array.new(3) { {name: "view_search_results", path: "/search", props: {"search_term" => "webgl", "results_count" => 2}} }
+    mixpanel_visit(at: Time.zone.parse("2026-10-05 10:00"), pages: ["/search"], events: searches)
     gaps = described_class.new(period, min_impressions: 100)
 
     expect(CSV.parse(gaps.to_csv).drop(1).map { |row| row.first(2) }).to eq([["css", "css grid"], ["rust", "rust lifetimes"], ["rust", "rust borrow checker"]])
+    expect(CSV.parse(gaps.to_csv("site-search"))).to eq([["Search term", "Searches finding nothing", "Searches", "Sessions"], ["webgl", "7", "10", "1"]])
   end
 end

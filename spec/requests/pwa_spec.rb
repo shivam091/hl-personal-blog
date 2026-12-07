@@ -7,7 +7,7 @@ RSpec.describe "Progressive web app", :signed_out, type: :request do
     get pwa_manifest_path(format: :json)
 
     shortcuts = response.parsed_body.fetch("shortcuts")
-    expect(shortcuts.pluck("name")).to eq(["Search insights", "Content report", "Countries"])
+    expect(shortcuts.pluck("name")).to eq(["Search insights", "Mixpanel", "Content report", "Countries"])
     shortcuts.each { |shortcut| expect(Rails.application.routes.recognize_path(shortcut["url"])).to be_present }
   end
 

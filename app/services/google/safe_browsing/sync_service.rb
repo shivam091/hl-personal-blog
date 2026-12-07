@@ -37,7 +37,7 @@ module Google
       private
 
       def links
-        LinkCheck.distinct(:url).sort
+        Mixpanel::OutboundLinks.urls
       end
 
       def threats(batch)

@@ -99,11 +99,12 @@ module NavigationHelper
     path = public_send(:"#{entry[:route]}_path")
 
     # The root path is a prefix of everything, so it only matches exactly; others
-    # match by whole segments, so /reports/content isn't current on /reports/content-decay.
+    # match by whole segments, so /reports/content isn't current on /reports/content-decay,
+    # and give way to a longer one that matches, as a section's overview at its own root does.
     current = if path == root_path
       request.path == root_path
     else
-      request.path == path || request.path.start_with?("#{path}/")
+      within?(path) && nav_paths.none? { |other| other.length > path.length && within?(other) }
     end
 
     NavLink.new(
@@ -113,5 +114,13 @@ module NavigationHelper
       path: path,
       current: current
     )
+  end
+
+  def within?(path)
+    request.path == path || request.path.start_with?("#{path}/")
+  end
+
+  def nav_paths
+    @nav_paths ||= NavigationHelper.flat_entries(navigation_entries).map { |entry| public_send(:"#{entry[:route]}_path") }
   end
 end

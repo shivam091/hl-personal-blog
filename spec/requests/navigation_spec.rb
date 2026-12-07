@@ -25,6 +25,9 @@ RSpec.describe "Navigation", type: :request do
       expect(crumbs).to eq(%w[Dashboard Reports Content])
       expect(current).to eq("Content")
 
+      get mixpanel_sessions_path
+      expect(crumbs).to eq(["Dashboard", "Mixpanel", "Sessions"])
+
       get root_path
       expect(crumbs).to be_empty
     end
@@ -48,11 +51,9 @@ RSpec.describe "Navigation", type: :request do
     end
 
     it "ends on a record's own name, whichever name its section has in the title" do
-      log = RequestLog.create!(uri: "https://admin.example.com/post/a", request_method: "GET", status: 200)
+      get mixpanel_event_path("page_viewed")
 
-      get request_log_path(log)
-
-      expect(crumbs).to eq(["Dashboard", "Monitoring", "Request logs", "GET /post/a"])
+      expect(crumbs).to eq(["Dashboard", "Mixpanel", "Events", "page_viewed"])
     end
 
     it "links back to the list from a record's own page, ending on the record" do

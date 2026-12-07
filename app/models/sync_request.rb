@@ -34,6 +34,10 @@ class SyncRequest
         Google::SearchConsole::SyncJob.perform_later(only: ["url_inspections"],
           limit: request.limit || Google::SearchConsole::UrlInspectionSyncService::DEFAULT_LIMIT, request_id: request.id.to_s)
       }),
+    Kind.new(key: "mixpanel", section: "Mixpanel events & sessions", source: "Mixpanel", page: :mixpanel_overview_path,
+      enqueue: ->(request) { Mixpanel::SyncJob.perform_later(request.days, request.to_date.iso8601, request_id: request.id.to_s) }),
+    Kind.new(key: "mixpanel_annotations", section: "Mixpanel annotations", source: "Mixpanel", page: :mixpanel_overview_path,
+      enqueue: ->(request) { Mixpanel::AnnotationJob.perform_later(request_id: request.id.to_s) }),
     Kind.new(key: "recaptcha_metrics", section: "reCAPTCHA scores", source: "reCAPTCHA", page: :google_recaptcha_scores_path,
       enqueue: ->(request) { Google::Recaptcha::MetricsSyncJob.perform_later(request_id: request.id.to_s) }),
     Kind.new(

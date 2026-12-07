@@ -43,7 +43,10 @@ class PageViewsController < ApplicationController
     @granularity = ChartGranularity.new(params, period: @period)
     @page_like = PageLike.where(_id: @page_view.slug).first
     @search = Google::SearchConsole::Summary.new(@period)
+    @mixpanel = Mixpanel::Summary.new(@period)
+    @mixpanel_page = MixpanelPage.new(@page_view.slug, @period)
     @ai = Google::SearchConsole::GenerativeAiSummary.new(@period)
+    @assistants = Mixpanel::AiAssistants.new(@period)
     # Stored as full URLs, so they're matched on the path whatever the host.
     same_path = /\Ahttps?:\/\/[^\/]+#{Regexp.escape(@page_view.slug == "/" ? "" : @page_view.slug)}\/?\z/
     @feed_entry = FeedEntry.where(_id: same_path).first

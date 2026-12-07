@@ -77,3 +77,28 @@
                       - if gaps.compared? && gap.position
                         %span{class: "block text-xs"}= position_change(gap.position, earlier&.position)
     = csv_footer(list_url(@period, @filtering, format: :csv, export: "queries"), "Every query as CSV")
+
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "site-search-gaps", title: "Site searches that found nothing", icon: "text-search"} do
+    %p{class: lead_note_class}
+      What readers typed into the blog's own search with no result, most searched first, from Mixpanel#{" in #{country_label(gaps.country)}" if gaps.country},
+      with how many visits searched for it.
+    - terms = gaps.not_found_terms
+    - earlier_terms = gaps.previous_terms
+    - if terms.empty?
+      %p{class: empty_note_class} No search came up empty in #{@period}.
+    - else
+      = report_table([report_th("Search term"), report_th("Found nothing", :right), report_th("Searches", :right),
+        report_th("Sessions", :right, title: "Visits that searched for it")]) do
+        - terms.each do |term|
+          %tr{class: table_row_class}
+            %td{class: "#{title_cell_class} font-medium"}= term.term
+            - earlier = earlier_terms&.[](term.term)
+            %td{class: cell_class}
+              = number_with_delimiter(term.not_found)
+              = row_change(term.not_found, earlier&.not_found, CompareHelper::LESS_IS_BETTER) if earlier_terms
+            %td{class: cell_class}
+              = number_with_delimiter(term.searches)
+              = row_change(term.searches, earlier&.searches, more) if earlier_terms
+            %td{class: cell_class}= number_with_delimiter(term.sessions)
+    = csv_footer(list_url(@period, @filtering, format: :csv, export: "site-search"), "Every term as CSV")

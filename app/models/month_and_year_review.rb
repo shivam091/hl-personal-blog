@@ -40,11 +40,12 @@ class MonthAndYearReview
     end
   end
 
-  attr_reader :stats, :search, :ai
+  attr_reader :stats, :search, :mixpanel, :ai
 
-  def initialize(stats, search:, ai: Google::SearchConsole::GenerativeAiSummary.new(stats.period))
+  def initialize(stats, search:, mixpanel:, ai: Google::SearchConsole::GenerativeAiSummary.new(stats.period))
     @stats = stats
     @search = search
+    @mixpanel = mixpanel
     @ai = ai
   end
 
@@ -74,7 +75,13 @@ class MonthAndYearReview
         current: (search.totals.impressions if search.any?), previous: search_before&.impressions),
       Figure.new(label: "AI impressions", icon: "sparkles",
         hint: "Times the blog appeared in an AI Overview or AI Mode answer, from uploads of Search Console's Generative AI report (#{ai.search_type || "none yet"}).",
-        current: ai.total, previous: ai.previous_total)
+        current: ai.total, previous: ai.previous_total),
+      Figure.new(label: "Mixpanel visitors", icon: "user", hint: "Browsers Mixpanel saw in the span, each counted once; readers who block it aren't counted.",
+        current: (mixpanel.sessions.active_users if mixpanel.any?),
+        previous: (mixpanel.sessions(previous).active_users if mixpanel_before?)),
+      Figure.new(label: "Mixpanel sessions", icon: "activity", hint: "Visits Mixpanel recorded, bots left out; readers who block it aren't counted.",
+        current: (mixpanel.sessions.sessions if mixpanel.any?),
+        previous: (mixpanel.sessions(previous).sessions if mixpanel_before?))
     ]
   end
 
@@ -124,6 +131,10 @@ class MonthAndYearReview
   end
 
   private
+
+  def mixpanel_before?
+    mixpanel.any? && mixpanel.previous?
+  end
 
   def published(within = period)
     FeedEntry.where(published_at: within.from.in_time_zone.beginning_of_day..within.to.in_time_zone.end_of_day)

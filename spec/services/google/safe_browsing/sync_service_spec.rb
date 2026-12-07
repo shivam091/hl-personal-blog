@@ -6,6 +6,10 @@ RSpec.describe Google::SafeBrowsing::SyncService do
   let(:url) { "https://safebrowsing.googleapis.com/v4/threatMatches:find" }
   let(:requests) { [] }
 
+  def clicked(link, name: "contact_link_clicked", key: "destination")
+    mixpanel_visit(at: Time.zone.parse("2026-10-10 10:00"), pages: ["/post"], events: [{name: name, path: "/post", props: {key => link}}])
+  end
+
   def stub_matches(*matches)
     google_stubs.post(url) do |env|
       requests << JSON.parse(env.body)
@@ -18,14 +22,19 @@ RSpec.describe Google::SafeBrowsing::SyncService do
   end
 
   before do
-    Google::SafeBrowsing::LinkCheck.create!(url: "https://github.com/x")
-    Google::SafeBrowsing::LinkCheck.create!(url: "http://bad.example/")
+    clicked("https://github.com/x")
+    clicked("http://bad.example/", name: "share", key: "destination")
+    clicked("http://bad.example/")
+    # On the blog, or not a web address, so not a link out.
+    clicked("/post/other")
+    clicked("https://harshal-ladhe.in/post/other")
+    clicked("github.com")
   end
 
-  it "checks every stored link, marking the ones Google lists as unsafe" do
+  it "checks every clicked link, marking the ones Google lists as unsafe" do
     stub_matches(["http://bad.example/", "SOCIAL_ENGINEERING"], ["http://bad.example/", "MALWARE"])
 
-    expect(sync.summary).to eq("0 created, 1 updated, 1 unchanged, 0 failed")
+    expect(sync.summary).to eq("2 created, 0 updated, 0 unchanged, 0 failed")
     expect(requests.first.dig("threatInfo", "threatEntries")).to eq([
       {"url" => "http://bad.example/"},
       {"url" => "https://github.com/x"}
@@ -41,8 +50,17 @@ RSpec.describe Google::SafeBrowsing::SyncService do
 
   it "keeps when a link was first flagged, and clears it once Google drops the link" do
     first = 3.days.ago.change(usec: 0)
-    Google::SafeBrowsing::LinkCheck.find_by(url: "http://bad.example/").update!(threat_types: ["MALWARE"], flagged_at: first)
-    Google::SafeBrowsing::LinkCheck.find_by(url: "https://github.com/x").update!(threat_types: ["MALWARE"], flagged_at: first)
+
+    Google::SafeBrowsing::LinkCheck.create!(
+      url: "http://bad.example/",
+      threat_types: ["MALWARE"],
+      flagged_at: first
+    )
+    Google::SafeBrowsing::LinkCheck.create!(
+      url: "https://github.com/x",
+      threat_types: ["MALWARE"],
+      flagged_at: first
+    )
 
     stub_matches(["http://bad.example/", "MALWARE"])
 

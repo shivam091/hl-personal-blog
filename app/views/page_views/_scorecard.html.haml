@@ -9,6 +9,8 @@
 - counts = ->(by_day, within) { within.map { |date| by_day[date.iso8601].to_i } }
 - search_totals = search.page_totals(slug)
 - search_before = search.page_totals(slug, previous) if search.previous_synced?
+- figures = mixpanel_page.current
+- figures_before = mixpanel_page.previous
 - rows_class = "flex justify-between gap-3 px-4 py-2 text-sm"
 - change = ->(current, before, metric = DashboardHelper::HIGHER_IS_BETTER) { tag.span(metric_change(current, before, metric), class: "ml-2 text-xs", title: "Compared with #{previous}") if comparing? }
 
@@ -47,6 +49,63 @@
             %span{class: "text-slate-500", title: "From the latest upload of Search Console's Generative AI report (#{ai.search_type})"}
               AI impressions, #{l(ai.covered.begin)} – #{l(ai.covered.end)}
             %span{class: "font-medium tabular-nums"}= number_with_delimiter(ai.pages.fetch(slug, 0))
+    = render layout: "shared/card", locals: {id: "page-mixpanel", title: "Mixpanel", icon: "bar-chart"} do
+      - if !mixpanel_page.any?
+        %p{class: empty_note_class} No Mixpanel figures yet.
+      - else
+        %ul{class: "divide-y divide-slate-100"}
+          %li{class: rows_class}
+            %span{class: "text-slate-500", title: "Times the page was opened in a visit, bots left out"} Views
+            %span{class: "font-medium tabular-nums"}
+              = number_with_delimiter(figures.views)
+              = change.(figures.views, figures_before&.views)
+          %li{class: rows_class}
+            %span{class: "text-slate-500", title: "Browsers that opened the page, each counted once"} Visitors
+            %span{class: "font-medium tabular-nums"}
+              = number_with_delimiter(figures.visitors)
+              = change.(figures.visitors, figures_before&.visitors)
+          %li{class: rows_class}
+            %span{class: "text-slate-500"} Sessions
+            %span{class: "font-medium tabular-nums"}
+              = number_with_delimiter(figures.sessions)
+              = change.(figures.sessions, figures_before&.sessions)
+          %li{class: rows_class}
+            %span{class: "text-slate-500", title: "Time spent reading, over the views that were read at all"} Reading time per view
+            %span{class: "font-medium tabular-nums"}
+              = metric_value(figures.seconds_per_view, :duration)
+              = change.(figures.seconds_per_view, figures_before&.seconds_per_view, CompareHelper::Measure.new(false, :duration)) if figures.seconds_per_view
+          %li{class: rows_class}
+            %span{class: "text-slate-500", title: "How far down the page readers scrolled, on average"} Mean scroll
+            %span{class: "font-medium tabular-nums"}= figures.mean_scroll ? number_to_percentage(figures.mean_scroll, precision: 0) : "—"
+          %li{class: rows_class}
+            %span{class: "text-slate-500", title: "Views scrolled #{Mixpanel::Report::READ_THROUGH_PERCENT}% or more of the way down, of those read at all"} Read through
+            %span{class: "font-medium tabular-nums"}
+              = metric_value(figures.read_through_rate, :percent)
+              = change.(figures.read_through_rate, figures_before&.read_through_rate, CompareHelper::HIGHER_RATE_IS_BETTER) if figures.read_through_rate
+          - if figures.stop_heading
+            %li{class: rows_class, id: "page-stop-heading"}
+              %span{class: "shrink-0 text-slate-500", title: "The heading most often last on screen when a reader left before reading through"} Where readers stop
+              %span{class: "min-w-0 truncate text-right font-medium", title: "#{figures.stop_heading} (#{pluralize(figures.stops, "view")})"}= figures.stop_heading
+          %li{class: rows_class}
+            %span{class: "text-slate-500", title: "Sessions that read this page and reached a goal, such as a like, a subscription or a message"} Goal sessions
+            %span{class: "font-medium tabular-nums"}
+              = link_to number_with_delimiter(figures.goal_sessions), mixpanel_sessions_path(page: mixpanel_page.path, converted: "1", **period.query),
+                class: "hover:underline"
+              = change.(figures.goal_sessions, figures_before&.goal_sessions)
+          -# Sessions that began here, since an assistant links to the page it
+          -# quotes and a visit read on from it isn't its doing.
+          - if local_assigns[:assistants]
+            - assistant_visits = assistants.pages.fetch(mixpanel_page.path, 0)
+            %li{class: rows_class, id: "page-ai-assistant-visits"}
+              %span{class: "text-slate-500", title: "Visits that began on this page from ChatGPT, Perplexity, Gemini, Copilot, Claude and other AI assistants"} Visits from AI assistants
+              %span{class: "font-medium tabular-nums"}
+                = number_with_delimiter(assistant_visits)
+                = change.(assistant_visits, (assistants.pages(previous).fetch(mixpanel_page.path, 0) if mixpanel.previous?))
+      %p{class: "flex justify-end border-t border-slate-200 px-4 py-2 text-xs"}
+        = link_to mixpanel_sessions_path(page: mixpanel_page.path, **period.query),
+          class: "inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-900 hover:underline" do
+          Sessions on this page
+          = icon("chevron-right", size: 14)
     = render layout: "shared/card", locals: {id: "page-status", title: "Feed and index", icon: "search-check"} do
       %ul{class: "divide-y divide-slate-100"}
         %li{class: rows_class}

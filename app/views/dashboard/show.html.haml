@@ -22,6 +22,7 @@
 
 %div{class: "mb-6"}
   = render "dashboard/search", search: @search, published: @published, ai: @ai, country: @stats.country, granularity: @granularity
+  = render "dashboard/mixpanel", mixpanel: @mixpanel, granularity: @granularity
 
 %div{class: split_grid_class}
   = render "dashboard/top_pages", stats: @stats

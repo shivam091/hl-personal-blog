@@ -22,6 +22,11 @@ json.shortcuts [
     url: search_insight_report_path
   },
   {
+    name: "Mixpanel",
+    description: "How readers find and read the blog",
+    url: mixpanel_overview_path
+  },
+  {
     name: "Content report",
     description: "How each post is doing",
     url: content_report_path

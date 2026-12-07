@@ -212,7 +212,23 @@ RSpec.describe "Page views", type: :request do
       expect(response.body).not_to include("Not dated for this page yet")
     end
 
-    it "scores the page with its search, feed and index status over the period" do
+    it "counts the visits AI assistants sent to the page, compared with the period before" do
+      travel_to(Time.zone.parse("2026-10-12 12:00")) do
+        PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a")
+        day = Date.new(2026, 10, 10)
+        store_mixpanel(
+          Date.new(2026, 9, 1) => [mixpanel_view(Date.new(2026, 9, 1), "/post/a")],
+          day => [*Array.new(4) { mixpanel_view(day, "/post/a", "$referring_domain" => "www.perplexity.ai") },
+            *Array.new(9) { mixpanel_view(day, "/post/b", "$referring_domain" => "chatgpt.com") }]
+        )
+
+        get page_view_path("/post/a", compare: "previous")
+
+        expect(Nokogiri::HTML5(response.body).at_css("#page-ai-assistant-visits").text.squish).to eq("Visits from AI assistants 4 No earlier data")
+      end
+    end
+
+    it "scores the page with its search, Mixpanel, feed and index status over the period" do
       travel_to(Time.zone.parse("2026-10-12 12:00")) do
         PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a",
           "countriesByDay" => {"2026-10-10" => {"IN" => 3}})
@@ -221,12 +237,28 @@ RSpec.describe "Page views", type: :request do
         CrawledPage.create!(url: "https://blog.example.com/post/a/", last_modified_at: Time.zone.parse("2026-09-02"), indexed: true)
         Google::SearchConsole::Stat.create!(search_type: "web", date: Date.new(2026, 10, 10), page: "https://blog.example.com/post/a",
           page_path: "/post/a", query: "a query", clicks: 2, impressions: 20, position: 3.0)
+        day = Date.new(2026, 10, 10)
+        leave = ->(session, seconds, scroll, heading) do
+          mixpanel_event("page_leave", time: Time.zone.parse("2026-10-10 12:10"), path: "/post/a", session_id: session, "$device_id" => session,
+            "distinct_id" => "$device:#{session}", engaged_seconds: seconds, max_scroll_percent: scroll, last_heading: heading)
+        end
+        store_mixpanel(day => [
+          mixpanel_view(day, "/post/a", session: "s-1", device: "reader"), leave.("s-1", 120, 100, "Wrap-up"),
+          mixpanel_view(day, "/post/a", session: "s-2", device: "skimmer"), leave.("s-2", 20, 40, "Setting up"),
+          mixpanel_view(day, "/post/a", session: "s-3", device: "skimmer"), leave.("s-3", 10, 20, "Setting up"),
+          mixpanel_view(day, "/post/b", session: "s-4", device: "elsewhere")
+        ])
 
-        get page_view_path("/post/a")
+        get page_view_path("/post/a", compare: "off")
 
         page = Nokogiri::HTML5(response.body)
         expect(page.at_css("#page-queries ~ div table tbody td").text).to eq("a query")
-        expect(page.at_css("#page-analytics")).to be_nil
+        card = page.at_css("section[aria-labelledby=page-mixpanel]")
+        rows = card.css("li").to_h { |li| li.css("span").first(2).map { |span| span.text.squish } }
+        expect(rows).to include("Views" => "3", "Visitors" => "2", "Sessions" => "3", "Reading time per view" => "50s",
+          "Mean scroll" => "53%", "Read through" => "33.3%", "Where readers stop" => "Setting up", "Goal sessions" => "0")
+        expect(card.css("a").find { it.text.squish == "Sessions on this page" }["href"]).to eq(mixpanel_sessions_path(page: "/post/a", compare: "off"))
+        expect(card.text).not_to include("GA", "Google Analytics")
         expect(page.at_css("#page-status ~ ul").text.squish).to include("Tutorial: A post", "In the sitemap Yes", "Indexed Yes")
       end
     end

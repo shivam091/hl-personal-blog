@@ -6,6 +6,6 @@ Its first <%= @report.age %> days, <%= l(@report.days.first) %> to <%= l(@report
 - <%= measure.label %>: <%= number_with_delimiter(measure.value) %><%= " (so far)" unless measure.settled %>, typical <%= measure.typical ? number_with_delimiter(measure.typical) : "unknown" %>
 <% end %>
 
-Typical is the median of earlier entries over their own first <%= @report.age %> days. Google fills in recent days late, so a figure marked so far may still grow.
+Typical is the median of earlier entries over their own first <%= @report.age %> days. Search Console fills in recent days late and Mixpanel is synced overnight, so a figure marked so far may still grow.
 
 Open in the admin: <%= page_view_url(@report.path.chomp("/").presence || "/") %>

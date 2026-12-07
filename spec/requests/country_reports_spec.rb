@@ -51,12 +51,17 @@ RSpec.describe "Country report", type: :request do
     expect(csv.map { |row| [row["Country"], row["AI impressions 2026-09-01 to 2026-09-30"]] }).to eq([%w[IN 9], %w[DE 0], %w[US 0]])
   end
 
-  it "sets each country's search clicks against the period before, and leaves them out with the comparison off" do
+  it "sets each country's search clicks and Mixpanel views against the period before, and leaves them out with the comparison off" do
     PageView.collection.update_one({"_id" => "/post/a"}, {"$set" => {"countriesByDay.2026-09-01" => {"IN" => 20}}})
     Google::SearchConsole::Stat.create!(search_type: "web", page: "https://example.com/post/a", page_path: "/post/a", date: Date.new(2026, 8, 1))
     [[Date.new(2026, 10, 10), 10], [Date.new(2026, 9, 1), 5]].each do |date, clicks|
       Google::SearchConsole::CountryStat.create!(search_type: "web", date: date, country: "IN", clicks: clicks, impressions: 20)
     end
+    store_mixpanel(
+      Date.new(2026, 8, 1) => [mixpanel_view(Date.new(2026, 8, 1), "/post/a")],
+      Date.new(2026, 9, 1) => Array.new(10) { mixpanel_view(Date.new(2026, 9, 1), "/post/a") },
+      Date.new(2026, 10, 10) => Array.new(20) { mixpanel_view(Date.new(2026, 10, 10), "/post/a") } + [mixpanel_view(Date.new(2026, 10, 10), "/post/a", country: "DE")]
+    )
 
     get country_report_path
 
@@ -64,6 +69,10 @@ RSpec.describe "Country report", type: :request do
     headings = page.css("#country-table thead th").map { |th| th.text.squish }
     cells = page.css("#country-table tbody tr:first-child td").map { |td| td.text.squish }
     expect(cells[headings.index("Search clicks")]).to include("10", "+100%")
+    expect(cells[headings.index("Mixpanel views")]).to include("20", "+100%")
+    tip = ->(title) { JSON.parse(page.css("section[aria-labelledby=country-map] svg path[data-tip]").map { |path| path["data-tip"] }.find { |data| data.include?(title) })["rows"].map { |row| [row["name"], row["value"]] } }
+    expect(tip.("Germany")).to include(["Mixpanel views", "1"])
+    expect(tip.("Brazil")).to include(["Mixpanel views", "0"])
 
     get country_report_path(compare: "off")
 
@@ -97,7 +106,7 @@ RSpec.describe "Country report", type: :request do
     expect(response.media_type).to eq("text/csv")
     rows = CSV.parse(response.body)
     expect(rows.first).to eq(BlogStats::FUNNEL_CSV_HEADERS)
-    expect(rows.second).to eq(["IN", "200 (new)", "4 (new)", "0.02", "0 (–)", "0.0", "0 (–)", nil, nil, nil])
+    expect(rows.second).to eq(["IN", "200 (new)", "4 (new)", "0.02", "0 (–)", "0.0", "0 (–)", nil, nil, nil, nil])
     expect(ExportRequest.count).to eq(1)
   end
 
@@ -120,6 +129,7 @@ RSpec.describe "Country report", type: :request do
 
     headings = Nokogiri::HTML5(response.body).css("#country-table thead th").map { |th| th.text.strip }
     expect(headings).to include("Search clicks")
+    expect(headings).not_to include("Mixpanel views")
     expect(Nokogiri::HTML5(response.body).at_css("#country-table tbody tr").css("td")[7].text.squish).to eq("9")
   end
 

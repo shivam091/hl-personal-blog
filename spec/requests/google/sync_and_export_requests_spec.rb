@@ -4,13 +4,13 @@ require "rails_helper"
 
 RSpec.describe "Google sync and export requests", type: :request do
   it "lists a ranged sync with its days, and a batch with its size" do
-    SyncRequest.create!(kind: "search_console_performance", trigger: "rake", status: "succeeded", from_date: Date.new(2026, 10, 1), to_date: Date.new(2026, 10, 7))
+    SyncRequest.create!(kind: "mixpanel", trigger: "rake", status: "succeeded", from_date: Date.new(2026, 10, 1), to_date: Date.new(2026, 10, 7))
     SyncRequest.create!(kind: "url_inspections", limit: 100)
 
     get sync_requests_path
 
     rows = Nokogiri::HTML5(response.body).css("tbody tr").map { it.text.squish }
-    expect(rows.find { it.include?("Search performance") }).to include("Search Console", "1 Oct, 2026 – 7 Oct, 2026 (7 days)")
+    expect(rows.find { it.include?("Mixpanel events & sessions") }).to include("Mixpanel", "1 Oct, 2026 – 7 Oct, 2026 (7 days)")
     expect(rows.find { it.include?("URL inspection") }).to include("Next 100 pages")
   end
 
