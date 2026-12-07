@@ -1,0 +1,41 @@
+- metrics = local_assigns.fetch(:metrics) { google_search_metrics }.index_by(&:field)
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "top-queries", title: "Top queries", icon: "search"} do
+    - rows = search.top_queries(limit: 15)
+    - if rows.empty?
+      %p{class: empty_note_class} No queries in this period.
+    - else
+      %div{class: "overflow-x-auto"}
+        %table{class: table_class}
+          %thead{class: table_head_class}
+            %tr
+              = report_th "Query"
+              = report_th "Clicks", :right
+              = report_th "Impressions", :right
+              = report_th "CTR", :right
+              = report_th "Position", :right
+              - if @period.compare?
+                %th{scope: "col", class: "#{th_class} text-right", title: "Change in average position from #{compared}"}<
+                  Change
+          %tbody
+            - rows.each do |row|
+              %tr{class: "border-t border-slate-100"}
+                %td{class: name_cell_class}= row[:query]
+                - before = search.previous_queries[row[:query]] if search.compared?
+                %td{class: "#{cell_class} whitespace-nowrap"}
+                  = number_with_delimiter(row.clicks)
+                  - if search.compared?
+                    %div= row_change(row.clicks, before&.clicks, metrics.fetch(:clicks))
+                %td{class: "#{cell_class} whitespace-nowrap"}
+                  = number_with_delimiter(row.impressions)
+                  - if search.compared?
+                    %div= row_change(row.impressions, before&.impressions, metrics.fetch(:impressions))
+                %td{class: cell_class}= metric_value(row.ctr, :percent)
+                %td{class: cell_class}= metric_value(row.position, :position)
+                - if @period.compare?
+                  %td{class: "px-3 py-1.5 text-right"}<
+                    - if search.compared?
+                      = position_change(row.position, search.previous_positions[row[:query]])
+                    - else
+                      = tag.span("—", class: "text-slate-400")
+    = csv_footer(list_url(@period, @filtering, format: :csv, export: "queries"), "All queries as CSV")

@@ -191,6 +191,31 @@ its status, URL count and when it was last crawled.
   (or `bin/rails bing:submit_sitemap`) adds the blog's sitemap. Bing reads a
   submitted sitemap again by itself, so it needs submitting only once.
 
+### Bing insights
+
+**Reports → Bing insights** reads Bing's figures the way Search insights
+reads Google's, with the same cards: top and trending pages and queries,
+clicks by day of the week, branded and non-branded searches, why people
+searched, quick wins, pages to retitle, CTR by position, new and lost
+queries, and queries by position. Bing splits nothing by country, so the
+period is the only filter. Clicks and impressions are the site's daily
+totals; everything about queries and pages, position included, comes from
+Bing's weekly reports, so a period shorter than a week can hold none.
+
+It adds what only Bing's figures, set beside the blog's others, can say:
+
+- **Bing and Google:** Bing's share of the clicks both engines sent, and
+  each page and query on both, with the queries one engine ranks 3+ places
+  higher (10+ impressions on each).
+- **Bing clicks and visits from Bing:** Bing's clicks against the Mixpanel
+  visits it read as coming from Bing search, day by day and page by page.
+- **AI answers and search:** citations from the AI Performance uploads
+  beside Bing clicks and Copilot visits; the cited pages with Bing's clicks
+  over the same days; and the grounding queries with where Bing search
+  ranks the blog for them.
+- **Since Bing last crawled** and **Changed since Bing's last visit,** from
+  URL inspection, with a button that sends the changed pages to IndexNow.
+
 ## Feed entries
 
 `/feed-entries` lists everything the blog's Atom feed publishes

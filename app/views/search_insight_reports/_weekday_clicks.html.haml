@@ -1,0 +1,39 @@
+- metrics = local_assigns.fetch(:metrics) { google_search_metrics }.index_by(&:field)
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "weekday-clicks", title: "Clicks by day of the week", icon: "calendar"} do
+    - weeks = search.weekday_clicks
+    - weeks_before = search.weekday_clicks(@period.previous).values if search.compared?
+    - max = weeks.values.flatten.compact.max.to_i
+    %p{class: lead_note_class}
+      Each week's clicks a day at a time, darker for more. Blank days are outside the period or not synced.
+    = chart_tooltip(label: "#{noun} clicks by day of the week, week by week", class: "px-4 py-3") do
+      %div{class: "overflow-x-auto"}
+        %table{class: heat_table_class}
+          %thead{class: "text-slate-500"}
+            %tr
+              -# w-px keeps the labels tight so the spare width goes to the weeks.
+              %th{scope: "col", class: "w-px pr-2 text-left font-medium"}
+                %span{class: "sr-only"} Day
+              - weeks.each_key do |start|
+                %th{scope: "col", class: "px-0.5 pb-1 text-center font-medium whitespace-nowrap", title: "Week of #{l(start)}"}<
+                  = "Week of #{l(start, format: "%-d %b")}"
+              %th{scope: "col", class: "w-px pl-2 pb-1 text-right font-medium", title: "Average clicks on this day of the week"}<
+                Avg
+          %tbody
+            - Date::ABBR_DAYNAMES.each_with_index do |day, index|
+              - known = weeks.values.filter_map { |days| days[index] }
+              %tr
+                %th{scope: "row", class: "pr-2 text-left font-medium text-slate-500"}= day
+                - weeks.each do |start, days|
+                  - value = days[index]
+                  %td{class: "p-0.5"}
+                    - if value.nil?
+                      %div{class: "h-6 min-w-8 rounded bg-slate-50"}
+                    - else
+                      = heat_cell(compact_number(value), value, max, class: "min-w-8",
+                        tip: chart_tip(l(start + index, format: "%a, %-d %b, %Y"), [{value: number_with_delimiter(value), name: "Clicks"}]))
+                - average = known.sum.to_f / known.size if known.any?
+                - known_before = weeks_before&.filter_map { |days| days[index] }
+                %td{class: "pl-2 text-right tabular-nums text-slate-600 whitespace-nowrap"}<
+                  = safe_join([(number_with_precision(average, precision: 1) if average) || "—",
+                    (row_change(average, known_before.sum.to_f / known_before.size, metrics.fetch(:clicks), stacked: false) if average && known_before&.any?)].compact, " ")
