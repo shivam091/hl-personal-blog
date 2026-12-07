@@ -32,6 +32,28 @@ RSpec.describe "Navigation", type: :request do
       expect(crumbs).to be_empty
     end
 
+    # Mixpanel is one link whose path prefixes its quota and usage pages, which sit under Monitoring instead.
+    it "marks only the Mixpanel link on its tabs, and only Monitoring's quota or usage on theirs" do
+      marked = -> { Nokogiri::HTML5(response.body).css("a[aria-current=page]").map { |link| link["href"] }.uniq }
+
+      get mixpanel_sessions_path
+      expect(marked.()).to include(mixpanel_overview_path)
+      expect(marked.()).not_to include(mixpanel_quota_path, mixpanel_usage_path, mixpanel_insight_report_path)
+
+      get mixpanel_quota_path
+      expect(crumbs).to eq(["Dashboard", "Monitoring", "Mixpanel", "Quota"])
+      expect(marked.()).to include(mixpanel_quota_path)
+      expect(marked.()).not_to include(mixpanel_overview_path, mixpanel_usage_path)
+
+      get mixpanel_usage_path
+      expect(crumbs).to eq(["Dashboard", "Monitoring", "Mixpanel", "Usage"])
+      expect(marked.()).not_to include(mixpanel_overview_path, mixpanel_quota_path)
+
+      get mixpanel_insight_report_path
+      expect(marked.()).to include(mixpanel_insight_report_path)
+      expect(marked.()).not_to include(mixpanel_overview_path)
+    end
+
     it "ends on a report's tab, linking back to the report, the first tab included" do
       get google_search_console_performance_breakdown_path("query-pages")
       expect(crumbs).to eq(["Dashboard", "Google", "Search Console", "Performance", "Queries + pages"])

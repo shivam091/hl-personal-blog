@@ -18,11 +18,21 @@
         %div{class: "px-4 py-3"}
           = funnel_chart(days.map { |count, visitors| [pluralize(count, "day"), visitors] }, label: "Visitors by how many of the period's days they came", unit: "visitor")
     = render layout: "shared/card", locals: {id: "new-returning", title: "New and returning", icon: "repeat"} do
-      - split = report.sessions.partition(&:returning?)
-      = report_table([report_th("Visits"), report_th("Sessions", :right), report_th("Engaged", :right), report_th("Goals", :right)]) do
-        - [["Returning", split.first], ["First visits", split.last]].each do |label, list|
+      - previous = report.previous
+      - compared = !previous.nil?
+      - returning = ->(session) { session.returning? }
+      - first_visit = ->(session) { !session.returning? }
+      - total = report.total
+      - earlier = previous&.total
+      = report_table([report_th("Visits"), report_th("Sessions", :right), report_th("Engaged", :right), report_th("Goals", :right)],
+        total: mixpanel_total_row([[number_with_delimiter(total.sessions), total.sessions, earlier&.sessions, CompareHelper::MORE_IS_BETTER],
+          [metric_value(total.engagement_rate, :percent), total.engagement_rate, earlier&.engagement_rate, CompareHelper::HIGHER_RATE_IS_BETTER],
+          [number_with_delimiter(total.goals), total.goals, earlier&.goals, CompareHelper::MORE_IS_BETTER]], compared: compared)) do
+        - [["Returning", returning], ["First visits", first_visit]].each do |label, keep|
+          - row = report.total(&keep)
+          - was = previous&.total(&keep)
           %tr{class: table_row_class}
             %td{class: name_cell_class}= label
-            %td{class: cell_class}= list.size
-            %td{class: cell_class}= metric_value((list.count(&:engaged).fdiv(list.size) if list.any?), :percent)
-            %td{class: cell_class}= list.count { |session| session.goals.any? }
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.sessions), row.sessions, was&.sessions, CompareHelper::MORE_IS_BETTER, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(metric_value(row.engagement_rate, :percent), row.engagement_rate, was&.engagement_rate, CompareHelper::HIGHER_RATE_IS_BETTER, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.goals), row.goals, was&.goals, CompareHelper::MORE_IS_BETTER, compared: compared)

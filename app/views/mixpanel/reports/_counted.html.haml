@@ -1,9 +1,21 @@
+-# Events counted by a value, as report.counted gives them. total is report.counted_total's [times, sessions] over
+-# every value, and previous the same rows (uncut) and total from report.previous, when there is one, so each figure
+-# and the total show their change. measure says whether more of these is good, as more pages not found isn't.
+- total = local_assigns[:total]
+- previous = local_assigns[:previous]
+- compared = !previous.nil?
+- before = previous ? previous[:rows].to_h { |value, count, sessions| [value, [count, sessions]] } : {}
+- earlier = previous&.dig(:total)
+- measure = local_assigns.fetch(:measure, CompareHelper::MORE_IS_BETTER)
 - if rows.empty?
   %p{class: empty_note_class}= local_assigns.fetch(:empty, "None in this period.")
 - else
-  = report_table([report_th(label), report_th("Times", :right), report_th("Sessions", :right)]) do
+  = report_table([report_th(label), report_th("Times", :right), report_th("Sessions", :right)],
+    total: (mixpanel_total_row([[number_with_delimiter(total.first), total.first, earlier&.first, measure],
+      [number_with_delimiter(total.last), total.last, earlier&.last, measure]], compared: compared) if total)) do
     - rows.each do |value, count, sessions|
+      - was = before[value]
       %tr{class: table_row_class}
         %td{class: "#{name_cell_class} break-all"}= value
-        %td{class: cell_class}= number_with_delimiter(count)
-        %td{class: cell_class}= number_with_delimiter(sessions)
+        %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was&.first, measure, compared: compared)
+        %td{class: cell_class}= mixpanel_figure(number_with_delimiter(sessions), sessions, was&.last, measure, compared: compared)

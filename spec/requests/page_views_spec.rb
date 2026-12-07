@@ -257,7 +257,7 @@ RSpec.describe "Page views", type: :request do
         rows = card.css("li").to_h { |li| li.css("span").first(2).map { |span| span.text.squish } }
         expect(rows).to include("Views" => "3", "Visitors" => "2", "Sessions" => "3", "Reading time per view" => "50s",
           "Mean scroll" => "53%", "Read through" => "33.3%", "Where readers stop" => "Setting up", "Goal sessions" => "0")
-        expect(card.css("a").find { it.text.squish == "Sessions on this page" }["href"]).to eq(mixpanel_sessions_path(page: "/post/a", compare: "off"))
+        expect(card.css("a").find { it.text.squish == "Sessions on this page" }["href"]).to eq(mixpanel_sessions_path(visited: "/post/a", compare: "off"))
         expect(card.text).not_to include("GA", "Google Analytics")
         expect(page.at_css("#page-status ~ ul").text.squish).to include("Tutorial: A post", "In the sitemap Yes", "Indexed Yes")
       end

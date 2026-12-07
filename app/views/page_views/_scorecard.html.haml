@@ -89,7 +89,7 @@
           %li{class: rows_class}
             %span{class: "text-slate-500", title: "Sessions that read this page and reached a goal, such as a like, a subscription or a message"} Goal sessions
             %span{class: "font-medium tabular-nums"}
-              = link_to number_with_delimiter(figures.goal_sessions), mixpanel_sessions_path(page: mixpanel_page.path, converted: "1", **period.query),
+              = link_to number_with_delimiter(figures.goal_sessions), mixpanel_sessions_path(visited: mixpanel_page.path, show: "converted", **period.query),
                 class: "hover:underline"
               = change.(figures.goal_sessions, figures_before&.goal_sessions)
           -# Sessions that began here, since an assistant links to the page it
@@ -102,7 +102,7 @@
                 = number_with_delimiter(assistant_visits)
                 = change.(assistant_visits, (assistants.pages(previous).fetch(mixpanel_page.path, 0) if mixpanel.previous?))
       %p{class: "flex justify-end border-t border-slate-200 px-4 py-2 text-xs"}
-        = link_to mixpanel_sessions_path(page: mixpanel_page.path, **period.query),
+        = link_to mixpanel_sessions_path(visited: mixpanel_page.path, **period.query),
           class: "inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-900 hover:underline" do
           Sessions on this page
           = icon("chevron-right", size: 14)

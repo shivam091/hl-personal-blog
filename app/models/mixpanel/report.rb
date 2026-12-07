@@ -143,6 +143,12 @@ module Mixpanel
       end
     end
 
+    # Every session's figures together, or those the block keeps, for a table's Total row: a table listing only
+    # some sessions, as campaigns list the tagged ones, totals those alone.
+    def total(&keep)
+      keep ? row("Total", sessions.select(&keep)) : totals
+    end
+
     def breakdown(field, limit: nil, &key)
       key ||= ->(session) { session[field].presence }
       rows = sessions.group_by { |session| key.(session) || "(none)" }.map { |value, group| row(value, group) }
@@ -159,7 +165,7 @@ module Mixpanel
     def campaigns(limit: 20)
       tagged = sessions.select { |session| session.utm.present? }
       tagged.group_by { |session| session.utm.values_at("source", "medium", "campaign").map { |value| value.presence || "—" }.join(" / ") }
-        .map { |value, group| row(value, group) }.sort_by { |item| -item.sessions }.first(limit)
+        .map { |value, group| row(value, group) }.sort_by { |item| -item.sessions }.then { |rows| limit ? rows.first(limit) : rows }
     end
 
     def ai_assistants
@@ -188,7 +194,7 @@ module Mixpanel
     # take through the blog can be seen.
     def paths(limit: 15, length: 4)
       sessions.map { |session| session.pages.reject { |page| page["unviewed"] }.map { |page| page["path"] }.chunk_while { |a, b| a == b }.map(&:first).first(length) }
-        .select { |path| path.size > 1 }.tally.sort_by { |path, count| [-count, path.size] }.first(limit)
+        .select { |path| path.size > 1 }.tally.sort_by { |path, count| [-count, path.size] }.then { |routes| limit ? routes.first(limit) : routes }
     end
 
     # ---- Pages
@@ -232,6 +238,19 @@ module Mixpanel
 
     def page(path)
       pages.find { |item| item.path == path }
+    end
+
+    # The pages kept, or all, as one row for a table's Total: a reader of several is one visitor, and the rates come
+    # from the added-up counts rather than an average of each page's.
+    def page_total(&keep)
+      kept = keep ? pages.select(&keep) : pages
+      paths = kept.to_set(&:path)
+      readers = sessions.select { |session| session.pages.any? { |page| !page["unviewed"] && paths.include?(page["path"]) } }
+      sum = ->(field) { kept.sum(&field) }
+      PageRow.new(path: "Total", views: sum.(:views), visitors: readers.map(&:visitor_id).uniq.size, sessions: readers.size,
+        entrances: sum.(:entrances), exits: sum.(:exits), engaged_views: sum.(:engaged_views), engaged_seconds: sum.(:engaged_seconds),
+        scroll_sum: sum.(:scroll_sum), read_through: sum.(:read_through), headings: {},
+        scroll_reached: SCROLL_MILESTONES.to_h { |percent| [percent, kept.sum { |item| item.scroll_reached[percent] }] })
     end
 
     def least_read(limit: 10)
@@ -280,6 +299,19 @@ module Mixpanel
       ]).map { |row| {name: row["_id"], count: row["count"], sessions: row["sessions"], visitors: row["visitors"]} }
     end
 
+    # The events of those names together, or of every name, for a Total row: a session or visitor sending several
+    # of them is counted once, as the rows' own figures can't be summed.
+    def event_totals(names = nil)
+      scope = Event.human.where(date: period.from..period.to)
+      scope = scope.where(:name.in => names) if names
+      row = Event.collection.aggregate([
+        {"$match" => scope.selector},
+        {"$group" => {"_id" => nil, "count" => {"$sum" => 1}, "sessions" => {"$addToSet" => "$session_id"}, "visitors" => {"$addToSet" => "$device_id"}}},
+        {"$project" => {"count" => 1, "sessions" => {"$size" => "$sessions"}, "visitors" => {"$size" => "$visitors"}}}
+      ]).first
+      {count: row&.dig("count").to_i, sessions: row&.dig("sessions").to_i, visitors: row&.dig("visitors").to_i}
+    end
+
     # Each property an event carried, by its commonest values. What a visit
     # came from and ran on is kept only on the events it opens with, so for
     # the rest it's read from their session.
@@ -299,8 +331,9 @@ module Mixpanel
       end
       common = %w[path page_type content_group country device browser theme consent_status initial_source]
       keys = list.flat_map { |event| event.props.keys }.uniq.sort
-      keys.map { |key| [key, list.map { |event| event.prop(key).to_s.presence || "(none)" }.tally.sort_by { |value, count| [-count, value] }.first(limit)] } +
-        common.map { |key| [key, list.map { |event| value.(event, key).to_s.presence || "(none)" }.tally.sort_by { |value, count| [-count, value] }.first(limit)] }
+      top = ->(values) { values.tally.sort_by { |value, count| [-count, value] }.then { |pairs| limit ? pairs.first(limit) : pairs } }
+      keys.map { |key| [key, top.(list.map { |event| event.prop(key).to_s.presence || "(none)" })] } +
+        common.map { |key| [key, top.(list.map { |event| value.(event, key).to_s.presence || "(none)" })] }
     end
 
     def daily_events(name)
@@ -311,7 +344,15 @@ module Mixpanel
     # Counted by a property, most first, with the sessions that did it.
     def counted(names, by:, limit: 20)
       events(*Array(names)).group_by { |event| Array(by).map { |key| event.prop(key) || event[key] }.map { |value| value.presence || "—" }.join(" · ") }
-        .map { |value, list| [value, list.size, list.map(&:session_id).compact.uniq.size] }.sort_by { |value, count, _| [-count, value] }.first(limit)
+        .map { |value, list| [value, list.size, list.map(&:session_id).compact.uniq.size] }.sort_by { |value, count, _| [-count, value] }
+        .then { |rows| limit ? rows.first(limit) : rows }
+    end
+
+    # The events counted's times and sessions over every value, for a Total row: a session doing several values is
+    # one session, so the rows' sessions can't be added up.
+    def counted_total(names)
+      list = events(*Array(names))
+      [list.size, list.map(&:session_id).compact.uniq.size]
     end
 
     # ---- Conversions
@@ -340,12 +381,12 @@ module Mixpanel
       names.map { |name| [name.delete_prefix("#{form}_form_").humanize, sessions.count { |session| did.fetch(session.id, Set.new).include?(name) }] }
     end
 
-    def form_errors(form)
-      counted("#{form}_form_error", by: :error_message, limit: 10)
+    def form_errors(form, limit: 10)
+      counted("#{form}_form_error", by: :error_message, limit: limit)
     end
 
-    def forms_by_source(form)
-      %w[seen submitted].map { |step| [step, counted("#{form}_form_#{step}", by: :form_source).to_h { |value, count, _| [value, count] }] }.to_h
+    def forms_by_source(form, limit: 20)
+      %w[seen submitted].map { |step| [step, counted("#{form}_form_#{step}", by: :form_source, limit: limit).to_h { |value, count, _| [value, count] }] }.to_h
     end
 
     def time_to_submit
@@ -358,14 +399,14 @@ module Mixpanel
     end
 
     def goal_landing_pages(limit: 15)
-      breakdown(:landing_path).select { |item| item.goals.positive? }.sort_by { |item| -item.goals }.first(limit)
+      breakdown(:landing_path).select { |item| item.goals.positive? }.sort_by { |item| -item.goals }.then { |rows| limit ? rows.first(limit) : rows }
     end
 
     # What a subscriber read in the visit they subscribed in.
     def subscriber_reads(limit: 15)
       sessions.select { |session| session.conversions.include?("newsletter") }
         .flat_map { |session| session.pages.reject { |page| page["unviewed"] }.map { |page| page["path"] }.uniq }
-        .tally.sort_by { |path, count| [-count, path] }.first(limit)
+        .tally.sort_by { |path, count| [-count, path] }.then { |rows| limit ? rows.first(limit) : rows }
     end
 
     # ---- Retention
@@ -402,11 +443,13 @@ module Mixpanel
     def search_terms
       @search_terms ||= events("view_search_results", "search_no_results")
         .group_by { |event| event.prop(:search_term).to_s.strip.downcase }.reject { |term, _| term.empty? }
-        .map do |term, list|
-          results = list.filter_map { |event| event.prop(:results_count)&.to_i }
-          Term.new(term: term, searches: list.size, sessions: list.map(&:session_id).uniq.size,
-            not_found: list.count { |event| event.name == "search_no_results" }, results: (results.sum.fdiv(results.size) if results.any?))
-        end.sort_by { |term| [-term.searches, term.term] }
+        .map { |term, list| searched(term, list) }.sort_by { |term| [-term.searches, term.term] }
+    end
+
+    # Every term's searches together, so a session searching several terms is counted once and the mean results
+    # are over every search rather than a mean of the terms' means.
+    def search_total
+      @search_total ||= searched("Total", events("view_search_results", "search_no_results").reject { |event| event.prop(:search_term).to_s.strip.empty? })
     end
 
     def searches
@@ -438,7 +481,7 @@ module Mixpanel
         next if path.blank? || values.size < 3
 
         [path, values.size, percentile(values, 75)]
-      end.sort_by { |_, _, p75| -p75 }.first(limit)
+      end.sort_by { |_, _, p75| -p75 }.then { |rows| limit ? rows.first(limit) : rows }
     end
 
     def vital_devices
@@ -461,6 +504,12 @@ module Mixpanel
 
     def issue_counts
       {"rage_click" => events(Event::RAGE_CLICK).size, "dead_click" => events(Event::DEAD_CLICK).size, "js_error" => events(Event::JS_ERROR).size}
+    end
+
+    # A visitor running into one kind on several pages is counted once, as the rows' visitors can't be summed.
+    def issue_total(kind)
+      list = events({"rage_click" => Event::RAGE_CLICK, "dead_click" => Event::DEAD_CLICK, "js_error" => Event::JS_ERROR}.fetch(kind))
+      Issue.new(kind: kind, target: "Total", count: list.size, sessions: list.map(&:session_id).compact.uniq, visitors: list.map(&:device_id).uniq.size)
     end
 
     # ---- Audience
@@ -504,6 +553,12 @@ module Mixpanel
         did[event.session_id] << event.name
         did[event.session_id] << "depth_#{event.prop(:scroll_percent)}" if event.name == Event::SCROLL_DEPTH
       end
+    end
+
+    def searched(term, list)
+      results = list.filter_map { |event| event.prop(:results_count)&.to_i }
+      Term.new(term: term, searches: list.size, sessions: list.map(&:session_id).uniq.size,
+        not_found: list.count { |event| event.name == "search_no_results" }, results: (results.sum.fdiv(results.size) if results.any?))
     end
 
     def error_target(event)

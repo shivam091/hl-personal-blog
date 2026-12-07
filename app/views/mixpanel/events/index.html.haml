@@ -1,18 +1,34 @@
 - report = @report
+- rows = @rows
+- total = @total
+- earlier = @previous_total
+- compared = !report.previous.nil?
+- before = (@previous_rows || []).index_by { |row| row[:name] }
+- per_session = ->(row) { row[:count].fdiv(row[:sessions]) if row[:sessions].positive? }
+- ratio = CompareHelper::Measure.new(false, :ratio)
 
-= render "mixpanel/header", title: "Events",
+= render "mixpanel/header", title: "Events", keep: [@filtering],
   subtitle: "Every event Mixpanel received in the period, the blog's own and those Mixpanel captures itself ($mp_…). Open one for what its properties held and its latest occurrences."
 
-- rows = report.event_names
+= search_panel @filtering, keep: [@period]
+
 - if rows.empty?
-  = render "shared/empty_state", message: "No events in this period."
+  = render "shared/empty_state", message: (@filtering.searching? ? "No events match." : "No events in this period."),
+    icon: (@filtering.searching? ? "search" : "inbox")
 - else
   %div{class: table_card_class}
-    = report_table([report_th("Event"), report_th("Count", :right), report_th("Sessions", :right), report_th("Visitors", :right), report_th("Per session", :right)]) do
+    = report_table([report_th("Event"), report_th("Count", :right), report_th("Sessions", :right), report_th("Visitors", :right), report_th("Per session", :right)],
+      total: mixpanel_total_row([[number_with_delimiter(total[:count]), total[:count], earlier&.dig(:count), CompareHelper::MORE_IS_BETTER],
+        [number_with_delimiter(total[:sessions]), total[:sessions], earlier&.dig(:sessions), CompareHelper::MORE_IS_BETTER],
+        [number_with_delimiter(total[:visitors]), total[:visitors], earlier&.dig(:visitors), CompareHelper::MORE_IS_BETTER],
+        [per_session.(total)&.then { |value| number_with_precision(value, precision: 1) } || "—", per_session.(total), (per_session.(earlier) if earlier), ratio]],
+        compared: compared)) do
       - rows.each do |row|
+        - was = before[row[:name]]
         %tr{class: table_row_class}
           %td{class: name_cell_class}= mixpanel_event_badge(row[:name])
-          %td{class: cell_class}= number_with_delimiter(row[:count])
-          %td{class: cell_class}= number_with_delimiter(row[:sessions])
-          %td{class: cell_class}= number_with_delimiter(row[:visitors])
-          %td{class: cell_class}= row[:sessions].positive? ? number_with_precision(row[:count].fdiv(row[:sessions]), precision: 1) : "—"
+          %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row[:count]), row[:count], was&.dig(:count), CompareHelper::MORE_IS_BETTER, compared: compared)
+          %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row[:sessions]), row[:sessions], was&.dig(:sessions), CompareHelper::MORE_IS_BETTER, compared: compared)
+          %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row[:visitors]), row[:visitors], was&.dig(:visitors), CompareHelper::MORE_IS_BETTER, compared: compared)
+          %td{class: cell_class}
+            = mixpanel_figure(per_session.(row)&.then { |value| number_with_precision(value, precision: 1) } || "—", per_session.(row), (per_session.(was) if was), ratio, compared: compared)

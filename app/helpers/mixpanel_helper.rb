@@ -29,16 +29,51 @@ module MixpanelHelper
   VITAL_TONE = "bg-violet-50 text-violet-800 ring-violet-200"
   OTHER_TONE = "bg-white text-slate-700 ring-slate-200"
 
+  # Scrolled sideways rather than wrapped, as Search Console's breakdowns are, since the section is one link in the
+  # menu and these are how its pages are reached. The tab open is named in the breadcrumbs, ahead of anything the
+  # page adds, as the menu no longer names it.
   def mixpanel_tabs(period = @period)
-    tag.nav(class: "mb-6 flex flex-wrap gap-1 border-b border-slate-200", aria: {label: "Mixpanel reports"}) do
+    current_label = mixpanel_current_tab
+    if current_label && current_label != TABS.keys.first
+      route = TABS.fetch(current_label)
+      # Linked unless the tab is open unfiltered, as from a record's page, a search or a filter tab it leads back to the whole list.
+      filtered = request.query_parameters.except(*period.query.keys.map(&:to_s), "page").any?
+      linked = !current_page?(public_send(route)) || filtered
+      page_breadcrumbs.unshift([current_label, (public_send(route, **period.query) if linked)])
+    end
+
+    tag.nav(class: "mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 text-sm [scrollbar-width:none]", aria: {label: "Mixpanel reports"}) do
       safe_join(TABS.map do |label, route|
-        url = public_send(route, **period.query)
-        current = current_page?(public_send(route)) || (label == "Sessions" && controller_name == "sessions") ||
-          (label == "Visitors" && controller_name == "visitors") || (label == "Events" && controller_name == "events")
-        link_to label, url, aria: {current: (current ? "page" : nil)},
-          class: ["-mb-px border-b-2 px-3 py-2 text-sm font-medium",
-            current ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"]
+        current = label == current_label
+        link_to label, public_send(route, **period.query), aria: {current: (current ? "page" : nil)},
+          class: ["-mb-px border-b-2 px-3 py-2 whitespace-nowrap",
+            current ? "border-slate-900 font-medium text-slate-900" : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"]
       end)
+    end
+  end
+
+  # A session's, visitor's or event's own page belongs to the list it's opened from.
+  def mixpanel_current_tab
+    TABS.find { |label, route| current_page?(public_send(route)) }&.first ||
+      {"sessions" => "Sessions", "visitors" => "Visitors", "events" => "Events"}[controller_name]
+  end
+
+  # A figure with its change from the period compared with stacked under it, as on the list pages. The change is
+  # left out without an earlier period holding data, so a first period doesn't read as everything new.
+  def mixpanel_figure(shown, current, previous, measure, compared:)
+    safe_join([shown, (row_change(current, previous, measure) if compared)].compact)
+  end
+
+  # A table's Total row, for report_table's total. Cells follow the label, one per column: nil for a column with no
+  # total, or [shown, current, previous, measure], previous being the period compared with's total.
+  def mixpanel_total_row(cells, compared:, label: "Total")
+    tag.tr(class: "bg-white text-slate-900") do
+      safe_join([tag.th(label, scope: "row", class: "px-3 py-1.5 text-left font-semibold"), *cells.map do |cell|
+        next tag.td if cell.nil?
+
+        shown, current, previous, measure = cell
+        tag.td(mixpanel_figure(tag.span(shown, class: "font-semibold"), current, previous, measure, compared: compared), class: cell_class)
+      end])
     end
   end
 
@@ -89,7 +124,7 @@ module MixpanelHelper
     # Capped, so a long path is cut short rather than pushing a table's
     # figures out of its card.
     tag.div(class: "max-w-xs") do
-      blog_page_link(path, mixpanel_sessions_path(page: path, **(@period&.query || {})), title: title || path, truncate: true)
+      blog_page_link(path, mixpanel_sessions_path(visited: path, **(@period&.query || {})), title: title || path, truncate: true)
     end
   end
 

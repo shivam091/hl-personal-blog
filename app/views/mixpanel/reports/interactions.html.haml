@@ -16,8 +16,12 @@
   ["not-found", "Pages not found", "alert-circle", "page_not_found", %i[path], "Address"],
   ["consent", "Cookie answers", "cookie", "consent_choice", %i[choice previous_choice], "Answer · before"]]
 
+- previous = report.previous
+
 %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
   - cards.each do |id, title, icon_name, name, by, label|
     = render layout: "shared/card", locals: {id: id, title: title, icon: icon_name} do
-      = render "mixpanel/reports/counted", rows: report.counted(name, by: by), label: label
+      = render "mixpanel/reports/counted", rows: report.counted(name, by: by), label: label, total: report.counted_total(name),
+        measure: (name == "page_not_found" ? CompareHelper::LESS_IS_BETTER : CompareHelper::MORE_IS_BETTER),
+        previous: ({rows: previous.counted(name, by: by, limit: nil), total: previous.counted_total(name)} if previous)
       %p{class: card_footer_class}= mixpanel_event_badge(name)

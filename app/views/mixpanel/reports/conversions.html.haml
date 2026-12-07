@@ -1,5 +1,9 @@
 - report = @report
 - before = report.previous
+-# Changes show only beside an earlier period holding data, so a first period doesn't read as all new.
+- compared = !before.nil?
+- more = CompareHelper::MORE_IS_BETTER
+- converted = ->(session) { session.conversions.any? }
 
 = render "mixpanel/header", title: "Conversions",
   subtitle: "From opening a page to subscribing or getting in touch: where readers go on and where they stop, by session."
@@ -11,12 +15,19 @@
     = render "mixpanel/reports/reading_funnel", report: report, before: before, before_name: @period.previous.to_s
 
     = render layout: "shared/card", locals: {id: "goals", title: "What visits achieved", icon: "goal"} do
-      = report_table([report_th("Did"), report_th("Sessions", :right), report_th("Visitors", :right)]) do
+      -# A session or visitor doing several of these is counted once in the total, so it's no sum of the rows.
+      - did = report.total(&converted)
+      - did_before = before&.total(&converted)
+      - was_did = before ? before.conversions.to_h { |key, _, count, people| [key, [count, people]] } : {}
+      = report_table([report_th("Did"), report_th("Sessions", :right), report_th("Visitors", :right)],
+        total: mixpanel_total_row([[number_with_delimiter(did.sessions), did.sessions, did_before&.sessions, more],
+          [number_with_delimiter(did.visitors), did.visitors, did_before&.visitors, more]], compared: compared)) do
         - report.conversions.each do |key, label, count, people|
+          - was = was_did[key]
           %tr{class: table_row_class}
             %td{class: name_cell_class}= link_to label, mixpanel_sessions_path(goal: key, **@period.query), class: "hover:underline"
-            %td{class: cell_class}= number_with_delimiter(count)
-            %td{class: cell_class}= number_with_delimiter(people)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was&.first, more, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(people), people, was&.last, more, compared: compared)
 
   - %w[newsletter contact].each do |form|
     %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
@@ -40,30 +51,55 @@
         - if sources.empty?
           %p{class: empty_note_class} None in this period.
         - else
-          = report_table([report_th("Form"), report_th("Seen", :right), report_th("Submitted", :right), report_th("Rate", :right)]) do
+          - was_source = before&.forms_by_source(form, limit: nil)
+          -# Over every source, as the table lists only the commonest.
+          - seen_total, sent_total = %w[seen submitted].map { |step| report.counted_total("#{form}_form_#{step}").first }
+          - seen_before, sent_before = %w[seen submitted].map { |step| before&.counted_total("#{form}_form_#{step}")&.first }
+          - rate = ->(sent, seen) { sent.fdiv(seen) if seen&.positive? }
+          = report_table([report_th("Form"), report_th("Seen", :right), report_th("Submitted", :right), report_th("Rate", :right)],
+            total: mixpanel_total_row([[number_with_delimiter(seen_total), seen_total, seen_before, more],
+              [number_with_delimiter(sent_total), sent_total, sent_before, more],
+              [metric_value(rate.(sent_total, seen_total), :percent), rate.(sent_total, seen_total), (rate.(sent_before, seen_before) if before), CompareHelper::HIGHER_RATE_IS_BETTER]],
+              compared: compared)) do
             - sources.each do |source|
               - seen = by_source["seen"][source].to_i
               - sent = by_source["submitted"][source].to_i
+              - seen_was = was_source&.dig("seen", source)
+              - sent_was = was_source&.dig("submitted", source)
               %tr{class: table_row_class}
                 %td{class: name_cell_class}= source.humanize
-                %td{class: cell_class}= seen
-                %td{class: cell_class}= sent
-                %td{class: cell_class}= metric_value((sent.fdiv(seen) if seen.positive?), :percent)
+                %td{class: cell_class}= mixpanel_figure(number_with_delimiter(seen), seen, seen_was, more, compared: compared)
+                %td{class: cell_class}= mixpanel_figure(number_with_delimiter(sent), sent, sent_was, more, compared: compared)
+                %td{class: cell_class}= mixpanel_figure(metric_value(rate.(sent, seen), :percent), rate.(sent, seen), (rate.(sent_was.to_i, seen_was) if was_source), CompareHelper::HIGHER_RATE_IS_BETTER, compared: compared)
           - if form == "newsletter"
             %p{class: footnote_class} Seen counts a visit once for each form, however many of its pages showed it.
         - errors = report.form_errors(form)
         - if errors.any?
-          = report_table([report_th("Error shown"), report_th("Times", :right)]) do
+          - fewer = CompareHelper::LESS_IS_BETTER
+          - shown = report.counted_total("#{form}_form_error").first
+          - shown_before = before&.counted_total("#{form}_form_error")&.first
+          - was_error = before ? before.form_errors(form, limit: nil).to_h { |message, count, _| [message, count] } : {}
+          = report_table([report_th("Error shown"), report_th("Times", :right)],
+            total: mixpanel_total_row([[number_with_delimiter(shown), shown, shown_before, fewer]], compared: compared)) do
             - errors.each do |message, count, _|
               %tr{class: table_row_class}
                 %td{class: name_cell_class}= message
-                %td{class: cell_class}= count
+                %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was_error[message], fewer, compared: compared)
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "goal-sources", title: "Goals by source", icon: "compass"} do
-      = render "mixpanel/reports/breakdown", rows: report.goal_sources, label: "Source", filter: :source
+      -# Totalled over the sessions of the sources that converted, every one of them rather than those shown, so the
+      -# total adds up to its rows; the earlier total is over the same sources, so its change compares like with like.
+      -# Earlier rows uncut, so a source with no goal then shows its change rather than reading as new.
+      - sources = report.goal_sources.map(&:key).to_set
+      - from_source = ->(session) { sources.include?(session.source.presence || "(none)") }
+      = render "mixpanel/reports/breakdown", rows: report.goal_sources, label: "Source", filter: :source, total: report.total(&from_source),
+        previous: ({rows: before.breakdown(:source), total: before.total(&from_source)} if before)
     = render layout: "shared/card", locals: {id: "goal-landing", title: "Goals by landing page", icon: "log-in"} do
-      = render "mixpanel/reports/breakdown", rows: report.goal_landing_pages, label: "Page", filter: :landing
+      - landings = report.goal_landing_pages(limit: nil).map(&:key).to_set
+      - landed = ->(session) { landings.include?(session.landing_path.presence || "(none)") }
+      = render "mixpanel/reports/breakdown", rows: report.goal_landing_pages, label: "Page", filter: :landing, total: report.total(&landed),
+        previous: ({rows: before.breakdown(:landing_path), total: before.total(&landed)} if before)
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "subscriber-reads", title: "Read in the visit that subscribed", icon: "book-open"} do
@@ -71,19 +107,29 @@
       - if reads.empty?
         %p{class: empty_note_class} No subscriptions in this period.
       - else
-        = report_table([report_th("Page"), report_th("Sessions", :right)]) do
+        -# The visits that subscribed, each once however many pages it read, so no sum of the rows.
+        - subscribed = ->(session) { session.conversions.include?("newsletter") }
+        - visits = report.total(&subscribed).sessions
+        - visits_before = before&.total(&subscribed)&.sessions
+        - was_read = before ? before.subscriber_reads(limit: nil).to_h : {}
+        = report_table([report_th("Page"), report_th("Sessions", :right)],
+          total: mixpanel_total_row([[number_with_delimiter(visits), visits, visits_before, more]], compared: compared)) do
           - reads.each do |path, count|
             %tr{class: table_row_class}
               %td{class: name_cell_class}= mixpanel_page_link(path)
-              %td{class: cell_class}= count
+              %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was_read[path], more, compared: compared)
     = render layout: "shared/card", locals: {id: "contact-origin", title: "Pages that led to a message", icon: "message-square"} do
       %p{class: lead_note_class} The entry a reader came from before sending a message, as the contact form records it.
       - rows = report.counted("contact_form_submitted", by: :attributed_source_page_slug)
       - if rows.empty?
         %p{class: empty_note_class} No messages in this period.
       - else
-        = report_table([report_th("Entry"), report_th("Messages", :right)]) do
+        - messages = report.counted_total("contact_form_submitted").first
+        - messages_before = before&.counted_total("contact_form_submitted")&.first
+        - was_entry = before ? before.counted("contact_form_submitted", by: :attributed_source_page_slug, limit: nil).to_h { |slug, count, _| [slug, count] } : {}
+        = report_table([report_th("Entry"), report_th("Messages", :right)],
+          total: mixpanel_total_row([[number_with_delimiter(messages), messages, messages_before, more]], compared: compared)) do
           - rows.each do |slug, count, _|
             %tr{class: table_row_class}
               %td{class: "#{name_cell_class} font-mono text-xs"}= slug
-              %td{class: cell_class}= count
+              %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was_entry[slug], more, compared: compared)

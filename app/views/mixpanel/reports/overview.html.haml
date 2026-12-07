@@ -72,46 +72,69 @@
           ChartsHelper::Series.new(name: "Bounced", values: sessions.zip(engaged).map { |all, kept| all && all - kept.to_i }, color: "#cbd5e1")],
           per: granularity.per, y_title: "Sessions", total_name: "Sessions", label: "Sessions per #{granularity.by} that reached a goal, were engaged, or bounced")
 
+  -# Without an earlier period holding data nothing is compared, so a first period's rows don't all read as new.
+  - compared = !before.nil?
+  - more = CompareHelper::MORE_IS_BETTER
+  - rate = CompareHelper::HIGHER_RATE_IS_BETTER
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-3"}
-    - [["sources", "Sources", "compass", report.breakdown(:source, limit: 10), "source"],
-      ["landing", "Landing pages", "log-in", report.landing_pages(limit: 10), "landing"],
-      ["countries", "Countries", "map-pin", report.breakdown(:country, limit: 10), "country"]].each do |id, title, icon_name, rows, filter|
+    -# The earlier rows are taken uncut, so a value outside the earlier top ten isn't shown as new.
+    - [["sources", "Sources", "compass", report.breakdown(:source, limit: 10), before&.breakdown(:source), "source"],
+      ["landing", "Landing pages", "log-in", report.landing_pages(limit: 10), before&.landing_pages(limit: nil), "landing"],
+      ["countries", "Countries", "map-pin", report.breakdown(:country, limit: 10), before&.breakdown(:country), "country"]].each do |id, title, icon_name, rows, earlier_rows, filter|
       = render layout: "shared/card", locals: {id: id, title: title, icon: icon_name} do
         - if rows.empty?
           %p{class: empty_note_class} No sessions in this period.
         - else
-          = report_table([report_th(title.singularize), report_th("Sessions", :right), report_th("Engaged", :right), report_th("Goals", :right)]) do
+          - earlier = earlier_rows.to_a.index_by(&:key)
+          = report_table([report_th(title.singularize), report_th("Sessions", :right), report_th("Engaged", :right), report_th("Goals", :right)],
+            total: mixpanel_total_row([[number_with_delimiter(totals.sessions), totals.sessions, was&.sessions, more],
+              [metric_value(totals.engagement_rate, :percent), totals.engagement_rate, was&.engagement_rate, rate],
+              [number_with_delimiter(totals.goals), totals.goals, was&.goals, more]], compared: compared)) do
             - rows.each do |row|
+              - prior = earlier[row.key]
               %tr{class: table_row_class}
                 %td{class: "#{name_cell_class} max-w-48 truncate", title: row.key}
                   - label = filter == "country" ? country_label(row.key) : row.key
                   = link_to label, mixpanel_sessions_path(filter => row.key, **@period.query), class: "hover:underline"
-                %td{class: cell_class}= number_with_delimiter(row.sessions)
-                %td{class: cell_class}= metric_value(row.engagement_rate, :percent)
-                %td{class: cell_class}= number_with_delimiter(row.goals)
+                %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.sessions), row.sessions, prior&.sessions, more, compared: compared)
+                %td{class: cell_class}= mixpanel_figure(metric_value(row.engagement_rate, :percent), row.engagement_rate, prior&.engagement_rate, rate, compared: compared)
+                %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.goals), row.goals, prior&.goals, more, compared: compared)
         %p{class: card_footer_class}
           = link_to "More", (id == "landing" ? mixpanel_pages_path(**@period.query) : mixpanel_acquisition_path(**@period.query)), class: "font-medium text-slate-700 hover:underline"
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "conversions", title: "What visits achieved", icon: "goal"} do
-      = report_table([report_th("Did"), report_th("Sessions", :right), report_th("Visitors", :right), report_th("Of sessions", :right)]) do
+      -# A session that did several things is counted once in the total, so it's the sessions that did anything.
+      - did = ->(session) { session.conversions.any? }
+      - done, done_before = report.total(&did), before&.total(&did)
+      - share = ->(count, all) { count.fdiv(all.sessions) if all&.sessions&.positive? }
+      - earlier = before ? before.conversions.to_h { |key, _, count, people| [key, [count, people]] } : {}
+      = report_table([report_th("Did"), report_th("Sessions", :right), report_th("Visitors", :right), report_th("Of sessions", :right)],
+        total: mixpanel_total_row([[number_with_delimiter(done.sessions), done.sessions, done_before&.sessions, more],
+          [number_with_delimiter(done.visitors), done.visitors, done_before&.visitors, more],
+          [metric_value(share.(done.sessions, totals), :percent), share.(done.sessions, totals), (share.(done_before.sessions, was) if done_before), rate]], compared: compared)) do
         - report.conversions.each do |key, label, count, people|
+          - count_before, people_before = earlier[key]
           %tr{class: table_row_class}
             %td{class: "#{name_cell_class} max-w-56 truncate", title: label}
               = link_to label, mixpanel_sessions_path(goal: key, **@period.query), class: "hover:underline"
-            %td{class: cell_class}= number_with_delimiter(count)
-            %td{class: cell_class}= number_with_delimiter(people)
-            %td{class: cell_class}= metric_value((count.fdiv(totals.sessions) if totals.sessions.positive?), :percent)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, count_before, more, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(people), people, people_before, more, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(metric_value(share.(count, totals), :percent), share.(count, totals), (share.(count_before, was) if count_before), rate, compared: compared)
 
     = render layout: "shared/card", locals: {id: "devices", title: "Devices", icon: "cpu"} do
       %div{class: "px-4 py-3"}
         = donut_chart(report.breakdown(:device).to_h { |row| [row.key.to_s.humanize, row.sessions] }, label: "Sessions by device", unit: "session", empty: "No sessions.")
-      = report_table([report_th("Browser"), report_th("Sessions", :right), report_th("Engaged", :right)]) do
+      - browsers = before ? before.breakdown(:browser).index_by(&:key) : {}
+      = report_table([report_th("Browser"), report_th("Sessions", :right), report_th("Engaged", :right)],
+        total: mixpanel_total_row([[number_with_delimiter(totals.sessions), totals.sessions, was&.sessions, more],
+          [metric_value(totals.engagement_rate, :percent), totals.engagement_rate, was&.engagement_rate, rate]], compared: compared)) do
         - report.breakdown(:browser, limit: 6).each do |row|
+          - prior = browsers[row.key]
           %tr{class: table_row_class}
             %td{class: name_cell_class}= row.key
-            %td{class: cell_class}= number_with_delimiter(row.sessions)
-            %td{class: cell_class}= metric_value(row.engagement_rate, :percent)
+            %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.sessions), row.sessions, prior&.sessions, more, compared: compared)
+            %td{class: cell_class}= mixpanel_figure(metric_value(row.engagement_rate, :percent), row.engagement_rate, prior&.engagement_rate, rate, compared: compared)
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "when", title: "When readers come", icon: "clock"} do
@@ -128,15 +151,19 @@
 
     = render layout: "shared/card", locals: {id: "paths", title: "Common routes through the blog", icon: "route"} do
       %p{class: lead_note_class} The first pages of visits that went on past one, in order, the commonest first.
-      - paths = report.paths(limit: 10)
-      - if paths.empty?
+      -# Every route, not just those listed, so the total is each visit that went past one page.
+      - routes = report.paths(limit: nil)
+      - if routes.empty?
         %p{class: empty_note_class} No visits in this period.
       - else
-        = report_table([report_th("Route"), report_th("Sessions", :right)]) do
-          - paths.each do |route, count|
+        - routes_before = before&.paths(limit: nil).to_h
+        - went_on = routes.sum(&:last)
+        = report_table([report_th("Route"), report_th("Sessions", :right)],
+          total: mixpanel_total_row([[number_with_delimiter(went_on), went_on, (routes_before.values.sum if before), more]], compared: compared)) do
+          - routes.first(10).each do |route, count|
             %tr{class: table_row_class}
               %td{class: "#{name_cell_class} max-w-md truncate text-xs"}= safe_join(route.map { |path| tag.span(path, class: "font-mono") }, " → ")
-              %td{class: cell_class}= number_with_delimiter(count)
+              %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, routes_before[route], more, compared: compared)
 
   = render layout: "shared/card", locals: {id: "latest", title: "Latest sessions", icon: "route", class: "mb-6"} do
     - latest = report.sessions.last(8).reverse

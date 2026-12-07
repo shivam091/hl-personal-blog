@@ -1,5 +1,6 @@
 - sessions = @sessions
 - content_for :title, "Mixpanel visitor"
+- add_breadcrumb "Visitors", mixpanel_visitors_path
 - add_breadcrumb "Visitor #{params[:id].first(8)}"
 
 %div{class: page_header_class}

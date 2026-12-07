@@ -1,4 +1,10 @@
 - report = @report
+-# Each table's rows and total from the period compared with, for the changes beside its own; uncut, so a row
+-# outside the earlier period's top ones isn't taken for new.
+- previous = report.previous
+- tagged = ->(session) { session.utm.present? }
+- engine = ->(session) { session.search_engine.present? }
+- assistant = ->(session) { Mixpanel::AiAssistants.of(session) }
 
 = render "mixpanel/header", title: "Acquisition",
   subtitle: "Where visits come from, and how well each source's readers read and convert. Sources are the blog's own grouping of the referrer."
@@ -10,26 +16,33 @@
     = render layout: "shared/card", locals: {id: "sources", title: "Sources", icon: "compass"} do
       %div{class: "px-4 py-3"}
         = donut_chart(report.breakdown(:source).to_h { |row| [row.key, row.sessions] }, label: "Sessions by source", unit: "session", empty: "No sessions.")
-      = render "mixpanel/reports/breakdown", rows: report.breakdown(:source), label: "Source", filter: :source
+      = render "mixpanel/reports/breakdown", rows: report.breakdown(:source), label: "Source", filter: :source, total: report.total,
+        previous: ({rows: previous.breakdown(:source), total: previous.total} if previous)
 
     = render layout: "shared/card", locals: {id: "referrers", title: "Referring sites", icon: "external-link"} do
-      = render "mixpanel/reports/breakdown", rows: report.referrers, label: "Site"
+      = render "mixpanel/reports/breakdown", rows: report.referrers, label: "Site", total: report.total,
+        previous: ({rows: previous.referrers(limit: nil), total: previous.total} if previous)
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "campaigns", title: "Campaigns", icon: "send"} do
       %p{class: lead_note_class} Visits from tagged links, by utm_source / utm_medium / utm_campaign.
-      = render "mixpanel/reports/breakdown", rows: report.campaigns, label: "Campaign"
+      = render "mixpanel/reports/breakdown", rows: report.campaigns, label: "Campaign", total: report.total(&tagged),
+        previous: ({rows: previous.campaigns(limit: nil), total: previous.total(&tagged)} if previous)
 
     = render layout: "shared/card", locals: {id: "search-engines", title: "Search engines", icon: "search"} do
-      = render "mixpanel/reports/breakdown", rows: report.breakdown(:search_engine).reject { |row| row.key == "(none)" }, label: "Engine"
+      = render "mixpanel/reports/breakdown", rows: report.breakdown(:search_engine).reject { |row| row.key == "(none)" }, label: "Engine", total: report.total(&engine),
+        previous: ({rows: previous.breakdown(:search_engine), total: previous.total(&engine)} if previous)
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "ai-assistants", title: "AI assistants", icon: "sparkles"} do
       %p{class: lead_note_class} Visits from chat assistants, by the site that linked or the utm_source they tag links with.
-      = render "mixpanel/reports/breakdown", rows: report.ai_assistants, label: "Assistant"
+      = render "mixpanel/reports/breakdown", rows: report.ai_assistants, label: "Assistant", total: report.total(&assistant),
+        previous: ({rows: previous.ai_assistants, total: previous.total(&assistant)} if previous)
 
     = render layout: "shared/card", locals: {id: "countries", title: "Countries", icon: "map-pin"} do
-      = render "mixpanel/reports/breakdown", rows: report.breakdown(:country, limit: 25), label: "Country", filter: :country, name: ->(code) { country_label(code) }
+      = render "mixpanel/reports/breakdown", rows: report.breakdown(:country, limit: 25), label: "Country", filter: :country, name: ->(code) { country_label(code) },
+        total: report.total, previous: ({rows: previous.breakdown(:country), total: previous.total} if previous)
 
   = render layout: "shared/card", locals: {id: "landing", title: "Landing pages", icon: "log-in", class: "mb-6"} do
-    = render "mixpanel/reports/breakdown", rows: report.landing_pages(limit: 30), label: "Page", filter: :landing
+    = render "mixpanel/reports/breakdown", rows: report.landing_pages(limit: 30), label: "Page", filter: :landing, total: report.total,
+      previous: ({rows: previous.landing_pages(limit: nil), total: previous.total} if previous)

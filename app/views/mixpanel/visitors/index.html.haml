@@ -1,36 +1,38 @@
-- sort = Struct.new(:query).new(@sort == "last_seen" ? {} : {sort: @sort})
-
-= render "mixpanel/header", title: "Visitors", keep: [sort],
+= render "mixpanel/header", title: "Visitors", keep: [@filtering, @sorting],
   subtitle: "Each device with a visit in the period, as Mixpanel knows a reader: how often they came, how much they read, and what they did."
 
-%div{class: table_card_class}
-  - if @visitors.empty?
-    %p{class: empty_note_class} No visitors in this period.
-  - else
-    %div{class: "overflow-x-auto"}
-      %table{class: table_class}
-        %thead{class: table_head_class}
-          %tr
-            = report_th "Visitor"
-            - {"sessions" => "Visits", "page_views" => "Pages", "engaged_seconds" => "Reading", "last_seen" => "Last seen"}.each do |key, label|
-              %th{scope: "col", class: "#{th_class} text-right"}
-                = link_to label, list_url(@period, sort: key), class: ["hover:underline", ("text-slate-900" if @sort == key)], aria: {sort: (("descending") if @sort == key)}
-            = report_th "First seen", :right
-            = report_th "Where"
-            = report_th "Did"
-        %tbody
-          - @visitors.each do |visitor|
-            %tr{class: table_row_class}
-              %td{class: name_cell_class}
-                = mixpanel_visitor_link(visitor.id)
-                - if visitor.user_id
-                  %span{class: "rounded bg-emerald-50 px-1 text-xs text-emerald-700", title: visitor.user_id} subscriber
-              %td{class: cell_class}= visitor.sessions
-              %td{class: cell_class}= visitor.page_views
-              %td{class: cell_class}= mixpanel_seconds(visitor.engaged_seconds)
-              %td{class: cell_class}= l(visitor.last_seen, format: :short)
-              %td{class: cell_class}= l(visitor.first_seen, format: :short)
-              %td{class: muted_cell_class}= [visitor.country && country_label(visitor.country), visitor.device&.humanize].compact.join(" · ")
-              %td{class: muted_cell_class}= mixpanel_conversion_badges(visitor.conversions)
+= search_panel @filtering, keep: [@period, @sorting, @pagination]
 
-= pagination_nav @pagination, keep: [@period, sort]
+- if @pagination.total_count.zero?
+  = render "shared/empty_state", message: (@filtering.filtered? ? "No visitors match." : "No visitors in this period."),
+    icon: (@filtering.filtered? ? "search" : "inbox")
+- else
+  -# Over every matching visitor rather than the page shown. Rows are single visitors, so only the total shows a change.
+  - compared = !@previous_total.nil?
+  - earlier = @previous_total
+  - sort_keep = [@period, @filtering, @pagination]
+  - sortable = ->(label, column) { sort_header(@sorting, label, column, keep: sort_keep, class: "#{th_class} text-right") }
+  - counted = mixpanel_figure(tag.span(pluralize(number_with_delimiter(@total.visitors), "visitor"), class: "block text-xs font-normal text-slate-500"),
+    @total.visitors, earlier&.visitors, CompareHelper::MORE_IS_BETTER, compared: compared)
+  %div{class: table_card_class}
+    = report_table([report_th("Visitor"), sortable.("Visits", "sessions"), sortable.("Pages", "page_views"), sortable.("Reading", "engaged_seconds"),
+      sortable.("Last seen", "last_seen"), report_th("First seen", :right), report_th("Where"), report_th("Did")],
+      total: mixpanel_total_row([[number_with_delimiter(@total.sessions), @total.sessions, earlier&.sessions, CompareHelper::MORE_IS_BETTER],
+        [number_with_delimiter(@total.page_views), @total.page_views, earlier&.page_views, CompareHelper::MORE_IS_BETTER],
+        [mixpanel_seconds(@total.engaged_seconds), @total.engaged_seconds, earlier&.engaged_seconds, CompareHelper::Measure.new(false, :duration)],
+        nil, nil, nil, nil], compared: compared, label: safe_join(["Total", counted]))) do
+      - @visitors.each do |visitor|
+        %tr{class: table_row_class}
+          %td{class: name_cell_class}
+            = mixpanel_visitor_link(visitor.id)
+            - if visitor.user_id
+              %span{class: "rounded bg-emerald-50 px-1 text-xs text-emerald-700", title: visitor.user_id} subscriber
+          %td{class: cell_class}= number_with_delimiter(visitor.sessions)
+          %td{class: cell_class}= number_with_delimiter(visitor.page_views)
+          %td{class: cell_class}= mixpanel_seconds(visitor.engaged_seconds)
+          %td{class: cell_class}= l(visitor.last_seen, format: :short)
+          %td{class: cell_class}= l(visitor.first_seen, format: :short)
+          %td{class: muted_cell_class}= [visitor.country && country_label(visitor.country), visitor.device&.humanize].compact.join(" · ")
+          %td{class: muted_cell_class}= mixpanel_conversion_badges(visitor.conversions)
+
+= pagination_nav @pagination, keep: [@period, @filtering, @sorting]

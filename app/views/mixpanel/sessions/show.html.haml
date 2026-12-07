@@ -1,5 +1,6 @@
 - session = @session
 - content_for :title, "Mixpanel session"
+- add_breadcrumb "Sessions", mixpanel_sessions_path
 - add_breadcrumb "Session of #{l(session.started_at, format: :long)}"
 
 %div{class: page_header_class}

@@ -1,45 +1,18 @@
-- filters = @filters
-- keep = Struct.new(:query).new(filters)
-- input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+- totals = @totals
+- earlier = @previous_totals
+- compared = !earlier.nil?
+- reading = CompareHelper::Measure.new(false, :duration)
+- per_session = ->(seconds) { safe_join([mixpanel_seconds(seconds), tag.span(" a session", class: "text-xs font-normal text-slate-500")]) }
 
-= render "mixpanel/header", title: "Sessions", keep: [keep],
+= render "mixpanel/header", title: "Sessions", keep: [@filtering],
   subtitle: "Each visit with where it came from and what it achieved. Open one to see its pages in order, then a page to see every event sent on it."
 
-= form_with url: mixpanel_sessions_path, method: :get, class: "mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm" do
-  - @period.query.each do |name, value|
-    = hidden_field_tag name, value
-  %label{class: "grid gap-1"}
-    %span{class: "text-xs font-medium text-slate-500"} Source
-    = select_tag :source, options_for_select(@choices[:source], filters[:source]), include_blank: "Any", class: input
-  %label{class: "grid gap-1"}
-    %span{class: "text-xs font-medium text-slate-500"} Country
-    = select_tag :country, options_for_select(@choices[:country].map { |code| [country_label(code), code] }, filters[:country]), include_blank: "Any", class: input
-  %label{class: "grid gap-1"}
-    %span{class: "text-xs font-medium text-slate-500"} Device
-    = select_tag :device, options_for_select(@choices[:device].map { |device| [device.humanize, device] }, filters[:device]), include_blank: "Any", class: input
-  %label{class: "grid gap-1"}
-    %span{class: "text-xs font-medium text-slate-500"} Did
-    = select_tag :goal, options_for_select(Mixpanel::Session::CONVERSIONS.map { |key, (label, _)| [label, key] }, filters[:goal]), include_blank: "Anything", class: input
-  %label{class: "grid gap-1"}
-    %span{class: "text-xs font-medium text-slate-500"} Visited page
-    = text_field_tag :page, filters[:page], placeholder: "/post/…", class: input
-  - {converted: "Reached a goal", issues: "Had trouble", returning: "Returning", bots: "Include bots"}.each do |name, label|
-    %label{class: "inline-flex items-center gap-1.5 py-1.5"}
-      = check_box_tag name, "1", filters[name] == "1"
-      = label
-  = hidden_field_tag :landing, filters[:landing] if filters[:landing]
-  %button{type: "submit", class: outline_button_class} Filter
-  - if filters.any?
-    = link_to "Clear", mixpanel_sessions_path(**@period.query), class: "py-1.5 text-sm font-medium text-slate-600 hover:underline"
-
-- if filters[:landing]
-  %p{class: "mb-3 text-sm text-slate-600"}
-    Landing on
-    %span{class: "font-mono"}= filters[:landing]
+= search_panel @filtering, keep: [@period]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@period]
 
 %div{class: table_card_class}
   - if @sessions.empty?
-    %p{class: empty_note_class} No sessions match in this period.
+    %p{class: empty_note_class}= @filtering.filtered? ? "No sessions match in this period." : "No sessions in this period."
   - else
     %div{class: "overflow-x-auto"}
       %table{class: table_class}
@@ -54,6 +27,17 @@
             = report_th "Reading", :right
             = report_th "Length", :right
             = report_th "Did"
+          -# Over every session the search finds, not only this page's. Only the total shows a change, as a row is one
+          -# visit with nothing earlier to set it against.
+          = mixpanel_total_row([[number_with_delimiter(totals.visitors), totals.visitors, earlier&.visitors, CompareHelper::MORE_IS_BETTER],
+            nil, nil, nil,
+            [number_with_delimiter(totals.page_views), totals.page_views, earlier&.page_views, CompareHelper::MORE_IS_BETTER],
+            [per_session.(totals.seconds_per_session), totals.seconds_per_session, earlier&.seconds_per_session, reading],
+            [per_session.(totals.duration_per_session), totals.duration_per_session, earlier&.duration_per_session, reading],
+            [pluralize(number_with_delimiter(totals.goals), "goal session"), totals.goals, earlier&.goals, CompareHelper::MORE_IS_BETTER]],
+            compared: compared,
+            label: safe_join(["Total ", mixpanel_figure(tag.span(pluralize(number_with_delimiter(totals.sessions), "session"), class: "block text-xs font-normal text-slate-500"),
+              totals.sessions, earlier&.sessions, CompareHelper::MORE_IS_BETTER, compared: compared)]))
         - @sessions.each do |session|
           - events = @events.fetch(session.id, [])
           - details_id = "session-#{session.id.parameterize}"
@@ -94,4 +78,4 @@
                     - session.replay_ids.each_with_index do |replay, index|
                       = mixpanel_replay_link(replay, distinct_id: session.distinct_id, time: session.started_at, label: "Replay #{index + 1}")
 
-= pagination_nav @pagination, keep: [@period, keep]
+= pagination_nav @pagination, keep: [@period, @filtering]

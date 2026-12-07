@@ -15,3 +15,7 @@ shared:
   link_checks: {label: Link safety, route: google_safe_browsing_link_checks, controller: google/safe_browsing/link_checks}
   content_decay: {label: Content decay, route: content_decay_report, controller: content_decay_reports}
   topic_gaps: {label: Topic gaps, route: topic_gap_report, controller: topic_gap_reports}
+  mixpanel_sessions: {label: Mixpanel sessions, route: mixpanel_sessions, controller: mixpanel/sessions}
+  mixpanel_visitors: {label: Mixpanel visitors, route: mixpanel_visitors, controller: mixpanel/visitors}
+  mixpanel_events: {label: Mixpanel events, route: mixpanel_events, controller: mixpanel/events}
+  mixpanel_pages: {label: Mixpanel pages, route: mixpanel_pages, controller: mixpanel/reports}

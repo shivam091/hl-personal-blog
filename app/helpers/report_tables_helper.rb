@@ -38,10 +38,11 @@ module ReportTablesHelper
 
   def list_heading_right_class = LIST_HEADING_RIGHT_CLASS
 
-  def report_table(heads, &rows)
+  # A total goes in the head, under the column names, as on the list pages, so each row is read against it.
+  def report_table(heads, total: nil, &rows)
     tag.div(class: "overflow-x-auto") do
       tag.table(class: table_class) do
-        safe_join([tag.thead(class: "text-slate-500") { tag.tr { safe_join(heads) } }, tag.tbody { capture(&rows) }])
+        safe_join([tag.thead(class: "text-slate-500") { safe_join([tag.tr { safe_join(heads) }, total].compact) }, tag.tbody { capture(&rows) }])
       end
     end
   end
