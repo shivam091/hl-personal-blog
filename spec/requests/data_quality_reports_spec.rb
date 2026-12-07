@@ -23,12 +23,27 @@ RSpec.describe "Data quality report", type: :request do
     get data_quality_report_path
 
     expect(response).to have_http_status(:ok)
-    expect(page.at_css("#own-vs-ga")).to be_nil
-    expect(page.at_css("#page-comparison")).to be_nil
     expect(page.at_css("#coverage ~ div").text).to include("27 days missing")
     expect(page.at_css("#caveats ~ ul").text.squish).to include("Bots made 5 of 20 hits (25.0%)")
     expect(page.at_css("#data-freshness")).to be_present
     expect(page.css("#bots-by-page ~ div tbody td").map { it.text.strip }).to eq(%w[/post/a 5 15 25.0%])
+  end
+
+  it "sets the blog's views against Mixpanel's, page by page, and exports the comparison" do
+    mixpanel_views("/post/a", 30, date: Date.new(2026, 10, 10))
+    mixpanel_views("/post/tracked", 4, date: Date.new(2026, 10, 10))
+
+    get data_quality_report_path
+
+    expect(page.at_css("section[aria-labelledby=own-vs-mixpanel] p").text.squish).to include("40 counted by the blog, 34 by Mixpanel (Mixpanel sees 85.0% of them)")
+    expect(page.css("#page-comparison ~ div tbody tr").map { it.css("td").map { |cell| cell.text.squish } }).to eq([
+      ["/post/a", "40", "30", "−25%"],
+      ["/post/tracked", "0", "4", "Mixpanel only"]
+    ])
+
+    get data_quality_report_path(format: :csv)
+
+    expect(CSV.parse(response.body).first(2)).to eq([ViewComparison::CSV_HEADERS, ["/post/a", "40", "30", "-0.25"]])
   end
 
   it "adds a strip for each consent tally, telling the days before it began from those it missed" do

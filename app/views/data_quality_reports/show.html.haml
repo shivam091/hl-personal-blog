@@ -2,14 +2,83 @@
 - dates = (@period.from..@period.to).to_a
 - earlier_period = @period.previous
 - vs = ("#{earlier_period}" if @period.compare?)
+- own_total = @stats.total(:views)
+- mixpanel_total = @mixpanel.views
+- before = @previous_rows
 
 %div{class: page_header_class}
   %div
     %h1{class: page_title_class} Data quality
     %p{class: subtitle_class}
-      Which days are missing, and how fresh each source is.
+      How far the blog's views and Mixpanel's agree, which days are missing, and how fresh each source is.
+  = link_to list_url(@period, @filtering, format: :csv),
+    class: outline_button_class do
+    = icon("download", size: 14)
+    Export page comparison
 
-= render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering, likes_note: false
+= render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering, keep: [@granularity], likes_note: false
+
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "own-vs-mixpanel", title: "Blog views against Mixpanel", icon: "activity",
+    actions: chart_granularity_picker(@granularity, "Views", "own-vs-mixpanel-by")} do
+    %div{class: "px-4 py-3"}
+      %p{class: "mb-3 text-sm text-slate-600"}
+        #{number_with_delimiter(own_total)} counted by the blog, #{number_with_delimiter(mixpanel_total)}
+        by Mixpanel
+        - if own_total.positive? && @mixpanel.any?
+          (Mixpanel sees #{number_to_percentage(mixpanel_total * 100.0 / own_total, precision: 1)} of them).
+        - if vs
+          - earlier_own = @stats.total(:views, earlier_period)
+          - earlier_mixpanel = @mixpanel.views(earlier_period)
+          %span{class: "block text-xs text-slate-500"}
+            #{vs}: #{number_with_delimiter(earlier_own)} by the blog #{metric_change(own_total, earlier_own, CompareHelper::MORE_IS_BETTER)},
+            #{number_with_delimiter(earlier_mixpanel)} by Mixpanel #{metric_change(mixpanel_total, earlier_mixpanel, CompareHelper::MORE_IS_BETTER)}
+      - buckets = @granularity.dates(dates)
+      - own = ChartsHelper::Series.new(name: "Blog's own count", values: @granularity.sums(dates, @stats.daily(:views)))
+      - mixpanel_now = ChartsHelper::Series.new(name: "Mixpanel", values: @granularity.sums(dates, @mixpanel.daily_views), dashed: true)
+      - lines = [own, mixpanel_now]
+      - if vs
+        - lines << ChartsHelper::Series.new(name: "Blog's own count, #{vs}", values: aligned(@granularity.sums_for(earlier_period, @stats.daily(:views, earlier_period)), buckets.size), dotted: true, color: ChartsHelper::LINE_COLORS[0], against: own)
+        - lines << ChartsHelper::Series.new(name: "Mixpanel, #{vs}", values: aligned(@granularity.sums_for(earlier_period, @mixpanel.daily_views(earlier_period)), buckets.size), dotted: true, color: ChartsHelper::LINE_COLORS[1], against: mixpanel_now)
+      = line_chart(buckets, lines, per: @granularity.per,
+        y_title: "Views", label: "The blog's own views against Mixpanel page views, per #{@granularity.by}")
+    %p{class: footnote_class}
+      Mixpanel misses readers who decline its cookies or block its script, and the blog leaves out hits it takes for bots, so neither count
+      is the whole truth; a gap that suddenly widens is the thing to look into.
+
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "page-comparison", title: "Views by page, blog against Mixpanel", icon: "file"} do
+    - if @rows.empty?
+      %p{class: empty_note_class} No views in this period.
+    - else
+      = report_table([report_th("Page"),
+        report_th("Blog", :right),
+        report_th("Mixpanel", :right),
+        report_th("Difference", :right, title: "Mixpanel's count against the blog's")]) do
+        - @rows.first(15).each do |path, blog, mixpanel, difference|
+          - earlier = before&.[](path)
+          %tr{class: table_row_class}
+            %td{class: title_cell_class}
+              = blog_page_link(path, page_view_path(path))
+            %td{class: cell_class}
+              = number_with_delimiter(blog)
+              = row_change(blog, earlier&.first, CompareHelper::MORE_IS_BETTER) if before
+            %td{class: cell_class}
+              = number_with_delimiter(mixpanel)
+              = row_change(mixpanel, earlier&.[](1), CompareHelper::MORE_IS_BETTER) if before
+            %td{class: cell_class}
+              - if difference
+                %span{class: difference.abs > 0.5 ? "font-medium text-amber-700" : "text-slate-600"}
+                  #{difference.negative? ? "−" : "+"}#{number_to_percentage(difference.abs * 100, precision: 0)}
+              - else
+                %span{class: "text-slate-400"} Mixpanel only
+              -# A gap against the blog's own count, so what matters is whether it widened, not whether the figure rose.
+              - if before && earlier&.last.is_a?(Float) && difference
+                %span{class: "block text-xs text-slate-400", title: "Difference in #{vs}"}
+                  was #{earlier.last.negative? ? "−" : "+"}#{number_to_percentage(earlier.last.abs * 100, precision: 0)}
+    %p{class: footnote_class}
+      The fifteen busiest pages; the export has every one. A page far below the rest loses views for a reason of its own,
+      such as a script error that stops Mixpanel loading there.
 
 %div{class: split_grid_class}
   = render layout: "shared/card", locals: {id: "coverage", title: "Days with data", icon: "calendar"} do

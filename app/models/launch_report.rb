@@ -45,6 +45,11 @@ class LaunchReport
     @measures ||= [views, likes, search_clicks, mixpanel_views]
   end
 
+  # From the same days as Mixpanel views, so the two lines describe one window.
+  def mixpanel_share
+    LaunchMixpanelShare.new(@slug, days).share
+  end
+
   def summary
     views = measures.first
     case views.verdict

@@ -45,6 +45,19 @@ RSpec.describe "Consent report", type: :request do
       expect(donut.css("path").size).to eq(3)
     end
 
+    it "sets our views against Mixpanel's on the days it has synced, only once it has" do
+      get consent_report_path
+
+      expect(card("views-against-mixpanel")).to be_empty
+
+      mixpanel_views("/post/a", 40, date: Date.new(2026, 10, 10))
+      get consent_report_path(by: "day")
+
+      expect(card("views-against-mixpanel")).to include("Our views against Mixpanel's")
+      rows = Nokogiri::HTML5(response.body).css("section[aria-labelledby=views-against-mixpanel] tbody tr").map { |row| row.css("td").map { |cell| cell.text.squish } }
+      expect(rows).to eq([["10 Oct, 2026", "100", "40", "60", "40.0%"]])
+    end
+
     context "against an earlier period" do
       before do
         ConsentChoice.collection.insert_one("_id" => "2026-10-03", "day" => "2026-10-03", "countries" => {"GB" => {"shown" => 5, "granted" => 1, "denied" => 2}})

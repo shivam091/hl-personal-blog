@@ -3,9 +3,19 @@
 class ConsentReportsController < ApplicationController
   include BlogStatsFilters
 
+  # Views run to a few hundred a day, so weeks are shown until days are asked for.
+  DEFAULT_GRANULARITY = "week"
+
   def show
     load_blog_stats
+    @granularity = ChartGranularity.new({by: params[:by].presence || DEFAULT_GRANULARITY}, period: @period)
     @consent = ConsentStats.new(@period, country: @stats.country)
+    @analytics = Mixpanel::Summary.new(@period)
+    if @analytics.any?
+      @first_party_views = first_party_views
+      @analytics_views = analytics_views
+      @published = FeedEntry.published_names(@period)
+    end
     @health = @consent.banner_health
 
     respond_to do |format|
@@ -34,5 +44,18 @@ class ConsentReportsController < ApplicationController
     @health_before = consent_before.banner_health if @consent_before
     states_before = consent_before.views_by_state
     @states_before = states_before if states_before.values.sum.positive?
+    return unless @first_party_views
+
+    @first_party_before, @analytics_before = first_party_views(@previous), analytics_views(@previous)
+  end
+
+  # Every country, as Mixpanel's site-wide views aren't cut by one here.
+  def first_party_views(within = @period)
+    within.from.upto(within.to).zip(@stats.daily(:views, within, country: nil)).to_h
+  end
+
+  # Left out on days Mixpanel hasn't synced, which come back nil.
+  def analytics_views(within = @period)
+    within.from.upto(within.to).zip(@analytics.daily_views(within)).to_h.compact
   end
 end

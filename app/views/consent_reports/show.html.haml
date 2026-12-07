@@ -91,6 +91,10 @@
                 %td{class: title_cell_class}= label
                 %td{class: cell_class}= number_with_delimiter(states[state])
                 %td{class: cell_class}= number_to_percentage(states[state] * 100.0 / consent.tracked_views, precision: 1)
+  - if @first_party_views
+    = render "consent_reports/views_against_mixpanel", first_party: @first_party_views, analytics: @analytics_views,
+      published: @published, granularity: @granularity, period: @period, previous: (@previous if @first_party_before), previous_name: @previous_name,
+      first_party_before: @first_party_before, analytics_before: @analytics_before
   = render "consent_reports/banner_by_country", rows: consent.countries, period: @period,
     before: (@consent_before.countries if @consent_before && !@period.compare_countries?), previous_name: @previous_name
 - else

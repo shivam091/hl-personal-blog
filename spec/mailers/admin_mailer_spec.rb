@@ -18,8 +18,10 @@ RSpec.describe AdminMailer, type: :mailer do
       report = LaunchReport.new(entry, 7, today: Date.new(2026, 10, 20))
       allow(report).to receive(:measures) do
         [LaunchReport::Measure.new(label: "Views", value: 60, typical: 20, settled: true),
-         LaunchReport::Measure.new(label: "Search clicks", value: 4, typical: nil, settled: false)]
+         LaunchReport::Measure.new(label: "Search clicks", value: 4, typical: nil, settled: false),
+         LaunchReport::Measure.new(label: "Mixpanel views", value: 30, typical: 10, settled: true)]
       end
+      allow(report).to receive(:mixpanel_share).and_return(0.5)
 
       message = described_class.launch_report(report).message
       html = message.html_part.body.to_s
@@ -29,7 +31,9 @@ RSpec.describe AdminMailer, type: :mailer do
       expect(message.to).to eq(["me@domain.com"])
       expect(message.subject).to eq("Day 7: New <post> is ahead of the typical entry")
       expect(html).to include("New &lt;post&gt;", "300%", "(so far)", 'href="http://example.com/page-views/%2Fpost%2Fnew"')
-      expect(text).to include("- Views: 60, typical 20", "- Search clicks: 4 (so far), typical unknown")
+      expect(text).to include("- Views: 60, typical 20", "- Search clicks: 4 (so far), typical unknown",
+        "Mixpanel's share of its views: 50%")
+      expect(html).to include("Mixpanel's share of its views: 50%")
     end
   end
 
