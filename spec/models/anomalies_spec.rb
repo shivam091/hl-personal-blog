@@ -84,6 +84,42 @@ RSpec.describe Anomalies do
     expect(described_class.new(today: today).flags.map(&:title)).to be_empty
   end
 
+  context "with consent recorded" do
+    def consent_day(day, views: 100, pending: 10, shown: 30, answered: 25, mixpanel: 80)
+      PageView.collection.update_one({"_id" => "/c"}, {"$set" => {"slug" => "/c", "countriesByDay.#{day.iso8601}" => {"IN" => views},
+        "consentByDay.#{day.iso8601}" => {"granted" => views - pending, "pending" => pending}}}, upsert: true)
+      ConsentChoice.collection.insert_one("_id" => day.iso8601, "day" => day.iso8601, "countries" => {"GB" => {"shown" => shown, "granted" => answered, "denied" => 0}})
+      mixpanel_views("/c", mixpanel, date: day)
+    end
+
+    before { (Date.new(2026, 10, 1)..Date.new(2026, 10, 10)).each { |day| consent_day(day) } }
+
+    it "flags Mixpanel missing more views, the banner showing less and more banners unanswered than usual" do
+      consent_day(Date.new(2026, 10, 11), mixpanel: 40, pending: 40, shown: 30, answered: 1)
+      mixpanel_synced(Date.new(2026, 10, 12))
+
+      flags = anomalies.flags.select { |flag| flag.path.first == :consent_report_path }
+      expect(flags.map(&:title)).to eq(["Mixpanel is missing more views than usual", "The cookie banner is showing less", "More banners are going unanswered"])
+      expect(flags.first.detail).to eq("Yesterday, Mixpanel counted 40% of our views, against a usual 80%.")
+      expect(flags.second.detail).to eq("Yesterday, 30 banners for 40 views from readers it should ask, 0.75 per view against a usual 3.00.")
+      expect(flags.first.path).to eq([:consent_report_path, {from: "2026-10-11", to: "2026-10-11"}])
+    end
+
+    it "flags nothing about consent on an ordinary day" do
+      consent_day(Date.new(2026, 10, 11))
+      mixpanel_synced(Date.new(2026, 10, 12))
+
+      expect(anomalies.flags.map(&:path).map(&:first)).not_to include(:consent_report_path)
+    end
+
+    # A sync stores the day it runs on only up to then, so until a later day is synced the last hours are missing.
+    it "leaves Mixpanel's share alone until Mixpanel has synced the day whole" do
+      consent_day(Date.new(2026, 10, 11), mixpanel: 40)
+
+      expect(anomalies.flags.map(&:title)).not_to include("Mixpanel is missing more views than usual")
+    end
+  end
+
   it "flags a sync whose last runs all failed" do
     2.times { |run| SyncRequest.create!(kind: "safe_browsing", status: "failed", finished_at: run.hours.ago) }
     SyncRequest.create!(kind: "feed", status: "failed", finished_at: 1.hour.ago)

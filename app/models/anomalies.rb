@@ -31,7 +31,7 @@ class Anomalies
   end
 
   def flags
-    @flags ||= [views_flag, search_flag, ai_flag, *sync_flags, *service_flags, server_errors_flag, link_safety_flag].compact
+    @flags ||= [views_flag, search_flag, ai_flag, *consent_flags, *sync_flags, *service_flags, server_errors_flag, link_safety_flag].compact
   end
 
   def any?
@@ -103,6 +103,19 @@ class Anomalies
     Flag.new(level: :warning, icon: "search", title: "Search clicks fell",
       detail: "#{now} clicks in the week to #{I18n.l(latest)}, down from #{before} the week before.",
       path: [:search_insight_report_path, {from: (latest - 6).iso8601, to: latest.iso8601}])
+  end
+
+  # Yesterday's consent figures against the days before, so a deploy that broke the banner or Mixpanel's
+  # tracking is flagged the next morning; none on a figure without enough days to call anything usual.
+  def consent_flags
+    days = ConsentDays.new([yesterday], today: @today)
+    day = days.day(yesterday)
+    ConsentDays::RULES.filter_map do |field, rule|
+      value, usual = day.public_send(field), days.usual(field, yesterday)
+      next unless value && usual && rule.crossed?(value, usual)
+
+      Flag.new(level: :warning, icon: rule.icon, title: rule.title, detail: "Yesterday, #{rule.detail.(day, usual)}", path: [:consent_report_path, {from: yesterday.iso8601, to: yesterday.iso8601}])
+    end
   end
 
   def sync_flags
