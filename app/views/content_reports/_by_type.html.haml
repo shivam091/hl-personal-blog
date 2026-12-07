@@ -1,0 +1,22 @@
+-# Google's totals over the latest upload's range, not the period's,
+-# so the range is given where they're headed.
+= report_table([report_th("Type"), report_th("Entries", :right), report_th("New", :right, title: "Published in the period"),
+  report_th("Views", :right), report_th("Per entry", :right, title: "Views in the period per entry"), report_th("Likes", :right), report_th("Clicks", :right),
+  (report_th("AI impressions", :right, title: "Google's total for #{l(ai.covered.begin)} – #{l(ai.covered.end)}, from the latest Generative AI upload") if ai.covered)].compact) do
+  - rows.each do |row|
+    - earlier = previous&.[](row[:type])
+    %tr{class: table_row_class}
+      %td{class: name_cell_class}= row[:type].pluralize.capitalize
+      %td{class: cell_class}= mixpanel_count_figure(row[:entries], earlier&.[](:entries), compared: earlier)
+      %td{class: cell_class}= mixpanel_count_figure(row[:published], earlier&.[](:published), compared: earlier)
+      %td{class: cell_class}= mixpanel_count_figure(row[:views], earlier&.[](:views), compared: earlier)
+      %td{class: cell_class}<
+        - if row[:average_views]
+          = number_with_precision(row[:average_views], precision: 1, delimiter: ",")
+          = row_change(row[:average_views], earlier[:average_views], CompareHelper::MORE_IS_BETTER) if earlier&.[](:average_views)
+        - else
+          \—
+      %td{class: cell_class}= mixpanel_count_figure(row[:likes], earlier&.[](:likes), compared: earlier)
+      %td{class: cell_class}= mixpanel_count_figure(row[:clicks], earlier&.[](:clicks), compared: earlier && search_compared)
+      - if ai.covered
+        %td{class: cell_class}= number_with_delimiter(ai_by_type.fetch(row[:type], 0))

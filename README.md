@@ -88,6 +88,32 @@ There's no list of its own: URL inspection shows every page with Google's
 verdict, and lists the pages not inspected yet with an **Inspect URL now**
 button.
 
+### Site explorer
+
+**Reports → Site explorer** shows the sitemap's pages as a tree of folders
+by URL path, as Bing's Site Explorer does, but with both engines side by
+side: a Google column with each page's latest verdict (an error when
+Google's fetch failed), and a Bing column of its own. A folder shows its
+URLs by Google status and its Google and Bing clicks
+and impressions over the period. **Show** narrows to an issue, such as
+dead links, robots.txt, noindex, redirects or another canonical; Bing's
+"guidelines issues" is left out, as neither engine's API reports it. Bing
+gives no index verdict per page, so a column of its own says whether Bing
+has crawled each one, read off Bing's crawl date, since Bing answers 0 for
+the HTTP code even of pages it has crawled. Two more filters set the engines
+against each other: pages Google has indexed that Bing is known not to have
+crawled, and pages Bing has crawled that Google hasn't indexed. A page Bing
+hasn't been asked about, or refused to answer for, is in neither. Picking
+a page shows what each engine knows of it, with buttons to inspect it again
+in either. **Export CSV** gives every matching page under the folder.
+
+The tree works like a file explorer: folders open and shut in place, each
+with a bar of how much of it Google has indexed and a dot per page for its
+Google status. A search box finds a folder or page and opens the folders
+above it, one button opens or shuts every folder, and the arrow keys, Home
+and End move through it. What's open is remembered for the tab, so picking
+a folder or page doesn't fold the tree back up.
+
 ### Sitemap sync
 
 [`SitemapSyncService`](app/services/sitemap_sync_service.rb) reads the blog's
@@ -233,6 +259,31 @@ its status, URL count and when it was last crawled.
 - **On demand:** **Sync sitemaps** copies them again, and **Submit sitemap**
   (or `bin/rails bing:submit_sitemap`) adds the blog's sitemap. Bing reads a
   submitted sitemap again by itself, so it needs submitting only once.
+
+### Bing insights
+
+**Reports → Bing insights** reads Bing's figures the way Search insights
+reads Google's, with the same cards: top and trending pages and queries,
+clicks by day of the week, branded and non-branded searches, why people
+searched, quick wins, pages to retitle, CTR by position, new and lost
+queries, and queries by position. Bing splits nothing by country, so the
+period is the only filter. Clicks and impressions are the site's daily
+totals; everything about queries and pages, position included, comes from
+Bing's weekly reports, so a period shorter than a week can hold none.
+
+It adds what only Bing's figures, set beside the blog's others, can say:
+
+- **Bing and Google:** Bing's share of the clicks both engines sent, and
+  each page and query on both, with the queries one engine ranks 3+ places
+  higher (10+ impressions on each).
+- **Bing clicks and visits from Bing:** Bing's clicks against the Mixpanel
+  visits it read as coming from Bing search, day by day and page by page.
+- **AI answers and search:** citations from the AI Performance uploads
+  beside Bing clicks and Copilot visits; the cited pages with Bing's clicks
+  over the same days; and the grounding queries with where Bing search
+  ranks the blog for them.
+- **Since Bing last crawled** and **Changed since Bing's last visit,** from
+  URL inspection, with a button that sends the changed pages to IndexNow.
 
 ## Feed entries
 

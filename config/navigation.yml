@@ -97,6 +97,47 @@ shared:
           icon: network
           route: bing_sitemaps
 
+    - label: Reports
+      icon: bar-chart
+      items:
+        - label: Countries
+          icon: map-pin
+          route: country_report
+        - label: Search insights
+          icon: scan-search
+          route: search_insight_report
+        - label: Bing insights
+          icon: telescope
+          route: bing_insight_report
+        - label: Site explorer
+          icon: folder-tree
+          route: site_explorer_report
+        - label: Ranking opportunities
+          icon: target
+          route: ranking_opportunity_report
+        - label: Mixpanel
+          full_label: Mixpanel insights
+          icon: lightbulb
+          route: mixpanel_insight_report
+        - label: Content
+          icon: file
+          route: content_report
+        - label: Content decay
+          icon: clock
+          route: content_decay_report
+        - label: Topic gaps
+          icon: text-search
+          route: topic_gap_report
+        - label: Messages
+          icon: messages-square
+          route: message_report
+        - label: Data quality
+          icon: database
+          route: data_quality_report
+        - label: Consent
+          icon: cookie
+          route: consent_report
+
     - label: Monitoring
       icon: activity
       items:

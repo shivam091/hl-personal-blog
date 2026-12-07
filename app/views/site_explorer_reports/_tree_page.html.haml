@@ -1,0 +1,10 @@
+- picked = @selected&.path == page.path
+%li{role: "treeitem", tabindex: "-1", class: SiteExplorerReportsHelper::TREE_ITEM_CLASS, aria: {level: level, selected: picked.to_s},
+  data: {file_tree_target: "item", path: page.path, name: page.name}}
+  %div{class: [SiteExplorerReportsHelper::TREE_ROW_CLASS, picked ? "bg-sky-100 font-semibold text-slate-900" : "text-slate-600 hover:bg-slate-100"]}
+    %span{class: "size-5 shrink-0", aria: {hidden: true}}
+    = link_to site_explorer_page_url(page), class: SiteExplorerReportsHelper::TREE_LINK_CLASS, tabindex: "-1", title: page.path,
+      data: {action: "file-tree#pick"} do
+      = icon("file-text", size: 15, class: "shrink-0 text-slate-400")
+      %span{class: "truncate"}= page.name
+      %span{class: "ml-auto flex shrink-0 pl-2"}= site_explorer_status_dot(page)

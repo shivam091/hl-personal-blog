@@ -11,6 +11,9 @@ module ReportTablesHelper
   NAME_CELL_CLASS = "px-3 py-1.5 font-medium"
   MUTED_CELL_CLASS = "px-3 py-2 whitespace-nowrap text-slate-500"
   MUTED_NUMBER_CELL_CLASS = "px-3 py-2 text-right tabular-nums text-slate-500"
+  DATE_CELL_CLASS = "px-3 py-1.5 text-right whitespace-nowrap text-slate-500"
+  # For a figure with its change stacked under it, so the two stay one block wide.
+  NOWRAP_CELL_CLASS = "#{REPORT_CELL_CLASS} whitespace-nowrap"
   LIST_HEADING_CLASS = "px-3 py-2.5 font-semibold"
   LIST_HEADING_RIGHT_CLASS = "px-3 py-2.5 text-right font-semibold"
 
@@ -33,6 +36,10 @@ module ReportTablesHelper
   def muted_cell_class = MUTED_CELL_CLASS
 
   def muted_number_cell_class = MUTED_NUMBER_CELL_CLASS
+
+  def date_cell_class = DATE_CELL_CLASS
+
+  def nowrap_cell_class = NOWRAP_CELL_CLASS
 
   def list_heading_class = LIST_HEADING_CLASS
 
@@ -58,6 +65,15 @@ module ReportTablesHelper
     tag.p(class: beside ? card_footer_class.sub("justify-end", "items-center justify-between gap-2") : card_footer_class) do
       safe_join([beside, link_to(url, class: export_class) { safe_join([icon("download", size: 12), label], "\n") }].compact)
     end
+  end
+
+  # A chevron rather than the download icon, so leading on to a fuller page reads apart from an export.
+  def more_link(label, url)
+    link_to(url, class: export_class) { safe_join([label, icon("chevron-right", size: 12)], "\n") }
+  end
+
+  def more_footer(label, url)
+    tag.p(more_link(label, url), class: card_footer_class)
   end
 
   def report_th(content = nil, align = :left, **attributes, &block)

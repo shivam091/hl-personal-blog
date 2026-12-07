@@ -1,0 +1,32 @@
+%div{class: "grid items-start gap-6 lg:grid-cols-2"}
+  = render layout: "shared/card", locals: {id: "bing-crawl-ages", title: "Since Bing last crawled", icon: "clock"} do
+    - ages = search.crawl_ages
+    %div{class: "px-4 py-3"}
+      = ranking_chart(ages.map { |bucket, count| [bucket, count, "bg-slate-600", ChartsHelper::BAR_COLOR] }, total: ages.values.sum,
+        x_title: "Pages", y_title: "Last crawled", label: "Checked pages by how long since Bing last crawled them")
+    %p{class: footnote_class}
+      From each page's latest check on
+      = succeed "," do
+        = link_to "URL inspection", bing_url_inspections_path, class: "font-medium text-slate-700 underline hover:text-slate-900"
+      so a page not checked lately may have been crawled since.
+
+  = render layout: "shared/card", locals: {id: "changed-since-bing-crawl", title: "Changed since Bing's last visit", icon: "refresh"} do
+    - rows = search.changed_since_crawl(views)
+    %p{class: lead_note_class}
+      Pages the sitemap says changed after Bing last crawled them, so Bing still shows the old version. Most read in the period
+      first; IndexNow asks Bing back.
+    - if rows.empty?
+      %p{class: empty_note_class} Bing has every checked page as it is now.
+    - else
+      = report_table([report_th("Page"), report_th("Crawled", :right), report_th("Changed", :right)]) do
+        - rows.first(10).each do |row|
+          - path = IndexCoverage.path_of(row.page.url)
+          %tr{class: table_row_class}
+            %td{class: title_cell_class}
+              = blog_page_link(path, bing_url_inspections_path(q: path), live: row.page.url)
+            %td{class: "px-3 py-1.5 text-right whitespace-nowrap text-slate-500"}= l(row.crawled_at.to_date)
+            %td{class: "px-3 py-1.5 text-right whitespace-nowrap text-slate-500"}= l(row.changed_at.to_date)
+      %div{class: card_footer_class}
+        = button_to submit_selected_bing_index_now_path, params: {ids: rows.map { |row| row.page.id.to_s }}, class: outline_button_class do
+          = icon("radar", size: 14)
+          Send #{pluralize(rows.size, "page")} to IndexNow

@@ -1,0 +1,118 @@
+- content_for :title, "Site explorer"
+- explorer = @explorer
+- folder = explorer.folder
+- selected = @selected
+- columns = @layout.visible_keys
+- figure_columns = %w[google_clicks google_impressions bing_clicks bing_impressions]
+- rate_columns = %w[google_ctr google_position bing_ctr bing_position]
+- time_columns = %w[google_crawled_at bing_crawled_at bing_discovered_at last_modified_at]
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Site explorer
+    %p{class: subtitle_class}
+      The blog's pages by folder, with each one's state in Google and Bing and the clicks each engine sent it.
+      The Google column is Google's index verdict for each page. Bing gives no such verdict per page, so its column says whether Bing has
+      crawled it, and with what result.
+  %div{class: toolbar_class}
+    = columns_button(@layout)
+    = link_to site_explorer_url(format: :csv), class: outline_button_class, title: "Every page matching the filter in this folder and those under it" do
+      = icon("download", size: 14)
+      Export CSV
+
+= render "shared/period_bar", period: @period, keep: [@kept, @sorting], compare: false
+
+%div{class: "mb-4 flex items-center gap-2"}
+  = label_tag "site-explorer-issue", "Show", class: "text-xs font-medium text-slate-500"
+  - options = SiteExplorer::ISSUES.map { |key, label| [label, site_explorer_url(issue: (key unless key == "all"))] }
+  = picker_select_tag(nil, options_for_select(options, site_explorer_url), id: "site-explorer-issue",
+    class: [select_class, "max-w-md"], data: {controller: "visit-select", action: "visit-select#change"})
+
+- if !explorer.any?
+  = render "shared/empty_state", icon: "inbox", message: "No pages yet. Sync the sitemap on URL inspection to bring them in."
+- else
+  -# One frame for the tree and what it opens, so picking a folder or page
+  -# changes them in place, keeping the page where it was scrolled to.
+  = turbo_frame_tag "site-explorer", data: {turbo_action: "advance"} do
+    %div{class: "grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)]"}
+      = render "site_explorer_reports/tree", explorer: explorer
+
+      %div{class: "min-w-0"}
+        %nav{class: "mb-4 flex flex-wrap items-center gap-1 text-sm", aria: {label: "Folder"}}
+          - trail = folder.trail(explorer.root)
+          - trail.each_with_index do |step, index|
+            - if index.positive?
+              %span{class: "text-slate-400", aria: {hidden: true}} /
+            - if step == folder
+              %span{class: "font-semibold text-slate-900", aria: {current: "page"}}= site_explorer_folder_label(step)
+            - else
+              = link_to site_explorer_folder_label(step), site_explorer_folder_url(step), class: "text-slate-600 hover:underline"
+
+        %div{class: split_grid_class}
+          = render layout: "shared/card", locals: {id: "crawl-information", title: "Google index status", icon: "search-check"} do
+            %div{class: "px-4 py-3"}
+              = ranking_chart(site_explorer_status_rows(folder), total: folder.all_pages.size, x_title: "URLs", y_title: "Google status",
+                label: "URLs in /#{folder.path} by Google index status")
+          = render "shared/details", id: "folder-information", title: "Folder information", icon: "folder",
+            rows: [["URLs", number_with_delimiter(folder.all_pages.size)],
+              ["Matching the filter", number_with_delimiter(explorer.matching_count(folder))],
+              ["Crawled by Bing", "#{number_with_delimiter(folder.bing_crawled)} of #{number_with_delimiter(folder.all_pages.size)}"],
+              ["Google clicks", number_with_delimiter(folder.google_clicks)],
+              ["Google impressions", number_with_delimiter(folder.google_impressions)],
+              ["Google CTR", site_explorer_figure(folder, "google_ctr")],
+              ["Google position", site_explorer_figure(folder, "google_position")],
+              ["Bing clicks", number_with_delimiter(folder.bing_clicks)],
+              ["Bing impressions", number_with_delimiter(folder.bing_impressions)],
+              ["Bing CTR", site_explorer_figure(folder, "bing_ctr")],
+              ["Bing position", site_explorer_figure(folder, "bing_position")]]
+
+        - if selected
+          = render "site_explorer_reports/page", page: selected
+        - subfolders = @pagination.page == 1 ? folder.sorted_children : []
+        - if subfolders.empty? && @pagination.total_count.zero?
+          = render "shared/empty_state", icon: "search", message: "No URLs in this folder match. Its folders may have some."
+        - else
+          = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: [@period, @kept, @pagination])) do
+            - subfolders.each do |child|
+              %tr{class: "border-b border-slate-100 bg-slate-50/60 hover:bg-slate-100"}
+                = row_number_blank(@layout)
+                - columns.each do |column|
+                  - case column
+                  - when "path"
+                    %td{class: "px-3 py-2"}
+                      = link_to site_explorer_folder_url(child), class: "flex items-center gap-1.5 font-medium text-slate-900 hover:underline" do
+                        = icon("folder", size: 14, class: "shrink-0 text-slate-500")
+                        = child.name
+                  - when "status"
+                    %td{class: muted_cell_class}= pluralize(number_with_delimiter(explorer.matching_count(child)), "URL")
+                  - when "bing_state"
+                    %td{class: muted_cell_class}= "#{number_with_delimiter(child.bing_crawled)} crawled"
+                  - when *figure_columns
+                    %td{class: "px-3 py-2 text-right tabular-nums"}= number_with_delimiter(child.public_send(column))
+                  - when *rate_columns
+                    %td{class: "px-3 py-2 text-right tabular-nums"}= site_explorer_figure(child, column)
+                  - else
+                    %td{class: muted_cell_class}
+            - @pagination.records.each.with_index(@pagination.first_item) do |page, number|
+              - picked = selected&.path == page.path
+              %tr{class: ["border-b border-slate-100 last:border-b-0", picked ? "bg-sky-50" : "hover:bg-slate-50"], aria: {selected: (picked ? "true" : nil)}}
+                = layout_row_number(@layout, number)
+                - columns.each do |column|
+                  - case column
+                  - when "path"
+                    %td{class: "max-w-md px-3 py-2"}
+                      = blog_page_link(page.name, site_explorer_url(path: page.path, page: (@pagination.page if @pagination.page > 1), **@pagination.query),
+                        live: page.url, title: page.path, truncate: true)
+                  - when "status"
+                    %td{class: "px-3 py-2"}= site_explorer_status_badge(page.status)
+                  - when "bing_state"
+                    %td{class: "px-3 py-2"}= site_explorer_bing_badge(page)
+                  - when *figure_columns
+                    %td{class: "px-3 py-2 text-right tabular-nums"}= number_with_delimiter(page.public_send(column))
+                  - when *rate_columns
+                    %td{class: "px-3 py-2 text-right tabular-nums"}= site_explorer_figure(page, column)
+                  - when *time_columns
+                    %td{class: muted_cell_class}= time_or_dash(page.public_send(column))
+                  - when "http_status"
+                    %td{class: "px-3 py-2 text-right tabular-nums text-slate-500"}= page.http_status || "—"
+          = pagination_nav @pagination, keep: [@period, @kept, @sorting]
