@@ -1,0 +1,43 @@
+- report = @report
+- before = report.previous
+- higher = DashboardHelper::HIGHER_IS_BETTER
+- lower = DashboardHelper::Kpi.new(lower_is_better: true)
+
+= render "mixpanel/header", title: "Site search",
+  subtitle: "What readers type into the blog's search, and what they look for but don't find."
+
+- terms = report.search_terms
+- if terms.empty?
+  = render "shared/empty_state", message: "No searches in this period."
+- else
+  %dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
+    = render "dashboard/tile", label: "Searches", tile_icon: "search", value: number_with_delimiter(report.searches),
+      change: metric_change(report.searches, before&.searches, higher), compared_with: @period.previous
+    = render "dashboard/tile", label: "Terms", tile_icon: "list", value: number_with_delimiter(terms.size),
+      change: metric_change(terms.size, before&.search_terms&.size, higher), compared_with: @period.previous
+    = render "dashboard/tile", label: "Found nothing", tile_icon: "alert-circle", value: metric_value(report.not_found_share, :percent),
+      change: metric_change(report.not_found_share, before&.not_found_share, lower, format: :percent), compared_with: @period.previous
+    = render "dashboard/tile", label: "Sessions searching", tile_icon: "route", change: nil,
+      value: metric_value((report.sessions.count { |session| session.search_terms.any? }.fdiv(report.sessions.size) if report.sessions.any?), :percent)
+
+  %div{class: "grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "terms", title: "Top search terms", icon: "text-search"} do
+      = report_table([report_th("Term"), report_th("Searches", :right), report_th("Sessions", :right), report_th("Results", :right, title: "Mean results shown"), report_th("Found nothing", :right)]) do
+        - terms.first(30).each do |term|
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= term.term
+            %td{class: cell_class}= term.searches
+            %td{class: cell_class}= term.sessions
+            %td{class: cell_class}= term.results ? number_with_precision(term.results, precision: 1) : "—"
+            %td{class: "#{cell_class} #{"text-amber-700" if term.not_found.positive?}"}= metric_value(term.not_found_share, :percent)
+    = render layout: "shared/card", locals: {id: "not-found", title: "Searched for but not found", icon: "alert-circle"} do
+      %p{class: lead_note_class} Posts worth writing, or words worth adding to existing ones.
+      - missing = terms.select { |term| term.not_found.positive? }.sort_by { |term| -term.not_found }
+      - if missing.empty?
+        %p{class: empty_note_class} Every search found something.
+      - else
+        = report_table([report_th("Term"), report_th("Found nothing", :right)]) do
+          - missing.first(30).each do |term|
+            %tr{class: table_row_class}
+              %td{class: name_cell_class}= term.term
+              %td{class: cell_class}= term.not_found

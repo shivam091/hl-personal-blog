@@ -1,0 +1,157 @@
+- report = @report
+- before = report.previous
+- higher = DashboardHelper::HIGHER_IS_BETTER
+- lower = DashboardHelper::Kpi.new(lower_is_better: true)
+- granularity = @granularity
+- keys = granularity.dates(report.dates)
+- export = capture do
+  = link_to list_url(@period, @granularity, format: :csv), class: outline_button_class do
+    = icon("download", size: 14)
+    Export CSV
+
+= render "mixpanel/header", title: "Mixpanel", keep: [@granularity], actions: export,
+  subtitle: "Every visit Mixpanel recorded, built into sessions: who came, from where, what they read and did. Bots and other hosts' traffic are left out."
+
+- if !report.any?
+  = render "shared/empty_state",
+    message: "No Mixpanel events yet. Set the mixpanel credentials (project id, service account) and sync."
+- else
+  - totals = report.totals
+  - was = before&.totals
+  %dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
+    = render "dashboard/tile", label: "Visitors", tile_icon: "users", spark: report.daily(:visitors).map(&:to_i),
+      hint: "Distinct devices with a visit in the period, each counted once however many days they came. Only readers who accepted cookies or live where none are needed.",
+      value: number_with_delimiter(totals.visitors), change: metric_change(totals.visitors, was&.visitors, higher), compared_with: @period.previous
+    = render "dashboard/tile", label: "Sessions", tile_icon: "route", spark: report.daily(:sessions).map(&:to_i),
+      hint: "Visits, by the session id the blog registers; a visit ends after 30 minutes without reading.",
+      value: number_with_delimiter(totals.sessions), change: metric_change(totals.sessions, was&.sessions, higher), compared_with: @period.previous
+    = render "dashboard/tile", label: "Page views", tile_icon: "eye", spark: report.daily(:page_views).map(&:to_i),
+      hint: "Pages opened, sent once each new page's title is in.",
+      value: number_with_delimiter(totals.page_views), change: metric_change(totals.page_views, was&.page_views, higher), compared_with: @period.previous
+    = render "dashboard/tile", label: "Engagement rate", tile_icon: "trending-up",
+      hint: "Sessions with #{Mixpanel::Session::ENGAGED_SECONDS} or more seconds of active reading, a second page, or anything worth counting done.",
+      value: metric_value(totals.engagement_rate, :percent),
+      change: metric_change(totals.engagement_rate, was&.engagement_rate, higher, format: :percent), compared_with: @period.previous
+    = render "dashboard/tile", label: "Reading time per session", tile_icon: "timer",
+      hint: "Seconds the tab was visible and the reader active within the last 30 seconds, added up over the session's pages.",
+      value: mixpanel_seconds(totals.seconds_per_session),
+      change: metric_change(totals.seconds_per_session, was&.seconds_per_session, higher, format: :duration), compared_with: @period.previous
+    = render "dashboard/tile", label: "Pages per session", tile_icon: "files",
+      hint: "Page views over sessions.", value: metric_value(totals.pages_per_session, :score),
+      change: metric_change(totals.pages_per_session, was&.pages_per_session, higher), compared_with: @period.previous
+    = render "dashboard/tile", label: "Returning visitors", tile_icon: "repeat",
+      hint: "Visitors whose visit in the period wasn't their first, out of every visitor.",
+      value: metric_value(report.returning_share, :percent),
+      change: metric_change(report.returning_share, before&.returning_share, higher, format: :percent), compared_with: @period.previous
+    = render "dashboard/tile", label: "Goal sessions", tile_icon: "goal",
+      hint: "Sessions that subscribed, sent a message, downloaded the résumé or followed a contact link.",
+      value: number_with_delimiter(totals.goals), change: metric_change(totals.goals, was&.goals, higher), compared_with: @period.previous
+
+  - if report.bot_sessions.positive?
+    %p{class: "-mt-3 mb-6 text-xs text-slate-500"}
+      Left out: #{pluralize(number_with_delimiter(report.bot_sessions), "bot session")} (#{pluralize(number_with_delimiter(report.bot_events), "event")}).
+      = link_to "See them", mixpanel_sessions_path(bots: 1, **@period.query), class: "font-medium text-slate-700 underline hover:text-slate-900"
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "daily", title: "Visitors, sessions and page views", icon: "trending-up",
+      actions: chart_granularity_picker(granularity, "Figures", "mixpanel-by")} do
+      %div{class: "px-4 py-3"}
+        = line_chart(keys, [ChartsHelper::Series.new(name: "Visitors", values: granularity.sums(report.dates, report.daily(:visitors))),
+          ChartsHelper::Series.new(name: "Sessions", values: granularity.sums(report.dates, report.daily(:sessions))),
+          ChartsHelper::Series.new(name: "Page views", values: granularity.sums(report.dates, report.daily(:page_views)), dashed: true)],
+          y_title: "Count", label: "Mixpanel visitors, sessions and page views per #{granularity.by}", per: granularity.per)
+        %p{class: footnote_class} A day's visitors are added up over a week or month, so a reader who came on two days counts twice there.
+
+    = render layout: "shared/card", locals: {id: "quality", title: "Visit quality", icon: "timer"} do
+      %div{class: "px-4 py-3"}
+        - sum = ->(measure) { granularity.sums(report.dates, report.daily(measure)) }
+        - goals, engaged, sessions = sum.(:goals), sum.(:engaged), sum.(:sessions)
+        - colors = ChartsHelper::SHARE_COLORS
+        = stacked_chart(keys, [ChartsHelper::Series.new(name: "Reached a goal", values: goals, color: colors[2]),
+          ChartsHelper::Series.new(name: "Engaged", values: engaged.zip(goals).map { |all, goal| all && all - goal.to_i }, color: colors[0]),
+          ChartsHelper::Series.new(name: "Bounced", values: sessions.zip(engaged).map { |all, kept| all && all - kept.to_i }, color: "#cbd5e1")],
+          per: granularity.per, y_title: "Sessions", total_name: "Sessions", label: "Sessions per #{granularity.by} that reached a goal, were engaged, or bounced")
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-3"}
+    - [["sources", "Sources", "compass", report.breakdown(:source, limit: 10), "source"],
+      ["landing", "Landing pages", "log-in", report.landing_pages(limit: 10), "landing"],
+      ["countries", "Countries", "map-pin", report.breakdown(:country, limit: 10), "country"]].each do |id, title, icon_name, rows, filter|
+      = render layout: "shared/card", locals: {id: id, title: title, icon: icon_name} do
+        - if rows.empty?
+          %p{class: empty_note_class} No sessions in this period.
+        - else
+          = report_table([report_th(title.singularize), report_th("Sessions", :right), report_th("Engaged", :right), report_th("Goals", :right)]) do
+            - rows.each do |row|
+              %tr{class: table_row_class}
+                %td{class: "#{name_cell_class} max-w-48 truncate", title: row.key}
+                  - label = filter == "country" ? country_label(row.key) : row.key
+                  = link_to label, mixpanel_sessions_path(filter => row.key, **@period.query), class: "hover:underline"
+                %td{class: cell_class}= number_with_delimiter(row.sessions)
+                %td{class: cell_class}= metric_value(row.engagement_rate, :percent)
+                %td{class: cell_class}= number_with_delimiter(row.goals)
+        %p{class: card_footer_class}
+          = link_to "More", (id == "landing" ? mixpanel_pages_path(**@period.query) : mixpanel_acquisition_path(**@period.query)), class: "font-medium text-slate-700 hover:underline"
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "conversions", title: "What visits achieved", icon: "goal"} do
+      = report_table([report_th("Did"), report_th("Sessions", :right), report_th("Visitors", :right), report_th("Of sessions", :right)]) do
+        - report.conversions.each do |key, label, count, people|
+          %tr{class: table_row_class}
+            %td{class: "#{name_cell_class} max-w-56 truncate", title: label}
+              = link_to label, mixpanel_sessions_path(goal: key, **@period.query), class: "hover:underline"
+            %td{class: cell_class}= number_with_delimiter(count)
+            %td{class: cell_class}= number_with_delimiter(people)
+            %td{class: cell_class}= metric_value((count.fdiv(totals.sessions) if totals.sessions.positive?), :percent)
+
+    = render layout: "shared/card", locals: {id: "devices", title: "Devices", icon: "cpu"} do
+      %div{class: "px-4 py-3"}
+        = donut_chart(report.breakdown(:device).to_h { |row| [row.key.to_s.humanize, row.sessions] }, label: "Sessions by device", unit: "session", empty: "No sessions.")
+      = report_table([report_th("Browser"), report_th("Sessions", :right), report_th("Engaged", :right)]) do
+        - report.breakdown(:browser, limit: 6).each do |row|
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= row.key
+            %td{class: cell_class}= number_with_delimiter(row.sessions)
+            %td{class: cell_class}= metric_value(row.engagement_rate, :percent)
+
+  %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "when", title: "When readers come", icon: "clock"} do
+      %div{class: "px-4 py-3"}
+        - max = report.by_hour.map(&:last).max.to_f
+        %p{class: "mb-1 text-xs font-medium text-slate-500"} Sessions by hour started (#{Time.zone.tzinfo.friendly_identifier(true)})
+        %div{class: "grid grid-cols-12 gap-0.5 sm:grid-cols-24"}
+          - report.by_hour.each do |hour, count|
+            = heat_cell(count.to_s, count, max, class: "h-8 text-xs", tip: chart_tip("#{format("%02d", hour)}:00", [{value: count, name: "Sessions"}]))
+        %div{class: "mt-3 grid grid-cols-7 gap-0.5"}
+          - week_max = report.by_weekday.map(&:last).max.to_f
+          - report.by_weekday.each do |day, count|
+            = heat_cell("#{day} #{count}", count, week_max, class: "h-8 text-xs", tip: chart_tip(day, [{value: count, name: "Sessions"}]))
+
+    = render layout: "shared/card", locals: {id: "paths", title: "Common routes through the blog", icon: "route"} do
+      %p{class: lead_note_class} The first pages of visits that went on past one, in order, the commonest first.
+      - paths = report.paths(limit: 10)
+      - if paths.empty?
+        %p{class: empty_note_class} No visits in this period.
+      - else
+        = report_table([report_th("Route"), report_th("Sessions", :right)]) do
+          - paths.each do |route, count|
+            %tr{class: table_row_class}
+              %td{class: "#{name_cell_class} max-w-md truncate text-xs"}= safe_join(route.map { |path| tag.span(path, class: "font-mono") }, " → ")
+              %td{class: cell_class}= number_with_delimiter(count)
+
+  = render layout: "shared/card", locals: {id: "latest", title: "Latest sessions", icon: "route", class: "mb-6"} do
+    - latest = report.sessions.last(8).reverse
+    - if latest.empty?
+      %p{class: empty_note_class} No sessions in this period.
+    - else
+      = report_table([report_th("Started"), report_th("Visitor"), report_th("Source"), report_th("Landed on"), report_th("Pages", :right), report_th("Reading", :right), report_th("Did")]) do
+        - latest.each do |session|
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= mixpanel_session_link(session)
+            %td{class: muted_cell_class}= mixpanel_visitor_link(session.visitor_id)
+            %td{class: muted_cell_class}= mixpanel_source(session)
+            %td{class: name_cell_class}= mixpanel_page_link(session.landing_path)
+            %td{class: cell_class}= session.page_views
+            %td{class: cell_class}= mixpanel_seconds(session.engaged_seconds)
+            %td{class: muted_cell_class}= mixpanel_conversion_badges(session.conversions)
+    %p{class: card_footer_class}
+      = link_to "Every session", mixpanel_sessions_path(**@period.query), class: "font-medium text-slate-700 hover:underline"

@@ -1,0 +1,48 @@
+- sessions = @sessions
+- content_for :title, "Mixpanel visitor"
+- add_breadcrumb "Visitor #{params[:id].first(8)}"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Visitor #{params[:id].first(8)}
+    %p{class: subtitle_class}
+      #{pluralize(sessions.size, "visit")} from #{l(sessions.last.started_at, format: :long)} to #{l(sessions.first.started_at, format: :long)},
+      #{pluralize(sessions.sum(&:page_views), "page")} and #{mixpanel_seconds(sessions.sum(&:engaged_seconds))} of reading.
+
+%dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
+  = render "dashboard/tile", label: "Visits", tile_icon: "route", value: sessions.size, change: nil
+  = render "dashboard/tile", label: "Days visited", tile_icon: "calendar", value: sessions.map(&:date).uniq.size, change: nil
+  = render "dashboard/tile", label: "Came first from", tile_icon: "compass", value: mixpanel_source(sessions.last), change: nil
+  = render "dashboard/tile", label: "Did", tile_icon: "goal", change: nil,
+    value: (sessions.flat_map(&:conversions).uniq.presence&.then { |keys| mixpanel_conversion_badges(keys) } || "Read only")
+
+= render layout: "shared/card", locals: {id: "visits", title: "Visits, latest first", icon: "repeat"} do
+  %div{class: "overflow-x-auto"}
+    %table{class: table_class}
+      %thead{class: table_head_class}
+        %tr
+          = report_th "Visit"
+          = report_th "Source"
+          = report_th "Landed on"
+          = report_th "Pages", :right
+          = report_th "Reading", :right
+          = report_th "Did"
+      - sessions.each do |session|
+        - details_id = "visit-#{session.id.parameterize}"
+        %tbody{class: "border-b border-slate-100 last:border-b-0", data: {controller: "disclosure"}}
+          %tr{class: "hover:bg-slate-50"}
+            %td{class: "px-3 py-2 whitespace-nowrap"}
+              %span{class: "inline-flex items-center gap-1.5"}
+                %button{type: "button", class: "group inline-flex rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900",
+                  aria: {expanded: "false", controls: details_id, label: "Show the pages of visit #{session.number}"},
+                  data: {action: "disclosure#toggle", disclosure_target: "button"}}
+                  = icon("chevron-down", class: "transition-transform duration-150 group-aria-expanded:rotate-180")
+                = mixpanel_session_link(session, "##{session.number} · #{l(session.started_at, format: :short)}")
+            %td{class: muted_cell_class}= mixpanel_source(session)
+            %td{class: name_cell_class}= mixpanel_page_link(session.landing_path)
+            %td{class: cell_class}= session.page_views
+            %td{class: cell_class}= mixpanel_seconds(session.engaged_seconds)
+            %td{class: muted_cell_class}= mixpanel_conversion_badges(session.conversions)
+          %tr{id: details_id, hidden: true, class: "bg-slate-50", data: {disclosure_target: "panel"}}
+            %td{colspan: 6, class: "px-3 pt-1 pb-4 whitespace-normal"}
+              = render "mixpanel/sessions/pages", session: session, events: @events.fetch(session.id, [])

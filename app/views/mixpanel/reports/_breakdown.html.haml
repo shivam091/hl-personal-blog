@@ -1,0 +1,22 @@
+-# A breakdown of sessions by one value, with how its readers read and
+-# converted, each value opening onto its sessions where it can be filtered.
+- filter = local_assigns[:filter]
+- name = local_assigns[:name]
+- if rows.empty?
+  %p{class: empty_note_class} None in this period.
+- else
+  = report_table([report_th(label), report_th("Sessions", :right), report_th("Visitors", :right), report_th("Engaged", :right),
+    report_th("Reading/session", :right), report_th("Goals", :right)]) do
+    - rows.each do |row|
+      %tr{class: table_row_class}
+        %td{class: "#{name_cell_class} max-w-56 truncate", title: row.key}
+          - text = name ? name.(row.key) : row.key
+          = filter && row.key != "(none)" ? link_to(text, mixpanel_sessions_path(filter => row.key, **@period.query), class: "hover:underline") : text
+        %td{class: cell_class}= number_with_delimiter(row.sessions)
+        %td{class: cell_class}= number_with_delimiter(row.visitors)
+        %td{class: cell_class}= metric_value(row.engagement_rate, :percent)
+        %td{class: cell_class}= mixpanel_seconds(row.seconds_per_session)
+        %td{class: cell_class}
+          = number_with_delimiter(row.goals)
+          - if row.goals.positive?
+            %span{class: "block text-xs text-slate-500"}= metric_value(row.goal_rate, :percent)
