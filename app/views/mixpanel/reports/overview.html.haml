@@ -4,12 +4,10 @@
 - lower = DashboardHelper::Kpi.new(lower_is_better: true)
 - granularity = @granularity
 - keys = granularity.dates(report.dates)
-- export = capture do
-  = link_to list_url(@period, @granularity, format: :csv), class: outline_button_class do
-    = icon("download", size: 14)
-    Export CSV
+-# A card with a chart and a table offers each's CSV in one footer.
+- csv_links = ->(links) { tag.p(class: "#{card_footer_class} gap-4") { safe_join(links.map { |label, key| link_to(mixpanel_export_url(key), class: export_class) { safe_join([icon("download", size: 12), label], "\n") } }) } }
 
-= render "mixpanel/header", title: "Mixpanel", keep: [@granularity], actions: export,
+= render "mixpanel/header", title: "Mixpanel", keep: [@granularity],
   subtitle: "Every visit Mixpanel recorded, built into sessions: who came, from where, what they read and did. Bots and other hosts' traffic are left out."
 
 - if !report.any?
@@ -61,6 +59,7 @@
           ChartsHelper::Series.new(name: "Page views", values: granularity.sums(report.dates, report.daily(:page_views)), dashed: true)],
           y_title: "Count", label: "Mixpanel visitors, sessions and page views per #{granularity.by}", per: granularity.per)
         %p{class: footnote_class} A day's visitors are added up over a week or month, so a reader who came on two days counts twice there.
+      = csv_footer(mixpanel_export_url("daily"), "CSV by day")
 
     = render layout: "shared/card", locals: {id: "quality", title: "Visit quality", icon: "timer"} do
       %div{class: "px-4 py-3"}
@@ -71,6 +70,7 @@
           ChartsHelper::Series.new(name: "Engaged", values: engaged.zip(goals).map { |all, goal| all && all - goal.to_i }, color: colors[0]),
           ChartsHelper::Series.new(name: "Bounced", values: sessions.zip(engaged).map { |all, kept| all && all - kept.to_i }, color: "#cbd5e1")],
           per: granularity.per, y_title: "Sessions", total_name: "Sessions", label: "Sessions per #{granularity.by} that reached a goal, were engaged, or bounced")
+      = csv_footer(mixpanel_export_url("visit-quality"), "CSV by day")
 
   -# Without an earlier period holding data nothing is compared, so a first period's rows don't all read as new.
   - compared = !before.nil?
@@ -99,8 +99,11 @@
                 %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.sessions), row.sessions, prior&.sessions, more, compared: compared)
                 %td{class: cell_class}= mixpanel_figure(metric_value(row.engagement_rate, :percent), row.engagement_rate, prior&.engagement_rate, rate, compared: compared)
                 %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.goals), row.goals, prior&.goals, more, compared: compared)
-        %p{class: card_footer_class}
+        %p{class: "#{card_footer_class} gap-4"}
           = link_to "More", (id == "landing" ? mixpanel_pages_path(**@period.query) : mixpanel_acquisition_path(**@period.query)), class: "font-medium text-slate-700 hover:underline"
+          = link_to mixpanel_export_url(id == "landing" ? "landing-pages" : id), class: export_class do
+            = icon("download", size: 12)
+            CSV
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "conversions", title: "What visits achieved", icon: "goal"} do
@@ -121,6 +124,7 @@
             %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, count_before, more, compared: compared)
             %td{class: cell_class}= mixpanel_figure(number_with_delimiter(people), people, people_before, more, compared: compared)
             %td{class: cell_class}= mixpanel_figure(metric_value(share.(count, totals), :percent), share.(count, totals), (share.(count_before, was) if count_before), rate, compared: compared)
+      = csv_footer(mixpanel_export_url("conversions"))
 
     = render layout: "shared/card", locals: {id: "devices", title: "Devices", icon: "cpu"} do
       %div{class: "px-4 py-3"}
@@ -135,6 +139,7 @@
             %td{class: name_cell_class}= row.key
             %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.sessions), row.sessions, prior&.sessions, more, compared: compared)
             %td{class: cell_class}= mixpanel_figure(metric_value(row.engagement_rate, :percent), row.engagement_rate, prior&.engagement_rate, rate, compared: compared)
+      = csv_links.([["Devices CSV", "devices"], ["Browsers CSV", "browsers"]])
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "when", title: "When readers come", icon: "clock"} do
@@ -148,6 +153,7 @@
           - week_max = report.by_weekday.map(&:last).max.to_f
           - report.by_weekday.each do |day, count|
             = heat_cell("#{day} #{count}", count, week_max, class: "h-8 text-xs", tip: chart_tip(day, [{value: count, name: "Sessions"}]))
+      = csv_links.([["By hour CSV", "hours"], ["By weekday CSV", "weekdays"]])
 
     = render layout: "shared/card", locals: {id: "paths", title: "Common routes through the blog", icon: "route"} do
       %p{class: lead_note_class} The first pages of visits that went on past one, in order, the commonest first.
@@ -164,6 +170,7 @@
             %tr{class: table_row_class}
               %td{class: "#{name_cell_class} max-w-md truncate text-xs"}= safe_join(route.map { |path| tag.span(path, class: "font-mono") }, " → ")
               %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, routes_before[route], more, compared: compared)
+        = csv_footer(mixpanel_export_url("routes"))
 
   = render layout: "shared/card", locals: {id: "latest", title: "Latest sessions", icon: "route", class: "mb-6"} do
     - latest = report.sessions.last(8).reverse

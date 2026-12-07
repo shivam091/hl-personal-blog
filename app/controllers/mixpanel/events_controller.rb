@@ -14,10 +14,11 @@ module Mixpanel
       @filtering = Filtering.new(params, fields: SEARCH_FIELDS)
       @rows = searched(@report.event_names)
       @total = @report.event_totals(names_of(@rows))
-      return unless (previous = @report.previous)
-
-      @previous_rows = searched(previous.event_names)
-      @previous_total = previous.event_totals(names_of(@previous_rows))
+      if (previous = @report.previous)
+        @previous_rows = searched(previous.event_names)
+        @previous_total = previous.event_totals(names_of(@previous_rows))
+      end
+      send_export if request.format.csv?
     end
 
     def show
@@ -26,6 +27,11 @@ module Mixpanel
     end
 
     private
+
+    def send_export
+      send_csv Exports::Events.new(@rows, total: @total, previous_rows: @previous_rows, previous_total: @previous_total).to_csv("events"),
+        filename: "mixpanel-events-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv", detail: "Mixpanel events, #{@period}"
+    end
 
     def searched(rows)
       text = @filtering.values[:q]

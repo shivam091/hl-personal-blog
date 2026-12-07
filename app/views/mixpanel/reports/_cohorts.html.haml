@@ -24,3 +24,5 @@
                   = heat_cell(number_to_percentage(share * 100, precision: 0), share * 100, [max * 100, 1].max, class: "h-6 min-w-10",
                     tip: chart_tip("Week of #{l(cohort.week, format: "%-d %b")}, week #{week}", [{value: cohort.returned[week], name: "came back, of #{cohort.visitors}"}]))
   %p{class: footnote_class} Blank weeks haven't happened yet for that cohort.
+  - if local_assigns[:export]
+    = csv_footer(local_assigns[:export])

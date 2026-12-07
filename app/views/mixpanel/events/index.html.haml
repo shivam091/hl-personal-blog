@@ -32,3 +32,4 @@
           %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row[:visitors]), row[:visitors], was&.dig(:visitors), CompareHelper::MORE_IS_BETTER, compared: compared)
           %td{class: cell_class}
             = mixpanel_figure(per_session.(row)&.then { |value| number_with_precision(value, precision: 1) } || "—", per_session.(row), (per_session.(was) if was), ratio, compared: compared)
+    = csv_footer(mixpanel_export_url("events"))

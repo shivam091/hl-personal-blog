@@ -43,6 +43,7 @@
             %td{class: cell_class}= mixpanel_figure(term.results ? number_with_precision(term.results, precision: 1) : "—", term.results, was&.results, results, compared: compared)
             %td{class: "#{cell_class} #{"text-amber-700" if term.not_found.positive?}"}
               = mixpanel_figure(metric_value(term.not_found_share, :percent), term.not_found_share, was&.not_found_share, CompareHelper::HIGHER_RATE_IS_WORSE, compared: compared)
+      = csv_footer(mixpanel_export_url("terms"))
     = render layout: "shared/card", locals: {id: "not-found", title: "Searched for but not found", icon: "alert-circle"} do
       %p{class: lead_note_class} Posts worth writing, or words worth adding to existing ones.
       - missing = terms.select { |term| term.not_found.positive? }.sort_by { |term| -term.not_found }
@@ -56,3 +57,4 @@
             %tr{class: table_row_class}
               %td{class: name_cell_class}= term.term
               %td{class: cell_class}= mixpanel_figure(number_with_delimiter(term.not_found), term.not_found, was&.not_found, CompareHelper::LESS_IS_BETTER, compared: compared)
+        = csv_footer(mixpanel_export_url("not-found"))

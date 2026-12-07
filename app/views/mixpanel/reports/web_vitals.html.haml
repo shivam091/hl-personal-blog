@@ -37,6 +37,7 @@
               = mixpanel_figure(metric_value(vital.share("needs-improvement"), :percent), vital.share("needs-improvement"), was&.share("needs-improvement"), worse, compared: compared)
             %td{class: "#{cell_class} #{"text-red-700" if vital.share("poor").to_f > 0.1}"}
               = mixpanel_figure(metric_value(vital.share("poor"), :percent), vital.share("poor"), was&.share("poor"), worse, compared: compared)
+      = csv_footer(mixpanel_export_url("ratings"))
     = render layout: "shared/card", locals: {id: "devices", title: "By device", icon: "cpu"} do
       - was_devices = before ? before.vital_devices.to_h.transform_values { |list| list.index_by(&:metric) } : {}
       = report_table([report_th("Device"), *Mixpanel::Event::WEB_VITALS.map { |metric| report_th(metric, :right) }],
@@ -48,6 +49,7 @@
             - list.each do |vital|
               %td{class: "#{cell_class} #{web_vital_rating_class(vital.rating&.underscore&.to_sym)}"}
                 = mixpanel_figure(mixpanel_vital_value(vital), vital.p75, was_devices.dig(device, vital.metric)&.p75, speed.(vital.metric), compared: compared)
+      = csv_footer(mixpanel_export_url("devices"))
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-3"}
     - %w[LCP INP CLS].each do |metric|
@@ -70,3 +72,4 @@
                 %td{class: name_cell_class}= mixpanel_page_link(path)
                 %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was_count, CompareHelper::MORE_IS_BETTER, compared: compared)
                 %td{class: cell_class}= mixpanel_figure(mixpanel_vital_value(metric, p75), p75, was_p75, speed.(metric), compared: compared)
+          = csv_footer(mixpanel_export_url("pages-#{metric.downcase}"))

@@ -7,7 +7,7 @@
 - if cohorts.all? { |cohort| cohort.visitors.zero? }
   = render "shared/empty_state", message: "No first visits in the #{Mixpanel::Report::RETENTION_WEEKS} weeks to #{l(@period.to)}."
 - else
-  = render "mixpanel/reports/cohorts", cohorts: cohorts, class: "mb-6"
+  = render "mixpanel/reports/cohorts", cohorts: cohorts, class: "mb-6", export: mixpanel_export_url("cohorts")
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "stickiness", title: "Days each visitor came", icon: "calendar"} do
@@ -17,6 +17,7 @@
       - else
         %div{class: "px-4 py-3"}
           = funnel_chart(days.map { |count, visitors| [pluralize(count, "day"), visitors] }, label: "Visitors by how many of the period's days they came", unit: "visitor")
+      = csv_footer(mixpanel_export_url("stickiness"))
     = render layout: "shared/card", locals: {id: "new-returning", title: "New and returning", icon: "repeat"} do
       - previous = report.previous
       - compared = !previous.nil?
@@ -36,3 +37,4 @@
             %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.sessions), row.sessions, was&.sessions, CompareHelper::MORE_IS_BETTER, compared: compared)
             %td{class: cell_class}= mixpanel_figure(metric_value(row.engagement_rate, :percent), row.engagement_rate, was&.engagement_rate, CompareHelper::HIGHER_RATE_IS_BETTER, compared: compared)
             %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.goals), row.goals, was&.goals, CompareHelper::MORE_IS_BETTER, compared: compared)
+      = csv_footer(mixpanel_export_url("new-returning"))

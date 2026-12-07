@@ -34,5 +34,6 @@
           %td{class: cell_class}= l(visitor.first_seen, format: :short)
           %td{class: muted_cell_class}= [visitor.country && country_label(visitor.country), visitor.device&.humanize].compact.join(" · ")
           %td{class: muted_cell_class}= mixpanel_conversion_badges(visitor.conversions)
+    = csv_footer(mixpanel_export_url("visitors"))
 
 = pagination_nav @pagination, keep: [@period, @filtering, @sorting]

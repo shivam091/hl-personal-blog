@@ -41,15 +41,17 @@ module Mixpanel
       @period = Period.new(params)
       @filtering = Filtering.new(search_params, fields: search_fields, tabs: TABS)
       sessions = @filtering.apply(in_period(@period)).order(started_at: :desc, _id: :desc)
-      @pagination = Pagination.new(sessions, params, default_per_page: 25)
-      @sessions = @pagination.records.to_a
-      @tab_counts = @filtering.tab_counts(in_period(@period))
       # Over every matching session rather than the page shown, so the total
       # holds however the list is paged.
       @totals = totals(sessions)
       # The same search over the period compared with, once anything was stored then.
       previous = Report.new(@period).previous
       @previous_totals = totals(@filtering.apply(in_period(previous.period))) if previous
+      return send_export(sessions) if request.format.csv?
+
+      @pagination = Pagination.new(sessions, params, default_per_page: 25)
+      @sessions = @pagination.records.to_a
+      @tab_counts = @filtering.tab_counts(in_period(@period))
       # A page's events at once rather than per row, for the inner tables.
       @events = Event.where(:session_id.in => @sessions.map(&:id)).order(time: :asc).to_a.group_by(&:session_id)
     end
@@ -63,6 +65,12 @@ module Mixpanel
     end
 
     private
+
+    # Pages are left behind, as they're the bulk of a session and no column reads them.
+    def send_export(sessions)
+      send_csv Exports::Sessions.new(sessions.without(:pages), total: @totals, previous_total: @previous_totals).to_csv("sessions"),
+        filename: "mixpanel-sessions-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv", detail: "Mixpanel sessions, #{@period}"
+    end
 
     def in_period(period)
       Session.where(date: period.from..period.to)

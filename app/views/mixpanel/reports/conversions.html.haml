@@ -12,7 +12,8 @@
   = render "shared/empty_state", message: "No sessions in this period."
 - else
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
-    = render "mixpanel/reports/reading_funnel", report: report, before: before, before_name: @period.previous.to_s
+    = render "mixpanel/reports/reading_funnel", report: report, before: before, before_name: @period.previous.to_s,
+      export: mixpanel_export_url("reading-funnel")
 
     = render layout: "shared/card", locals: {id: "goals", title: "What visits achieved", icon: "goal"} do
       -# A session or visitor doing several of these is counted once in the total, so it's no sum of the rows.
@@ -28,6 +29,7 @@
             %td{class: name_cell_class}= link_to label, mixpanel_sessions_path(goal: key, **@period.query), class: "hover:underline"
             %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was&.first, more, compared: compared)
             %td{class: cell_class}= mixpanel_figure(number_with_delimiter(people), people, was&.last, more, compared: compared)
+      = csv_footer(mixpanel_export_url("goals"))
 
   - %w[newsletter contact].each do |form|
     %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
@@ -44,6 +46,7 @@
             %p{class: "px-4 pb-3 text-sm text-red-700"}= "#{pluralize(errors, "session")} got an error."
         - if form == "contact" && report.time_to_submit
           %p{class: footnote_class} Readers took #{mixpanel_seconds(report.time_to_submit)} on average from starting to sending.
+        = csv_footer(mixpanel_export_url("#{form}-form"))
 
       = render layout: "shared/card", locals: {id: "#{form}-where", title: "Where the #{form} form works", icon: "map"} do
         - by_source = report.forms_by_source(form)
@@ -73,6 +76,7 @@
                 %td{class: cell_class}= mixpanel_figure(metric_value(rate.(sent, seen), :percent), rate.(sent, seen), (rate.(sent_was.to_i, seen_was) if was_source), CompareHelper::HIGHER_RATE_IS_BETTER, compared: compared)
           - if form == "newsletter"
             %p{class: footnote_class} Seen counts a visit once for each form, however many of its pages showed it.
+        = csv_footer(mixpanel_export_url("#{form}-sources"), "Places CSV")
         - errors = report.form_errors(form)
         - if errors.any?
           - fewer = CompareHelper::LESS_IS_BETTER
@@ -85,6 +89,7 @@
               %tr{class: table_row_class}
                 %td{class: name_cell_class}= message
                 %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was_error[message], fewer, compared: compared)
+          = csv_footer(mixpanel_export_url("#{form}-errors"), "Errors CSV")
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "goal-sources", title: "Goals by source", icon: "compass"} do
@@ -95,11 +100,13 @@
       - from_source = ->(session) { sources.include?(session.source.presence || "(none)") }
       = render "mixpanel/reports/breakdown", rows: report.goal_sources, label: "Source", filter: :source, total: report.total(&from_source),
         previous: ({rows: before.breakdown(:source), total: before.total(&from_source)} if before)
+      = csv_footer(mixpanel_export_url("goal-sources"))
     = render layout: "shared/card", locals: {id: "goal-landing", title: "Goals by landing page", icon: "log-in"} do
       - landings = report.goal_landing_pages(limit: nil).map(&:key).to_set
       - landed = ->(session) { landings.include?(session.landing_path.presence || "(none)") }
       = render "mixpanel/reports/breakdown", rows: report.goal_landing_pages, label: "Page", filter: :landing, total: report.total(&landed),
         previous: ({rows: before.breakdown(:landing_path), total: before.total(&landed)} if before)
+      = csv_footer(mixpanel_export_url("goal-landing-pages"))
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "subscriber-reads", title: "Read in the visit that subscribed", icon: "book-open"} do
@@ -118,6 +125,7 @@
             %tr{class: table_row_class}
               %td{class: name_cell_class}= mixpanel_page_link(path)
               %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was_read[path], more, compared: compared)
+      = csv_footer(mixpanel_export_url("subscriber-reads"))
     = render layout: "shared/card", locals: {id: "contact-origin", title: "Pages that led to a message", icon: "message-square"} do
       %p{class: lead_note_class} The entry a reader came from before sending a message, as the contact form records it.
       - rows = report.counted("contact_form_submitted", by: :attributed_source_page_slug)
@@ -133,3 +141,4 @@
             %tr{class: table_row_class}
               %td{class: "#{name_cell_class} font-mono text-xs"}= slug
               %td{class: cell_class}= mixpanel_figure(number_with_delimiter(count), count, was_entry[slug], more, compared: compared)
+      = csv_footer(mixpanel_export_url("contact-origin"))

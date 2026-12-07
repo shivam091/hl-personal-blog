@@ -8,6 +8,8 @@
     = last_sync_status("mixpanel")
   %div{class: toolbar_class}
     = local_assigns[:actions]
+    - exports = mixpanel_exports
+    = render "google/shared/export_menu", exports: exports if exports.any?
     %details{class: "relative"}
       %summary{class: "#{outline_button_class} cursor-pointer list-none"}
         = icon("refresh", size: 14)

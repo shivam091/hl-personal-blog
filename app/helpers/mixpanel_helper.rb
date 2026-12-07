@@ -52,6 +52,20 @@ module MixpanelHelper
     end
   end
 
+  # Each table and chart's CSV for the header's Export menu, as [label, url, description].
+  def mixpanel_exports
+    page = controller_name == "reports" ? action_name : (controller_name if action_name == "index")
+    exports = Mixpanel::Exports::Base.for(page) if page
+    return [] unless exports
+
+    exports::TABLES.map { |key, (label, description)| [label, mixpanel_export_url(key), description] }
+  end
+
+  # With the page's period, search and sort, so a CSV holds what the page lists.
+  def mixpanel_export_url(key)
+    list_url(@period, @filtering, @sorting, format: :csv, export: key)
+  end
+
   # A session's, visitor's or event's own page belongs to the list it's opened from.
   def mixpanel_current_tab
     TABS.find { |label, route| current_page?(public_send(route)) }&.first ||

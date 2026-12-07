@@ -47,6 +47,7 @@
           %td{class: cell_class}= mixpanel_figure(mixpanel_seconds(page.seconds_per_view), page.seconds_per_view, was&.seconds_per_view, reading, compared: compared)
           %td{class: cell_class}= mixpanel_figure(page.mean_scroll ? "#{page.mean_scroll.round}%" : "—", scroll.(page), scroll.(was), rate, compared: compared)
           %td{class: cell_class}= mixpanel_figure(metric_value(page.read_through_rate, :percent), page.read_through_rate, was&.read_through_rate, rate, compared: compared)
+    = csv_footer(mixpanel_export_url("pages"), "Every page as CSV")
 
   - read = pages.select { |page| page.engaged_views.positive? }.first(15)
   - if read.any?
@@ -71,6 +72,7 @@
             %td{class: "#{muted_cell_class} font-mono text-xs"}
               - heading, count = page.headings.max_by(&:last)
               = heading ? "##{heading} (#{count})" : "—"
+      = csv_footer(mixpanel_export_url("drop-off"), "Every read page as CSV")
 
   -# Rows are picked from every page before the top 20 is cut, so a search finds a page however few sessions it has.
   - by_page = ->(rows) { match ? rows.select { |row| match.(row.key) } : rows }
@@ -93,6 +95,7 @@
             %td{class: cell_class}= mixpanel_figure(metric_value(row.bounce_rate, :percent), row.bounce_rate, was&.bounce_rate, CompareHelper::HIGHER_RATE_IS_WORSE, compared: compared)
             %td{class: cell_class}= mixpanel_figure(metric_value(row.pages_per_session, :score), row.pages_per_session, was&.pages_per_session, per_session, compared: compared)
             %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.goals), row.goals, was&.goals, more, compared: compared)
+      = csv_footer(mixpanel_export_url("landing-pages"), "Every landing page as CSV")
 
     = render layout: "shared/card", locals: {id: "exits", title: "Where visits end", icon: "log-out"} do
       - left = match && ->(session) { match.(session.exit_path) }
@@ -107,6 +110,7 @@
             %td{class: name_cell_class}= mixpanel_page_link(row.key)
             %td{class: cell_class}= mixpanel_figure(number_with_delimiter(row.sessions), row.sessions, earlier_rows[row.key]&.sessions, more, compared: compared)
             %td{class: cell_class}= mixpanel_figure(metric_value(exit_rate, :percent), exit_rate, earlier[row.key]&.exit_rate, CompareHelper::HIGHER_RATE_IS_WORSE, compared: compared)
+      = csv_footer(mixpanel_export_url("exits"), "Every exit page as CSV")
 
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
     = render layout: "shared/card", locals: {id: "least-read", title: "Least read through", icon: "arrow-down"} do
@@ -130,6 +134,7 @@
               %td{class: cell_class}= mixpanel_figure(metric_value(page.read_through_rate, :percent), page.read_through_rate, was&.read_through_rate, rate, compared: compared)
               %td{class: cell_class}= mixpanel_figure("#{page.mean_scroll.round}%", scroll.(page), scroll.(was), rate, compared: compared)
               %td{class: cell_class}= mixpanel_figure(mixpanel_seconds(page.seconds_per_view), page.seconds_per_view, was&.seconds_per_view, reading, compared: compared)
+        = csv_footer(mixpanel_export_url("least-read"), "Every listed page as CSV")
 
     = render layout: "shared/card", locals: {id: "dwell", title: "How long entries hold readers", icon: "timer"} do
       %p{class: lead_note_class} Views of posts, tutorials and snippets by active reading time, added up over each view's page leaves.
@@ -139,3 +144,4 @@
       - else
         %div{class: "px-4 py-3"}
           = funnel_chart(buckets, label: "Entry views by active reading time", unit: "view")
+        = csv_footer(mixpanel_export_url("dwell"))

@@ -35,6 +35,8 @@ module Mixpanel
       # Nil before anything was stored for the period compared with, as on the reports, so a first period doesn't
       # read as every visitor new. Narrowed by the same search, so the total is set against its like.
       @previous_total = Report.new(@period).previous&.then { |report| total(@filtering.apply(Rows.new(visitors_within(report.period))).rows) }
+      return send_export(sorted(matching)) if request.format.csv?
+
       @pagination = Pagination.new(Rows.new(sorted(matching)), params, default_per_page: 50)
       @visitors = @pagination.records
     end
@@ -47,6 +49,11 @@ module Mixpanel
     end
 
     private
+
+    def send_export(visitors)
+      send_csv Exports::Visitors.new(visitors, total: @total, previous_total: @previous_total).to_csv("visitors"),
+        filename: "mixpanel-visitors-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv", detail: "Mixpanel visitors, #{@period}"
+    end
 
     def visitors_within(period)
       sessions = Session.human.where(date: period.from..period.to).without(:pages).to_a
