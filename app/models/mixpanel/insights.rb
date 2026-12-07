@@ -30,7 +30,9 @@ module Mixpanel
       "outbound" => "Outbound links"
     }.freeze
     CONTENT_GROUPINGS = {"content-groups" => :content_group, "categories" => :content_category, "tags" => :content_tags}.freeze
-    TREND_FIELDS = %i[views engagement_rate read_through goals].freeze
+    TREND_FIELDS = %i[visitors views engagement_rate seconds_per_view read_through goals].freeze
+    # Frustration, in the order the trouble is worth looking into.
+    ISSUE_KINDS = {Event::JS_ERROR => "Script errors", Event::RAGE_CLICK => "Rage clicks", Event::DEAD_CLICK => "Dead clicks"}.freeze
 
     # The period's report narrowed to one country's sessions and events.
     class CountryReport < Report
@@ -103,6 +105,10 @@ module Mixpanel
     end
 
     Stop = Struct.new(:page_path, :heading, :readers, :share, keyword_init: true)
+    SubscriberReturns = Struct.new(:subscribers, :came_back, :return_days, keyword_init: true) do
+      def came_back_share = (came_back.fdiv(subscribers) if subscribers.positive?)
+      def mean_return_days = (return_days.sum.fdiv(return_days.size) if return_days.any?)
+    end
     SpeedPoint = Struct.new(:page_path, :views, :lcp_ms, :performance, :read_through, :source, keyword_init: true)
     OutboundLink = Struct.new(:url, :clicks, :readers, :pages, :check, keyword_init: true)
     OutboundPage = Struct.new(:page_path, :clicks, :views, keyword_init: true) do
@@ -290,6 +296,35 @@ module Mixpanel
       end
     end
 
+    # Each kind's count per bucket, nil before a bucket's first synced day,
+    # so a gap in the import isn't drawn as a clean stretch.
+    def issues_by(starts)
+      source = report
+      synced = source.days_synced.filter_map { |date| starts.reverse.find { |start| start <= date } }.to_set
+      ISSUE_KINDS.to_h do |name, label|
+        counts = source.events(name).filter_map { |event| starts.reverse.find { |start| start <= event.date } }.tally
+        [label, starts.map { |start| counts.fetch(start, 0) if synced.include?(start) }]
+      end
+    end
+
+    def issue_totals(within = period)
+      ISSUE_KINDS.to_h { |name, label| [label, report(within).events(name).size] }
+    end
+
+    # Whether the period's new subscribers came back on a later day, up to
+    # today: one who never returns subscribed for the mail alone. Only those
+    # Mixpanel knew by a device can be followed.
+    def subscriber_returns
+      @subscriber_returns ||= begin
+        firsts = report.sessions.select { |session| session.conversions.include?("newsletter") && session.device_id }
+          .group_by(&:device_id).transform_values { |list| list.map(&:date).min }
+        later = Session.human.where(:device_id.in => firsts.keys, :date.gt => firsts.values.min || period.from).pluck(:device_id, :date)
+          .group_by(&:first).transform_values { |rows| rows.map(&:last).uniq }
+        days = firsts.filter_map { |device, day| later.fetch(device, []).count { |date| date > day }.nonzero? }
+        SubscriberReturns.new(subscribers: firsts.size, came_back: days.size, return_days: days)
+      end
+    end
+
     def reading_times?
       views_by_hour.values.any?(&:positive?)
     end
@@ -311,12 +346,16 @@ module Mixpanel
 
         list = buckets[start]
         case field
+        when :visitors then list.map(&:visitor_id).uniq.size
         when :views then list.sum(&:page_views)
         when :goals then list.count { |session| session.goals.any? }
         when :engagement_rate then (list.count(&:engaged).fdiv(list.size) if list.any?)
         when :read_through
           read = list.flat_map { |session| read_pages(session) }
           (read.count { |page| page["max_scroll_percent"].to_i >= Report::READ_THROUGH_PERCENT }.fdiv(read.size) if read.any?)
+        when :seconds_per_view
+          read = list.flat_map { |session| read_pages(session) }
+          (read.sum { |page| page["engaged_seconds"].to_i }.fdiv(read.size).round(1) if read.any?)
         end
       end
     end

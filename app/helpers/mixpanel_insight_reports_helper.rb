@@ -14,11 +14,16 @@ module MixpanelInsightReportsHelper
     totals = insights.totals
     before = insights.period.previous
     [
+      TrendTab.new(field: :visitors, label: "Visitors", format: :count, value: totals.visitors, previous: previous&.visitors,
+        hint: "Distinct readers in Mixpanel sessions, by device, each counted once however often they came."),
       TrendTab.new(field: :views, label: "Views", format: :count, value: totals.page_views, previous: previous&.page_views,
         hint: "Pages viewed in Mixpanel sessions. Repeated views of a single page are counted."),
       TrendTab.new(field: :engagement_rate, label: "Engagement rate", format: :rate, value: totals.engagement_rate,
         previous: previous&.engagement_rate,
         hint: "The share of sessions read for #{Mixpanel::Session::ENGAGED_SECONDS} seconds or more, with 2 or more page views, or with a goal reached."),
+      TrendTab.new(field: :seconds_per_view, label: "Reading time", format: :duration, value: insights.site_seconds_per_view,
+        previous: (insights.site_seconds_per_view(before) if previous),
+        hint: "Seconds readers were active on a page, per view whose reading Mixpanel measured."),
       TrendTab.new(field: :read_through, label: "Read-through rate", format: :percent, value: insights.site_read_through,
         previous: (insights.site_read_through(before) if previous),
         hint: "Views scrolled #{Mixpanel::Report::READ_THROUGH_PERCENT}% or more down the page, as a share of views whose reading Mixpanel measured."),
@@ -28,9 +33,14 @@ module MixpanelInsightReportsHelper
   end
 
   def mixpanel_trend_series(insights, tab, dates, before, before_dates)
-    scale = ->(values) { tab.format == :count ? values : values.map { |value| (value * 100).round(2) if value } }
+    scale = ->(values) { %i[count duration].include?(tab.format) ? values : values.map { |value| (value * 100).round(2) if value } }
     now = ChartsHelper::Series.new(name: "This period", values: scale.(insights.trend(tab.field, dates)))
     [now, (ChartsHelper::Series.new(name: before.to_s, values: scale.(insights.trend(tab.field, before_dates, before)).first(dates.size), dashed: true, against: now) if before)].compact
+  end
+
+  # So a chart's unit matches the figure its tab shows.
+  def mixpanel_trend_unit(tab)
+    {count: "", duration: " s"}.fetch(tab.format, "%")
   end
 
   def speed_scatter_points(points)

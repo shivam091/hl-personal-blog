@@ -376,7 +376,7 @@ module Mixpanel
       @cohorts ||= begin
         last = period.to.beginning_of_week
         first = last - (RETENTION_WEEKS - 1).weeks
-        visits = Session.human.where(:started_at.gte => first.beginning_of_day, :started_at.lte => period.to.end_of_day)
+        visits = narrow(Session.human.where(:started_at.gte => first.beginning_of_day, :started_at.lte => period.to.end_of_day))
           .only(:device_id, :started_at, :number).to_a
         starters = visits.select { |session| session.number == 1 }.group_by { |session| session.started_at.to_date.beginning_of_week }
         weeks_by_device = visits.group_by(&:device_id).transform_values { |list| list.map { |session| session.started_at.to_date.beginning_of_week }.to_set }
@@ -483,6 +483,11 @@ module Mixpanel
     end
 
     private
+
+    # Every session here; a report on one country keeps only its own.
+    def narrow(scope)
+      scope
+    end
 
     def row(key, group)
       Row.new(key: key, sessions: group.size, visitors: group.map(&:visitor_id).uniq.size, engaged: group.count(&:engaged),

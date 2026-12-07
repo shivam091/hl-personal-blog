@@ -172,6 +172,44 @@
         Bands are Google's: good up to 2.5 s, poor past 4 s.
 
   %div{class: split_grid_class}
+    = render "mixpanel/reports/reading_funnel", report: insights.report, before: (insights.report(@period.previous) if insights.previous?),
+      before_name: @period.previous.to_s
+
+    = render layout: "shared/card", locals: {id: "subscriber-returns", title: "New subscribers", icon: "send"} do
+      - returns = insights.subscriber_returns
+      %p{class: lead_note_class}
+        Whether the period's new subscribers came back on a later day, up to today, and what they read in the visit they
+        subscribed in: one who never comes back subscribed for the mail alone.
+      - if returns.subscribers.zero?
+        %p{class: empty_note_class} No subscriptions in this period.
+      - else
+        %dl{class: "grid grid-cols-3 gap-3 px-4 pt-3"}
+          = render "dashboard/tile", label: "New subscribers", tile_icon: "send", value: number_with_delimiter(returns.subscribers),
+            hint: "Devices that subscribed in the period while Mixpanel tracked them.", change: nil
+          = render "dashboard/tile", label: "Came back", tile_icon: "repeat", value: metric_value(returns.came_back_share, :percent),
+            hint: "New subscribers who opened a page on a later day, up to today: #{returns.came_back} of #{returns.subscribers}.", change: nil
+          = render "dashboard/tile", label: "Days back", tile_icon: "calendar",
+            value: (returns.mean_return_days ? number_with_precision(returns.mean_return_days, precision: 1) : "—"),
+            hint: "Later days with a visit, on average, among those who came back.", change: nil
+        - reads = insights.report.subscriber_reads(limit: 5)
+        - if reads.any?
+          %div{class: "pt-3"}
+            = report_table([report_th("Read in the visit that subscribed"), report_th("Sessions", :right)]) do
+              - reads.each do |path, count|
+                %tr{class: table_row_class}
+                  %td{class: title_cell_class}
+                    = blog_page_link(path, page_view_path(path))
+                  %td{class: cell_class}= number_with_delimiter(count)
+      %p{class: "flex justify-end border-t border-slate-200 px-4 py-2"}
+        = link_to mixpanel_conversions_path(**@period.query), class: export_class do
+          Conversions
+          = icon("chevron-right", size: 12)
+
+  - cohorts = insights.report.cohorts
+  - if cohorts.any? { |cohort| cohort.visitors.positive? }
+    = render "mixpanel/reports/cohorts", cohorts: cohorts, class: "mb-6"
+
+  %div{class: split_grid_class}
     - [["content-groups", "Content types", :content_group, "Type"], ["categories", "Categories", :content_category, "Category"]].each do |id, title, grouping, heading|
       = render layout: "shared/card", locals: {id: id, title: title, icon: "grid"} do
         - rows = insights.content_groups(grouping)
@@ -223,6 +261,43 @@
           = time_chart(days.to_a, x_title: "Day", y_title: "Views", label: "Views by day of week")
           = time_chart(hours.to_a, x_title: "Hour", y_title: "Views", label: "Views by hour of day")
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "times"))
+
+  %div{class: split_grid_class}
+    = render layout: "shared/card", locals: {id: "frustration", title: "Frustration", icon: "alert-triangle"} do
+      - totals_now = insights.issue_totals
+      - totals_before = insights.issue_totals(@period.previous) if insights.previous?
+      %p{class: lead_note_class}
+        Script errors, rage clicks (bursts on one spot) and dead clicks (nothing changed after) per #{@granularity.by}: a rise
+        after a release is the release.
+      - if totals_now.values.sum.zero?
+        %p{class: empty_note_class} No frustration recorded in this period.
+      - else
+        %dl{class: "grid grid-cols-3 gap-3 px-4 pt-3"}
+          - totals_now.each do |label, count|
+            = render "dashboard/tile", label: label, tile_icon: (label == "Script errors" ? "alert-circle" : "mouse-pointer"),
+              value: number_with_delimiter(count), compared_with: @period.previous,
+              change: (metric_change(count, totals_before[label], DashboardHelper::LOWER_IS_BETTER) if totals_before)
+        - starts = @granularity.dates((@period.from..@period.to).to_a)
+        - series = insights.issues_by(starts).each_with_index.map { |(label, values), index| ChartsHelper::Series.new(name: label, values: values, color: ChartsHelper::SHARE_COLORS[index + 1]) }
+        %div{class: "px-4 py-3"}
+          = stacked_chart(starts, series, per: @granularity.per, total_name: "All", y_title: "Count",
+            label: "Script errors, rage clicks and dead clicks per #{@granularity.by}")
+      %p{class: "flex justify-end border-t border-slate-200 px-4 py-2"}
+        = link_to mixpanel_issues_path(**@period.query), class: export_class do
+          Issues
+          = icon("chevron-right", size: 12)
+
+    = render layout: "shared/card", locals: {id: "preferences", title: "Reader preferences", icon: "sliders"} do
+      %p{class: lead_note_class}
+        The theme readers picked beside what their system asks for, and their answer to the cookie banner, by visitors. A
+        system set to dark with the blog left on light, or reduced motion turned on, is worth designing for.
+      - preferences = insights.report.preferences.transform_values { |rows| rows.to_h { |row| [row.key == "(none)" ? "Not reported" : row.key.to_s.humanize, row.visitors] } }
+      - if preferences.values.all?(&:empty?)
+        %p{class: empty_note_class} No sessions in this period.
+      - else
+        %div{class: "grid gap-4 px-4 py-3 sm:grid-cols-2"}
+          - preferences.each do |heading, counts|
+            = render "shared/breakdown", counts: counts, heading: heading, count_heading: "Visitors", limit: 4, empty: "None reported."
 
   %div{class: split_grid_class}
     = render layout: "shared/card", locals: {id: "outbound-links", title: "Where readers leave to", icon: "external-link"} do

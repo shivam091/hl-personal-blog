@@ -57,8 +57,8 @@ RSpec.describe "Mixpanel insights report", type: :request do
     get mixpanel_insight_report_path(from: "2026-10-01", to: "2026-10-10", trend: "goals")
 
     tabs = page.css("[role=tab]")
-    expect(tabs.map { |tab| tab.text.strip }).to eq(["Views", "Engagement rate", "Read-through rate", "Goal sessions"])
-    expect(tabs.map { |tab| tab["aria-selected"] }).to eq(%w[false false false true])
+    expect(tabs.map { |tab| tab.text.strip }).to eq(["Visitors", "Views", "Engagement rate", "Reading time", "Read-through rate", "Goal sessions"])
+    expect(tabs.map { |tab| tab["aria-selected"] }).to eq(%w[false false false false false true])
     expect(page.css("[role=tabpanel]").reject { |panel| panel.key?("hidden") }.map { |panel| panel["id"] }).to eq(["trend-panel-goals"])
 
     day = page.css("#trend-panel-views rect[data-tip]").map { |hit| JSON.parse(hit["data-tip"]) }.find { |tip| tip["rows"].any? { |row| row["value"] == "Up" } }
@@ -149,6 +149,22 @@ RSpec.describe "Mixpanel insights report", type: :request do
 
     expect(CSV.parse(response.body)).to eq([["Site", "Sessions", "Engagement rate"], ["reddit.com", "20 (new)", "0.0"],
       ["news.ycombinator.com", "1 (0%)", "0.0"]])
+  end
+
+  it "follows new subscribers to a later visit, and charts frustration, preferences, the reading funnel and cohorts" do
+    mixpanel_visit(at: now, device_id: "dev-sub", pages: ["/post/up"],
+      events: [{name: "newsletter_form_submitted", path: "/post/up"}, {name: "$mp_rage_click", path: "/post/up"}])
+    mixpanel_visit(at: now + 2.days, device_id: "dev-sub", pages: ["/"])
+
+    get mixpanel_insight_report_path
+
+    tiles = ->(id) { page.css("##{id} ~ dl dd > span.font-semibold").map { |value| value.text.strip } }
+    expect(tiles.("subscriber-returns")).to eq(["1", "100.0%", "1.0"])
+    expect(page.at_css("#subscriber-returns ~ div tbody").text.squish).to include("/post/up")
+    expect(tiles.("frustration")).to eq(["0", "1", "0"])
+    expect(page.at_css("#preferences").parent.parent.text).to include("Theme picked", "Cookie answer")
+    expect(page.at_css("#reading-funnel").parent.parent.text).to include("Subscribed")
+    expect(page.at_css("#cohorts")).to be_present
   end
 
   it "shows an empty state before the first sync" do

@@ -8,11 +8,7 @@
   = render "shared/empty_state", message: "No sessions in this period."
 - else
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-2"}
-    = render layout: "shared/card", locals: {id: "reading-funnel", title: "From reading to subscribing", icon: "funnel"} do
-      %p{class: lead_note_class} Sessions at each step that also took every step before it in the same visit.
-      %div{class: "px-4 py-3"}
-        = funnel_chart(report.reading_funnel, label: "Sessions at each step from visiting to subscribing", unit: "session",
-          previous: before&.reading_funnel, previous_name: (@period.previous.to_s if before))
+    = render "mixpanel/reports/reading_funnel", report: report, before: before, before_name: @period.previous.to_s
 
     = render layout: "shared/card", locals: {id: "goals", title: "What visits achieved", icon: "goal"} do
       = report_table([report_th("Did"), report_th("Sessions", :right), report_th("Visitors", :right)]) do
