@@ -38,6 +38,10 @@ shared:
         - label: Ranking opportunities
           icon: target
           route: ranking_opportunity_report
+        - label: Mixpanel
+          full_label: Mixpanel insights
+          icon: lightbulb
+          route: mixpanel_insight_report
         - label: Content
           icon: file
           route: content_report

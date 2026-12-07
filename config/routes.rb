@@ -33,6 +33,7 @@ Rails.application.routes.draw do
     resource :country_report, only: :show, path: "countries"
     resource :search_insight_report, only: :show, path: "search-insights"
     resource :ranking_opportunity_report, only: :show, path: "ranking-opportunities"
+    resource :mixpanel_insight_report, only: :show, path: "mixpanel"
     resource :content_report, only: :show, path: "content"
     resource :content_scorecard_report, only: :show, path: "content-scorecard"
     resource :message_report, only: :show, path: "messages"
