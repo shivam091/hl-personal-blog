@@ -510,6 +510,15 @@ module Mixpanel
 
     # ---- Audience
 
+    def preferences
+      {
+        "Theme picked" => breakdown(:theme),
+        "System colour scheme" => breakdown(:prefers_dark) { |session| {true => "dark", false => "light"}[session.prefers_dark] },
+        "Motion" => breakdown(:prefers_reduced_motion) { |session| {true => "reduce", false => "no preference"}[session.prefers_reduced_motion] },
+        "Cookie answer" => breakdown(:consent_status)
+      }
+    end
+
     def to_csv
       CSV.generate do |csv|
         csv << ["Date", "Visitors", "Sessions", "Page views", "Engaged sessions", "Goal sessions", "Engaged seconds"]

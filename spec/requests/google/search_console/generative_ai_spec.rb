@@ -130,6 +130,24 @@ RSpec.describe "Search Console generative AI performance", type: :request do
     Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=#{id}]")
   end
 
+  it "counts visits from AI assistants, from Mixpanel, whether or not anything was uploaded" do
+    day = Date.new(2026, 10, 5)
+    store_mixpanel(day => [
+      *Array.new(3) { mixpanel_view(day, "/post/grid", "$referring_domain" => "chatgpt.com") },
+      mixpanel_view(day, "/post/grid", "$referring_domain" => "www.google.com")
+    ])
+
+    get google_search_console_generative_ai_path(from: "2026-10-01", to: "2026-10-11")
+
+    expect(section("ai-assistant-visits").at_css("#ai-assistant-totals").text.squish).to start_with("3 visits")
+    expect(section("ai-assistant-visits").text).to include("ChatGPT", "Sessions Mixpanel credits to ChatGPT")
+
+    post google_search_console_generative_ai_path, params: {file: generative_ai_upload}
+    get google_search_console_generative_ai_path(from: "2026-10-01", to: "2026-10-11")
+
+    expect(section("ai-assistant-visits").at_css("#ai-assistant-totals").text.squish).to start_with("3 visits")
+  end
+
   # The upload names its type as Google labels it ("Web (text-based)"), while
   # synced search figures are keyed by the API's "web".
   it "charts AI impressions as a share of the synced search impressions, whatever Google calls the upload's type" do

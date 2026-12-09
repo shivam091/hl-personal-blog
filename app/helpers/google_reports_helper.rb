@@ -283,6 +283,13 @@ module GoogleReportsHelper
     end
   end
 
+  # A page's inspection says why it is or isn't indexed; one never
+  # inspected is listed for inspecting on URL inspection.
+  def crawled_page_target(page)
+    inspection = page.url_inspection
+    inspection ? google_search_console_url_inspection_path(inspection) : google_search_console_url_inspections_path(anchor: "not-inspected")
+  end
+
   def request_indexing_action(url)
     known = @inspections&.[](url)
     return if known.nil? || known[:indexed]

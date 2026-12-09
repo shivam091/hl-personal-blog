@@ -17,8 +17,8 @@
 
 = render "shared/stats", stats: page_view_stats(page_view)
 
-= render "page_views/scorecard", page_view: page_view, page_like: @page_like, period: @period, granularity: @granularity, search: @search, ai: @ai,
-  feed_entry: @feed_entry, crawled_page: @crawled_page
+= render "page_views/scorecard", page_view: page_view, page_like: @page_like, period: @period, granularity: @granularity, search: @search, ai: @ai, assistants: @assistants,
+  mixpanel: @mixpanel, mixpanel_page: @mixpanel_page, feed_entry: @feed_entry, crawled_page: @crawled_page
 
 = render "page_views/speed", results: @page_speed
 
@@ -46,6 +46,18 @@
     %div{class: "px-4 py-3"}
       = render "shared/breakdown", counts: referrer_hosts(page_view.referrers_within(@period)), heading: "Referrer",
         count_heading: "Views", empty: "No referrer data in this period."
+
+- consent = @page_consent
+%div{class: "mt-6 grid items-start gap-6 lg:grid-cols-2"}
+  -# Only the first page of a visit carries its UTM tags, so this counts the
+  -# visits a campaign brought in, not every page they went on to read.
+  = render layout: "shared/card", locals: {id: "period-campaigns", title: "Campaigns in the period", icon: "target", class: ("lg:col-span-2" unless consent.any?)} do
+    = render "shared/campaigns", campaigns: page_view.campaigns_within(@period), empty: "No visit landed here from a tagged link in this period."
+  - if consent.any?
+    = render layout: "shared/card", locals: {id: "page-consent", title: "Views by consent state", icon: "split"} do
+      %div{class: "px-4 py-3"}
+        = donut_chart(consent.states, label: "This page's views in the period by the reader's consent state", unit: "view",
+          empty: "No consent recorded for this page in the period.")
 
 %h2{class: "mt-8 mb-3 text-sm font-semibold text-slate-700"} All time
 
