@@ -23,6 +23,41 @@ shared:
           icon: rss
           route: feed_entries
 
+    - label: Reports
+      icon: bar-chart
+      items:
+        - label: Countries
+          icon: map-pin
+          route: country_report
+        - label: Search insights
+          icon: scan-search
+          route: search_insight_report
+        - label: Ranking opportunities
+          icon: target
+          route: ranking_opportunity_report
+        - label: Mixpanel
+          full_label: Mixpanel insights
+          icon: lightbulb
+          route: mixpanel_insight_report
+        - label: Content
+          icon: file
+          route: content_report
+        - label: Content decay
+          icon: clock
+          route: content_decay_report
+        - label: Topic gaps
+          icon: text-search
+          route: topic_gap_report
+        - label: Messages
+          icon: messages-square
+          route: message_report
+        - label: Data quality
+          icon: database
+          route: data_quality_report
+        - label: Consent
+          icon: cookie
+          route: consent_report
+
     # One link, with the section's pages as tabs on each of them, in the order of a reader's visit: who came,
     # from where, what they read, what they did. Its quota and usage stay under Monitoring.
     - label: Mixpanel

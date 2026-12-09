@@ -42,6 +42,8 @@
 
 - if type.nil?
   = render "shared/empty_state", icon: "sparkles", message: "No figures yet. Upload an export of Search Console's Generative AI report to see them here."
+  %div{class: "mt-6"}
+    = render "google/search_console/generative_ai/assistants", assistants: @assistants, granularity: @granularity
 - else
   - add_breadcrumb(tab_label, google_search_console_generative_ai_breakdown_path(@breakdown, **@search_type.query))
   %nav{class: "mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 text-sm [scrollbar-width:none]", aria: {label: "Breakdown"}}
@@ -88,6 +90,8 @@
           y_title: "Share of impressions", unit: "%", precision: 1, label: "AI Overviews and AI Mode impressions as a share of the day's search impressions")
       %p{class: footnote_class}
         Against the day's search impressions synced from Search Console, which count the blog's AI appearances too, as Search insights reads the share.
+
+  = render "google/search_console/generative_ai/assistants", assistants: @assistants, granularity: @granularity
 
   - if @top_pages&.any?
     = render layout: "shared/card", locals: {id: "generative-ai-top-pages", title: "Pages most seen in AI answers", icon: "bar-chart", class: "mb-6"} do

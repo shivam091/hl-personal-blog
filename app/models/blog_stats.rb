@@ -106,6 +106,13 @@ class BlogStats
     sum_by(facts(metric, within, nil), &:country)
   end
 
+  # Against the compared country's total over the same dates when one is
+  # picked, so every country reads against one audience rather than itself.
+  def compared_by_country(metric)
+    previous = period.previous
+    period.compare_countries? ? Hash.new(total(metric, previous)) : by_country(metric, previous)
+  end
+
   def by_page(metric, within = period, country: within.country || self.country)
     sum_by(facts(metric, within, country), &:slug)
   end
@@ -166,6 +173,74 @@ class BlogStats
       date.between?(period.from, period.to) ? keys.map { |key, count| [date, key, count] } : []
     end
     shares(top, counts)
+  end
+
+  # Per country, so one that visits a lot but never subscribes stands out
+  # from one that converts.
+  def funnel(extra = {})
+    views, likes, subscribers, messages = METRICS.map { |metric| by_country(metric) }
+    trends = daily_by(:views, :country, country: nil)
+    codes = (views.keys | likes.keys | subscribers.keys | messages.keys)
+    codes.map do |code|
+      FunnelRow.new(
+        country: code,
+        views: views.fetch(code, 0),
+        likes: likes.fetch(code, 0),
+        subscribers: subscribers.fetch(code, 0),
+        messages: messages.fetch(code, 0),
+        trend: trends[code], **extra.transform_values { |counts| counts[code] }
+      )
+    end
+  end
+
+  FUNNEL_CSV_HEADERS = [
+    "Country", "Views", "Likes", "Like rate", "Subscribers", "Subscribers per view", "Messages",
+    "Search clicks", "Mixpanel views", "Banners", "Accept rate"].freeze
+
+  FunnelRow = Struct.new(
+    :country, :views, :likes, :subscribers, :messages, :trend, :search_clicks,
+    :mixpanel_views, keyword_init: true
+  ) do
+    class << self
+      def to_csv(rows, ai: nil, previous: nil, banners: nil)
+        ai = nil unless ai&.covered
+        counted = ->(row, metric) { CompareChange.cell(row.public_send(metric), previous&.dig(metric, row.country), compare: !previous.nil?) }
+        extra = ->(row, metric) { row.public_send(metric).nil? ? nil : CompareChange.cell(row.public_send(metric), previous&.dig(metric, row.country).to_i, compare: previous&.key?(metric)) }
+        CSV.generate do |csv|
+          csv << [*FUNNEL_CSV_HEADERS, *("AI impressions #{ai.covered.begin.iso8601} to #{ai.covered.end.iso8601}" if ai)]
+          rows.each do |row|
+            csv << [
+              row.country,
+              counted.(row, :views),
+              counted.(row, :likes),
+              row.like_rate&.round(4),
+              counted.(row, :subscribers),
+              row.subscriber_rate&.round(4),
+              counted.(row, :messages),
+              extra.(row, :search_clicks),
+              extra.(row, :mixpanel_views),
+              banners&.shown(row.country),
+              banners&.acceptance_rate(row.country)&.round(4),
+              *(ai.countries.fetch(row.country, 0) if ai)
+            ]
+          end
+        end
+      end
+    end
+
+    def like_rate
+      rate(likes)
+    end
+
+    def subscriber_rate
+      rate(subscribers)
+    end
+
+    private
+
+    def rate(count)
+      count.to_f / views if views >= MIN_VIEWS_FOR_RATE
+    end
   end
 
   # Every country with any record, so the filter can't offer one that
