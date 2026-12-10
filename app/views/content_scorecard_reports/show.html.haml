@@ -1,0 +1,100 @@
+- content_for :title, "Content scorecard"
+- th_class = "px-3 py-2 font-medium whitespace-nowrap"
+- potential = @sort.key == "potential"
+- figure_name = potential ? "Potential" : "Score"
+- figure_class = "px-3 py-2 text-right whitespace-nowrap tabular-nums"
+- tab = "rounded-md px-3 py-1.5 text-sm font-medium"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Content scorecard
+    %p{class: subtitle_class}
+      Every entry ranked on each measure there is of it: how much it's read and liked, how it does
+      in search, and how fast it loads.
+  = link_to list_url(@period, @filtering, @sort, format: :csv),
+    class: outline_button_class do
+    = icon("download", size: 14)
+    Export CSV
+
+= render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering,
+  keep: [@sort], likes_note: false
+
+-# Not split by country, so an earlier figure only means something for an earlier period.
+- consent_before = @period.previous if @period.compare? && !@period.compare_countries?
+- acceptance = @consent.acceptance_rate
+- acceptance_before = @consent.acceptance_rate(consent_before) if consent_before
+%dl{id: "consent-kpis", class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
+  = render "dashboard/tile", label: "Banner acceptance", tile_icon: "check",
+    value: metric_value(acceptance, :percent),
+    change: metric_change(acceptance, acceptance_before, CompareHelper::HIGHER_RATE_IS_BETTER),
+    compared_with: consent_before,
+    hint: ContentScorecardReportsHelper::ACCEPTANCE_HINT
+
+%nav{class: "mb-4 flex flex-wrap gap-1", aria: {label: "Order"}}
+  - ContentScorecard::SORTS.each do |key, label|
+    = state_tab_link(label, list_url(@period, @filtering, ContentScorecardReportsController::Sort.new(key)),
+      key == @sort.key, tab)
+
+- if @rows.empty?
+  = render "shared/empty_state", message: "No feed entries yet. Sync them from Feed entries."
+- else
+  %p{class: "mb-3 text-sm text-slate-600"}
+    - if potential
+      Seen most in search yet weakest overall first: how often Google shows an entry, times how far
+      its score falls short.
+    - else
+      Strongest across every measure first. The score is the average of an entry's place on each
+      measure, 100% being top on all of them; a measure it has no figure for counts as middling.
+  %div{class: table_card_class}
+    %table{class: table_class}
+      %thead{class: table_head_class}
+        %tr
+          %th{scope: "col", class: "#{th_class} text-right", aria: {label: "Row number"}} #
+          %th{scope: "col", class: "#{th_class} text-left"} Entry
+          %th{scope: "col", class: "#{th_class} w-40 text-left"}= figure_name
+          - ContentScorecard::MEASURES.each do |measure|
+            %th{scope: "col", class: "#{th_class} text-right"}= measure.label
+          - if @ai.covered
+            %th{scope: "col", class: "#{th_class} text-right",
+              title: ai_impressions_title(@ai.covered)}
+              AI impressions
+      %tbody
+        - @rows.each_with_index do |row, index|
+          - figure = scorecard_figure(row, potential)
+          - earlier = @scorecard.previous_row(row)
+          %tr{class: "border-t border-slate-100"}
+            %td{class: "px-3 py-2 text-right tabular-nums text-slate-400"}= index + 1
+            %td{class: "w-full px-3 py-2"}
+              = blog_page_link(row.item.entry.name, page_view_path(row.item.path, **@period.query),
+                live: row.item.path)
+              = entry_byline(row.item.entry)
+            %td{class: "px-3 py-2"}
+              - if figure
+                %div{class: "flex items-center gap-2"}
+                  %div{class: "flex-1"}
+                    = meter(figure * 100, 100, label: "#{figure_name} of #{row.item.entry.name}")
+                  %span{class: "w-10 shrink-0 text-right tabular-nums"}
+                    = number_to_percentage(figure * 100, precision: 0)
+                    - before = scorecard_figure(earlier, potential)
+                    = row_change(figure, before, CompareHelper::HIGHER_RATE_IS_BETTER) if before
+              - else
+                %span{class: "text-slate-400"} —
+            - ContentScorecard::MEASURES.each do |measure|
+              - value = row.values[measure.key]
+              - rank = row.ranks[measure.key]
+              %td{class: [figure_class, scorecard_rank_class(rank)],
+                title: scorecard_rank_title(rank)}
+                = scorecard_value(measure, value)
+                = scorecard_value_change(measure, value, earlier&.values&.dig(measure.key))
+            - if @ai.covered
+              %td{class: [figure_class, "text-slate-700"]}
+                = number_with_delimiter(@scorecard.ai_impressions(row))
+  %p{class: "mt-3 text-xs text-slate-500"}
+    Green is an entry's top quarter on a measure and amber its bottom. Likes per view needs
+    #{BlogStats::MIN_VIEWS_FOR_RATE}+ views and CTR
+    #{Google::SearchConsole::Summary::MIN_IMPRESSIONS}+ impressions. Speed is Lighthouse's phone
+    score. Search covers every country.
+    - if @ai.covered
+      AI impressions are Google's totals for #{ai_upload_dates(@ai.covered)} from the latest
+      Generative AI upload, whatever period is picked, so they're shown but don't count toward the
+      score.

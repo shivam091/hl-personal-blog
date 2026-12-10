@@ -1,0 +1,118 @@
+- content_for :title, "Review of #{@span.label}"
+- review = @review
+- chip = "rounded-md px-2.5 py-1 text-sm whitespace-nowrap"
+- list_class = "divide-y divide-slate-100 text-sm"
+- row_class = "flex items-center justify-between gap-3 px-4 py-2"
+- empty_class = empty_note_class
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Review of #{@span.label}
+    %p{class: subtitle_class}
+      #{review_dates(@period)}: every source on one page.
+  = link_to month_and_year_review_report_path(for: @span.key, **@compare_params, format: :csv),
+    class: outline_button_class do
+    = icon("download", size: 14)
+    Export CSV
+
+%div{class: ["mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3",
+  "rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm"]}
+  %nav{class: "min-w-0 space-y-2", aria: {label: "Review span"}}
+    - {"Months" => @spans[:months], "Years" => @spans[:years]}.each do |heading, spans|
+      %div{class: "flex flex-wrap items-center gap-1"}
+        %span{class: "mr-2 w-14 text-xs font-medium text-slate-500"}= heading
+        - spans.each do |span|
+          = state_tab_link(span.label, month_and_year_review_report_path(for: span.key, **@compare_params),
+            span.key == @span.key, chip)
+  = render "shared/period_compare", period: @period, keep: [@span_choice], filtering: nil,
+    compare: true, right: true, explicit_previous: @span.compare.present?
+
+%dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5"}
+  - review.figures.each do |figure|
+    - current = figure.current
+    - change = metric_change(current, figure.previous, DashboardHelper::HIGHER_IS_BETTER) if current
+    = render "dashboard/tile", label: figure.label, tile_icon: figure.icon, hint: figure.hint,
+      value: current ? number_with_delimiter(current) : "—",
+      change: change, compared_with: @period.previous
+
+%div{class: split_grid_class}
+  = render layout: "shared/card",
+    locals: {id: "review-top-pages", title: "Most read", icon: "eye"} do
+    - rows = review.top_pages
+    - before = review.previous_views(:page)
+    - if rows.empty?
+      %p{class: empty_class} No views in this span.
+    - else
+      %ol{class: list_class}
+        - rows.each do |path, views|
+          %li{class: row_class}
+            = blog_page_link(review.names[path] || path, page_view_path(path, **@period.query),
+              live: path, truncate: true)
+            %span{class: "shrink-0 tabular-nums text-slate-600"}
+              = review_count(views, before&.fetch(path, 0))
+
+  = render layout: "shared/card",
+    locals: {id: "review-new-entries", title: "Published", icon: "rss"} do
+    - rows = review.new_entries
+    - if rows.empty?
+      %p{class: empty_class} Nothing published in this span.
+    - else
+      %ul{class: list_class}
+        - rows.each do |entry, views|
+          %li{class: row_class}
+            %span{class: "min-w-0"}
+              - path = IndexCoverage.path_of(entry.url)
+              = blog_page_link(entry.name, page_view_path(path, **@period.query),
+                live: entry.url, truncate: true)
+              = entry_byline(entry)
+            %span{class: "shrink-0 tabular-nums text-slate-600", title: "Views in the span"}
+              = number_with_delimiter(views)
+
+%div{class: split_grid_class}
+  - rising, falling = review.movers
+  - scale = review_movers_scale([rising, falling])
+  - cards = [["Rising", "arrow-up", rising], ["Falling", "arrow-down", falling]]
+  - cards.each do |title, card_icon, rows|
+    = render layout: "shared/card",
+      locals: {id: "review-#{title.downcase}", title: title, icon: card_icon} do
+      - if !@period.compare?
+        %p{class: empty_class}
+          Pages are set against the span before, so this shows once a comparison is picked.
+      - elsif rows.empty?
+        %p{class: empty_class} No page moved by #{BlogStats::MIN_VIEWS_FOR_GROWTH}+ views.
+      - else
+        %div{class: "px-4 py-3"}
+          = review_movers_chart(rows, review: review, title: title, scale: scale)
+        %p{class: footnote_class} Before is #{@period.previous}.
+
+%div{class: "grid items-start gap-6 lg:grid-cols-2"}
+  = render layout: "shared/card",
+    locals: {id: "review-countries", title: "Top countries", icon: "globe"} do
+    - rows = review.top_countries
+    - before = review.previous_views(:country)
+    - if rows.empty?
+      %p{class: empty_class} No views with a country in this span.
+    - else
+      %ol{class: list_class}
+        - rows.each do |code, views|
+          %li{class: row_class}
+            %span{class: "font-medium"}= country_label(code)
+            %span{class: "tabular-nums text-slate-600"}= review_count(views, before&.fetch(code, 0))
+
+  = render layout: "shared/card",
+    locals: {id: "review-queries", title: "Top searches", icon: "search"} do
+    - rows = review.top_queries
+    - before = review.previous_queries if review.search.compared?
+    - if rows.empty?
+      %p{class: empty_class} No Search Console queries in this span.
+    - else
+      %ol{class: list_class}
+        - rows.each do |row|
+          %li{class: row_class}
+            %span{class: "truncate font-medium"}= row[:query]
+            %span{class: "shrink-0 tabular-nums text-slate-600"}
+              #{number_with_delimiter(row.clicks)} clicks ·
+              #{number_with_delimiter(row.impressions)} seen
+              - if before
+                - clicks_before = before[row[:query]]&.clicks.to_i
+                = row_change(row.clicks, clicks_before, DashboardHelper::HIGHER_IS_BETTER)

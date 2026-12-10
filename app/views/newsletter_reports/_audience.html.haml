@@ -1,0 +1,89 @@
+- lower_is_better = DashboardHelper::LOWER_IS_BETTER
+- left = audience.unsubscribe_count
+- rate = audience.churn_rate
+- median = audience.median_days_subscribed
+- previous = period.previous unless period.compare_countries?
+- compared = previous if period.compare?
+-# Unsubscribes weren't recorded before some day, so an earlier period before it would read as
+-# nobody leaving.
+- counted_before = previous if previous && audience.counted?(previous)
+- left_before = audience.unsubscribe_count(counted_before) if counted_before
+
+- unless audience.counted_since
+  = render "shared/period_notes", notes: [NewsletterReportsHelper::NO_UNSUBSCRIBES_NOTE]
+
+%dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3"}
+  = render "dashboard/tile", label: "Unsubscribes", tile_icon: "log-out",
+    value: number_with_delimiter(left),
+    change: (metric_change(left, left_before, lower_is_better) if counted_before),
+    compared_with: previous,
+    hint: "Readers who left in the period, by the unsubscribe link or their mail app's button."
+  - if rate && previous
+    - rate_before = audience.churn_rate(previous)
+    - rate_change = metric_change(rate, rate_before, lower_is_better, format: :percent)
+  = render "dashboard/tile", label: "Churn rate", tile_icon: "trending-up",
+    value: metric_value(rate, :percent),
+    change: rate_change,
+    compared_with: previous,
+    hint: "Unsubscribes in the period as a share of everyone on the list as it began."
+  = render "dashboard/tile", label: "Typical stay", tile_icon: "clock",
+    value: (median ? pluralize(median, "day") : "—"),
+    change: nil,
+    hint: "The median time on the list of the readers who left in the period."
+
+%div{class: split_grid_class}
+  = render layout: "shared/card",
+    locals: {id: "signups-by-source", title: "Sign-ups by form", icon: "users"} do
+    - sources = audience.signups_by_source
+    %div{class: "px-4 py-3"}
+      = donut_chart(sources, label: "Sign-ups by form", unit: "sign-up",
+        empty: "No sign-ups in this period.")
+      - if compared
+        = donut_comparison(sources, audience.signups_by_source(compared), unit: "sign-up",
+          previous_name: compared.to_s)
+    %p{class: footnote_class}
+      Sign-ups in the period, those who've left since included. Unknown ones came before the blog
+      recorded the form.
+
+  = render layout: "shared/card",
+    locals: {id: "signups-by-page", title: "Sign-ups by page", icon: "file"} do
+    %div{class: "px-4 py-3"}
+      = render "shared/breakdown", counts: audience.signups_by_page, heading: "Page",
+        count_heading: "Sign-ups",
+        previous: (audience.signups_by_page(compared, limit: nil) if compared),
+        empty: "No sign-ups in this period."
+    %p{class: footnote_class}
+      The page the form was on, top #{NewsletterAudience::PAGES}.
+
+%div{class: "mb-6 grid items-start gap-6 lg:grid-cols-3"}
+  = render layout: "shared/card",
+    locals: {id: "unsubscribes-over-time", title: "Unsubscribes by #{granularity.by}", icon: "log-out",
+      actions: chart_granularity_picker(granularity, "Unsubscribes", "unsubscribes-by", param: granularity.param)} do
+    %div{class: "px-4 py-3"}
+      - buckets = audience.unsubscribes_over_time(by: granularity.by)
+      - if buckets.sum(&:last).zero?
+        %p{class: "text-sm text-slate-500"} Nobody left in this period.
+      - else
+        - earlier = audience.unsubscribes_over_time(compared, by: granularity.by).map(&:last) if compared && counted_before
+        = compared_bars(buckets.map(&:first), buckets.map(&:last), previous: earlier,
+          previous_name: previous.to_s, label: "Readers who left the list each #{granularity.by}",
+          y_title: "Unsubscribes", per: granularity.per)
+
+  = render layout: "shared/card",
+    locals: {id: "unsubscribe-methods", title: "How they left", icon: "mouse-pointer"} do
+    - methods = audience.by_method
+    %div{class: "px-4 py-3"}
+      = donut_chart(methods, label: "Readers who left by how they left", unit: "reader",
+        empty: "Nobody left in this period.")
+      - if compared && counted_before
+        = donut_comparison(methods, audience.by_method(compared), unit: "reader",
+          previous_name: compared.to_s)
+
+  = render layout: "shared/card",
+    locals: {id: "time-to-unsubscribe", title: "Time on the list before leaving", icon: "timer"} do
+    - stays = audience.stays
+    %div{class: "px-4 py-3"}
+      - if stays.values.sum.zero?
+        %p{class: "text-sm text-slate-500"} Nobody left in this period.
+      - else
+        = stays_chart(stays)
