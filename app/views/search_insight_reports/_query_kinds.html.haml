@@ -1,0 +1,34 @@
+- dates = (@period.from..@period.to).to_a
+%div{class: split_grid_class}
+  = render layout: "shared/card", locals: {id: "branded", title: "Branded and non-branded", icon: "search",
+    actions: chart_granularity_picker(branded_by, "Branded and non-branded clicks", "branded-by", param: branded_by.param)} do
+    - daily = query_groups.daily_brand_clicks
+    %div{class: "border-b border-slate-200 px-4 py-3"}
+      = line_chart(branded_by.dates(dates), [ChartsHelper::Series.new(name: "Non-branded", values: branded_by.sums(dates, daily[Google::SearchConsole::QueryGroups::NON_BRANDED])),
+        ChartsHelper::Series.new(name: "Branded", values: branded_by.sums(dates, daily[Google::SearchConsole::QueryGroups::BRANDED]), dashed: true)],
+        y_title: "Clicks", label: "#{noun} clicks per #{branded_by.by} from branded and non-branded queries", per: branded_by.per, unsettled: unsettled)
+    = render "search_insight_reports/query_groups", groups: query_groups.brand_split, heading: "Queries",
+      previous: previous_query_groups&.brand_split
+    %p{class: footnote_class}
+      Branded queries name the blog or its author. From the queries #{source} reports; it withholds rare ones,
+      so these add up to less than the totals.
+
+  -# Impressions rather than clicks for the bars, since a kind of search
+  -# can be shown often long before it's clicked.
+  = render layout: "shared/card", locals: {id: "intent", title: "Why people searched", icon: "text-search"} do
+    - groups = query_groups.intent_split
+    - groups_before = previous_query_groups&.intent_split
+    %div{class: "border-b border-slate-200 px-4 py-3"}
+      = ranking_chart(groups.map { |group| [group.name, group.impressions, "bg-slate-600", ChartsHelper::BAR_COLOR] },
+        total: groups.sum(&:impressions), x_title: "Impressions", y_title: "Intent", label: "#{noun} impressions by what the query was after",
+        previous: groups_before&.to_h { |group| [group.name, group.impressions] }, previous_name: (compared.to_s if groups_before))
+    = render "search_insight_reports/query_groups", groups: groups, heading: "Intent",
+      previous: groups_before
+    %dl{class: "space-y-1 border-t border-slate-200 px-4 py-3 text-xs"}
+      - groups.select { |group| group.top.any? }.each do |group|
+        %div{class: "flex gap-2"}
+          %dt{class: "w-28 shrink-0 font-medium text-slate-600"}= group.name
+          %dd{class: "min-w-0 truncate text-slate-500", title: group.top.join(", ")}= group.top.join(", ")
+    %p{class: footnote_class}
+      Read from each query's words: troubleshooting names a problem, a comparison weighs two things, a question asks one,
+      learning wants a tutorial, and a topic is a bare term. Examples are each kind's most seen queries.

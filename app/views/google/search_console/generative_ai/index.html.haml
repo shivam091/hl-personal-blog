@@ -37,6 +37,8 @@
 
 - if type.nil?
   = render "shared/empty_state", icon: "sparkles", message: "No figures yet. Upload an export of Search Console's Generative AI report to see them here."
+  %div{class: "mt-6"}
+    = render "google/search_console/generative_ai/assistants", assistants: @assistants, granularity: @assistants_by
 - else
   - add_breadcrumb(tab_label, google_search_console_generative_ai_breakdown_path(@breakdown, **@search_type.query))
   %nav{class: "mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 text-sm [scrollbar-width:none]", aria: {label: "Breakdown"}}
@@ -67,7 +69,7 @@
         - else
           No upload of #{type} has #{tab_label.downcase}.
 
-  = render "google/shared/period", period: @period, keep: [@search_type, @sorting, @trend.selection, @row_filter]
+  = render "google/shared/period", period: @period, keep: [@search_type, @sorting, @trend.selection, @assistants_by, @row_filter]
 
   = render "google/shared/trend", trend: @trend, metrics: controller_class::METRICS.select { |figure| @trend.selection.available.include?(figure.field) }, totals: @total, previous_totals: @previous_total,
     previous_period: @period.previous
@@ -83,6 +85,8 @@
           y_title: "Share of impressions", unit: "%", precision: 1, label: "AI Overviews and AI Mode impressions as a share of the day's search impressions")
       %p{class: footnote_class}
         Against the day's search impressions synced from Search Console, which count the blog's AI appearances too, as Search insights reads the share.
+
+  = render "google/search_console/generative_ai/assistants", assistants: @assistants, granularity: @assistants_by
 
   - if @top_pages&.any?
     = render layout: "shared/card", locals: {id: "generative-ai-top-pages", title: "Pages most seen in AI answers", icon: "bar-chart", class: "mb-6"} do
@@ -108,7 +112,7 @@
               empty: "No #{figure.label.downcase} in #{which}.")
 
   - if @row_filter.any? || @pagination.total_count.positive?
-    = render "google/shared/row_filter", row_filter: @row_filter, keep: [@period, @search_type, @sorting, @trend.selection]
+    = render "google/shared/row_filter", row_filter: @row_filter, keep: [@period, @search_type, @sorting, @trend.selection, @assistants_by]
 
   - if @pagination.total_count.zero? && @row_filter.any?
     = render "shared/empty_state", icon: "list-filter", message: "No #{tab_label.downcase} match the row filters."
@@ -116,7 +120,7 @@
     = render "shared/empty_state", icon: "inbox",
       message: (dates ? "No days uploaded in #{@period}." : (covered ? "No #{tab_label.downcase} in #{which}." : "No #{tab_label.downcase} uploaded yet."))
   - else
-    - sort_keep = [@period, @search_type, @pagination, @trend.selection, @row_filter]
+    - sort_keep = [@period, @search_type, @pagination, @trend.selection, @assistants_by, @row_filter]
     - offset = @period.from - @period.previous.from
     - total = @row_total.to_i
     - search = @search_impressions
@@ -229,6 +233,6 @@
             - when "ai_share"
               %td{class: figure_class}= generative_ai_share(row.impressions, search[search_key.(row)])
 
-  = pagination_nav @pagination, keep: [@period, @search_type, @sorting, @trend.selection, @row_filter]
+  = pagination_nav @pagination, keep: [@period, @search_type, @sorting, @trend.selection, @assistants_by, @row_filter]
 
 = turbo_frame_tag "modal"

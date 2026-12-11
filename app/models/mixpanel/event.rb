@@ -286,11 +286,17 @@ module Mixpanel
       props[key.to_s]
     end
 
+    # Steps are compared by their order, so one the blog doesn't have would
+    # raise an error on the visit's page.
+    def engagement_step
+      prop(:engagement_step).presence_in(EngagedViews::STEPS.keys)
+    end
+
     # The element or message an event is about, for listing it among others.
     def detail
       case name
       when PAGE_VIEW then page_title
-      when PAGE_LEAVE then [("#{prop(:engaged_seconds)}s engaged" if prop(:engaged_seconds)), ("#{prop(:max_scroll_percent)}% down" if prop(:max_scroll_percent)), prop(:last_heading).presence && "at ##{prop(:last_heading)}"].compact.join(", ")
+      when PAGE_LEAVE then [("#{prop(:engaged_seconds)}s engaged" if prop(:engaged_seconds)), ("#{prop(:max_scroll_percent)}% down" if prop(:max_scroll_percent)), prop(:last_heading).presence && "at ##{prop(:last_heading)}", EngagedViews::STEPS[engagement_step]&.downcase].compact.join(", ")
       when SCROLL_DEPTH then "#{prop(:scroll_percent)}%#{" at ##{prop(:last_heading)}" if prop(:last_heading).present?}"
       when *WEB_VITALS then "#{prop(:metric_value)} (#{prop(:metric_rating)})"
       when RAGE_CLICK, DEAD_CLICK then [prop(:element), prop(:href)].compact.join(" → ")
