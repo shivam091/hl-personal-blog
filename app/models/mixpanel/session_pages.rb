@@ -19,7 +19,7 @@ module Mixpanel
     # back from there: the view id matters only while a visit is put
     # together, and the drill-down works the rest out from the events.
     def rows
-      pairs.map { |page, _| page.except("view_id", "exit_type") }
+      pairs.map { |page, _| page.except("view_id", "exit_type", "engagement_step") }
     end
 
     private
@@ -74,6 +74,9 @@ module Mixpanel
       page["max_scroll_percent"] = [page["max_scroll_percent"], event.prop(:max_scroll_percent).to_i.clamp(0, 100)].max
       page["last_heading"] = event.prop(:last_heading) if event.prop(:last_heading).present?
       page["exit_type"] = event.prop(:exit_type) if event.prop(:exit_type).present?
+      # Leaves in the same second can sort either way, so the last one isn't
+      # always the furthest.
+      page["engagement_step"] = [page["engagement_step"], event.engagement_step].compact.max_by { |step| EngagedViews::STEPS.keys.index(step) }
     end
 
     # The latest page with the event's path (the same view where it says

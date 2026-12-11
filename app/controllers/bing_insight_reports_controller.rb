@@ -1,0 +1,31 @@
+# encoding: UTF-8
+
+# A report of its own rather than a source on Search insights, since Bing
+# splits nothing by country and is read beside Google's figures, the AI
+# uploads and Mixpanel's visits, which Search insights has no place for.
+class BingInsightReportsController < ApplicationController
+  CHARTS = %i[clicks impressions branded share visits citations].freeze
+
+  def show
+    @period = Period.new(params)
+    @filtering = Filtering.new(params)
+    @card_granularities = CHARTS.index_with { |card| ChartGranularity.new(params, period: @period, param: :"#{card}_by") }
+    @search = Bing::Insights.new(@period)
+    @engines = Bing::EngineComparison.new(@period, bing: @search, google: Google::SearchConsole::Summary.new(@period))
+    @visits = Bing::Visits.new(@period)
+    @ai = Bing::AiSearch.new(@period)
+    @query_groups = Bing::QueryGroups.new(@period)
+    @previous_query_groups = Bing::QueryGroups.new(@period.previous) if @search.compared?
+
+    respond_to do |format|
+      format.html { @stats = BlogStats.new(@period) }
+      format.csv do
+        exports = Bing::Insights::EXPORTS
+        export = params[:export].presence_in(exports.keys) || exports.keys.first
+        send_csv @search.to_csv(export, engines: @engines, visits: @visits, ai: @ai),
+                 filename: "bing-insights-#{export}-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv",
+                 detail: "#{exports[export]}, #{@period}"
+      end
+    end
+  end
+end

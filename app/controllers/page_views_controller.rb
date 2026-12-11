@@ -48,13 +48,20 @@ class PageViewsController < ApplicationController
     @granularity = ChartGranularity.new(params, period: @period)
     @page_like = PageLike.where(_id: @page_view.slug).first
     @search = Google::SearchConsole::Summary.new(@period)
+    @mixpanel = Mixpanel::Summary.new(@period)
+    @mixpanel_page = MixpanelPage.new(@page_view.slug, @period)
     @ai = Google::SearchConsole::GenerativeAiSummary.new(@period)
+    @assistants = Mixpanel::AiAssistants.new(@period)
     # Stored as full URLs, so they're matched on the path whatever the host.
     same_path = /\Ahttps?:\/\/[^\/]+#{Regexp.escape(@page_view.slug == "/" ? "" : @page_view.slug)}\/?\z/
     @feed_entry = FeedEntry.where(_id: same_path).first
     @sitemap_page = SitemapPage.where(url: same_path).first
+    @bing = Bing::Insights.new(@period)
+    @bing_ai = Bing::AiSearch.new(@period)
+    @bing_url_info = Bing::UrlInfo.where(sitemap_page_id: @sitemap_page.id).first if @sitemap_page
     @page_speed = Google::PageSpeed::Result.where(url: same_path).index_by(&:strategy)
     @launch_curve = LaunchCurve.new(@page_view, @feed_entry) if @feed_entry
+    @page_consent = PageConsent.new(@page_view, @period)
     @like_rates = {"This page" => like_rate(@page_like&.like_count.to_i, @page_view.visitor_count),
                    "Site average" => like_rate(PageLike.sum(:likeCount), PageView.hit_totals[:humans])}
   end

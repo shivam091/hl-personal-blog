@@ -1,0 +1,30 @@
+- dates = (@period.from..@period.to).to_a
+-# Summed into the buckets picked, the compared period by its own days so
+-# the two still line up bucket for bucket.
+- bucketed = ->(by, field, period = @period) { by.sums_for(period, search.daily(field, period)) }
+- bucket_align = ->(by, values) { aligned(values, by.dates(dates).size) }
+-# Separate charts, since impressions run far above clicks and sharing an
+-# axis would flatten the clicks line. The period compared with is dotted,
+-# as on the trend charts, so each day is read against its own past.
+%div{class: "mb-6 grid gap-6 lg:grid-cols-2"}
+  = render layout: "shared/card", locals: {id: "clicks", title: "Clicks per #{clicks_by.by}", icon: "mouse-pointer",
+    actions: chart_granularity_picker(clicks_by, "Clicks", "clicks-by", param: clicks_by.param)} do
+    %div{class: "px-4 py-3"}
+      - if search.compared?
+        = stacked_chart(clicks_by.dates(dates), [ChartsHelper::Series.new(name: "Clicks", values: bucketed.(clicks_by, :clicks), color: ChartsHelper::BAR_COLOR)],
+          y_title: "Clicks", label: "#{noun} clicks per #{clicks_by.by}", per: clicks_by.per, unsettled: unsettled,
+          previous: bucket_align.(clicks_by, bucketed.(clicks_by, :clicks, @period.previous)), previous_name: compared.to_s)
+      - else
+        = time_chart(clicks_by.dates(dates).zip(bucketed.(clicks_by, :clicks)), y_title: "Clicks", label: "#{noun} clicks per #{clicks_by.by}", per: clicks_by.per, unsettled: unsettled)
+  = render layout: "shared/card", locals: {id: "impressions", title: "Impressions per #{impressions_by.by}", icon: "eye",
+    actions: chart_granularity_picker(impressions_by, "Impressions", "impressions-by", param: impressions_by.param)} do
+    %div{class: "px-4 py-3"}
+      - if search.compared?
+        - impressions_now = ChartsHelper::Series.new(name: "Impressions", values: bucketed.(impressions_by, :impressions))
+        = line_chart(impressions_by.dates(dates), [impressions_now,
+          ChartsHelper::Series.new(name: "Impressions, #{compared}", values: bucket_align.(impressions_by, bucketed.(impressions_by, :impressions, @period.previous)),
+            dotted: true, color: ChartsHelper::LINE_COLORS.first, against: impressions_now)],
+          y_title: "Impressions", label: "#{noun} impressions per #{impressions_by.by}", per: impressions_by.per, unsettled: unsettled)
+      - else
+        = time_chart(impressions_by.dates(dates).zip(bucketed.(impressions_by, :impressions)), y_title: "Impressions", label: "#{noun} impressions per #{impressions_by.by}", per: impressions_by.per, style: :line,
+          unsettled: unsettled)

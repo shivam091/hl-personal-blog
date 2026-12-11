@@ -1,0 +1,28 @@
+- pages = kind == :page
+- clicks_metric = google_search_metrics.find { |metric| metric.field == :clicks }
+= render layout: "shared/card", locals: {id: id, title: title, icon: card_icon} do
+  %div{data: {controller: "metric-tabs", metric_tabs_param_value: ""}}
+    %div{class: "flex items-end justify-between gap-3 border-b border-slate-200 px-4"}
+      %div{role: "tablist", aria: {label: title}, class: "flex gap-5", data: {action: "keydown->metric-tabs#key"}}
+        - tabs.each_with_index do |(field, label, _rows, _empty), index|
+          %button{metric_tab_attributes(id, field, index), class: metric_tab_class}= label
+      %span{class: "py-2 text-xs font-medium text-slate-500"} Clicks
+    - tabs.each_with_index do |(field, _label, rows, empty), index|
+      %div{metric_tab_panel_attributes(id, field, index)}
+        - if rows.empty?
+          %p{class: empty_note_class}= empty
+        - else
+          %ul{class: "divide-y divide-slate-100"}
+            - rows.each do |mover|
+              %li{class: "flex items-center justify-between gap-4 px-4 py-2.5"}
+                %div{class: "min-w-0"}
+                  - if pages
+                    = search_page_link(search, mover.key)
+                    %p{class: "truncate text-xs text-slate-500"}= blog_live_url(mover.key) || mover.key
+                  - else
+                    %p{class: "truncate text-sm font-medium text-slate-900"}= mover.key
+                %div{class: "shrink-0 text-right tabular-nums"}
+                  %span{class: "min-w-8 text-sm font-semibold"}= number_with_delimiter(mover.clicks)
+                  - unless mover.previous_clicks.nil?
+                    = row_change(mover.clicks, mover.previous_clicks, clicks_metric)
+  = more_footer("View more", more_url)
