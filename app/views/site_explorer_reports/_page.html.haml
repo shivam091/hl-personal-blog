@@ -1,0 +1,37 @@
+- inspection = page.inspection
+- button_class = outline_button_class
+-# Above the list rather than beside it, which would squeeze the list into
+-# scrolling sideways in the page's width.
+%section{class: "mb-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm", aria: {labelledby: "picked-page"}}
+  %div{class: "flex items-start justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5"}
+    %h2{id: "picked-page", class: "flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-700"}
+      = icon("file", class: "shrink-0 text-slate-400")
+      = blog_page_link(page.name, nil, live: page.url, title: page.path, truncate: true)
+    = link_to site_explorer_url, class: "shrink-0 rounded text-slate-400 hover:text-slate-900", aria: {label: "Close #{page.path}"} do
+      = icon("x", size: 16)
+  %dl{class: "grid text-sm sm:grid-cols-2"}
+    - site_explorer_page_rows(page).each do |label, value|
+      %div{class: "grid grid-cols-[9rem_minmax(0,1fr)] gap-2 border-b border-slate-100 px-4 py-2"}
+        %dt{class: "text-slate-500"}= label
+        %dd{class: "break-words text-slate-900"}= value
+  -# Only what can be done from here: Google offers no API to request
+  -# indexing, so that's remembered, and robots.txt is read by the engines.
+  -# Each leaves the explorer's frame, as it lands on another page.
+  %div{class: "flex flex-wrap gap-2 px-4 py-3"}
+    - if inspection
+      = link_to google_search_console_url_inspection_path(inspection), class: button_class, data: {turbo_frame: "_top"} do
+        = icon("scan-search", size: 14)
+        Google URL inspection
+    = button_to inspect_url_sitemap_page_path(page.sitemap_page), form_class: "contents", form: {data: {turbo_frame: "_top"}}, class: button_class do
+      = icon("refresh", size: 14)
+      Inspect with Google now
+    - unless inspection&.indexed?
+      = button_to request_indexing_sitemap_page_path(page.sitemap_page), method: :patch, form_class: "contents", form: {data: {turbo_frame: "_top"}}, class: button_class do
+        = icon("clock", size: 14)
+        Mark indexing requested
+    = button_to inspect_selected_bing_url_inspections_path, params: {"ids[]" => page.id.to_s}, form_class: "contents", form: {data: {turbo_frame: "_top"}}, class: button_class do
+      = icon("scan-eye", size: 14)
+      Check with Bing again
+    = link_to "https://www.bing.com/search?#{{q: "url:#{page.url}"}.to_query}", target: "_blank", rel: "noopener", class: button_class do
+      = icon("search-check", size: 14)
+      Look it up in Bing

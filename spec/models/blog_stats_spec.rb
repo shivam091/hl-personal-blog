@@ -83,6 +83,15 @@ RSpec.describe BlogStats do
     expect(stats.fastest_growing_countries).to eq([["IN", 151, 0, nil], ["US", 30, 10, 2.0]])
   end
 
+  it "builds a funnel per country with rates only on enough views" do
+    india = stats.funnel.find { |row| row.country == "IN" }
+    germany = stats.funnel.find { |row| row.country == "DE" }
+
+    expect([india.views, india.likes, india.subscribers, india.messages]).to eq([151, 6, 1, 0])
+    expect(india.like_rate).to be_within(0.0001).of(6 / 151.0)
+    expect(germany.like_rate).to be_nil
+  end
+
   it "ranks pages by how much their views changed" do
     stub_const("BlogStats::MIN_VIEWS_FOR_GROWTH", 5)
     rising, falling = stats.page_changes
@@ -93,6 +102,13 @@ RSpec.describe BlogStats do
 
   it "counts the list's size from everyone who subscribed before the period" do
     expect(stats.subscriber_totals).to eq([1, 2, 2, 3, 3, 3, 3])
+  end
+
+  it "joins Google's figures to the funnel by country" do
+    india = stats.funnel(search_clicks: {"IN" => 12}).find { |row| row.country == "IN" }
+
+    expect(india.search_clicks).to eq(12)
+    expect(india.mixpanel_views).to be_nil
   end
 
   it "splits each week's views into the period's top countries and the rest" do

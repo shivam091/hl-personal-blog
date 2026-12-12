@@ -1,0 +1,200 @@
+- content_for :title, "Search insights"
+- search = @search
+- totals = search.totals
+- previous = search.previous_totals
+- dates = (@period.from..@period.to).to_a
+- compared = @period.compare_countries? ? country_label(@period.compare_country) : @period.previous
+- metrics = google_search_metrics.index_by(&:field)
+- clicks_by, impressions_by, appearances_by, branded_by = @card_granularities.values_at(:clicks, :impressions, :appearances, :branded)
+-# The period compared with is cut or padded to this one's length, since the two
+-# can differ by a day or so.
+- bucket_align = ->(by, values) { aligned(values, by.dates(dates).size) }
+
+%div{class: "mb-6"}
+  %h1{class: page_title_class} Search insights
+  %p{class: subtitle_class}
+    Google Search, every search type: what to rank higher, which titles to rewrite, and where rankings are slipping.
+  = last_sync_status(Google::SearchConsole::PerformanceController::SYNC_KIND)
+
+= render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering, keep: @card_granularities.values, likes_note: false
+
+- if !search.any?
+  = render "shared/empty_state", message: "No Search Console figures yet. Sync them from Search performance."
+- else
+  - if @stats.country
+    %p{class: "mb-4 text-sm text-slate-600"}
+      Totals, charts and queries are for #{country_label(@stats.country)}; Search Console doesn't split pages or
+      appearances by country, so those cover every country.
+
+  %dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
+    - google_search_metrics.each do |metric|
+      = render "dashboard/tile", label: metric.label, tile_icon: metric.icon, hint: metric.hint,
+        value: metric_value(totals.value(metric.field), metric.format),
+        spark: (search.daily(metric.field).map(&:to_i) if %i[clicks impressions].include?(metric.field)),
+        change: metric_change(totals.value(metric.field), previous&.value(metric.field), metric), compared_with: @period.previous
+
+  - unsynced = @period.compare? ? "No earlier figures to compare with yet." : "Pick a comparison in the Compare menu to see what's trending."
+  - page_trend_note = @period.compare_countries? ? "Search Console doesn't split pages by country, so they can't be compared with another country." : unsynced
+  %div{class: split_grid_class}
+    = render "search_insight_reports/movers", id: "your-content", title: "Your content", card_icon: "file-text", kind: :page, search: search,
+      more_url: google_search_console_performance_breakdown_path("pages", **@period.query),
+      tabs: [["top", "Top", search.top_pages, "No clicks in this period."],
+        ["up", "Trending up", search.trending_pages(:up), search.previous_pages? ? "No page gained clicks." : page_trend_note],
+        ["down", "Trending down", search.trending_pages(:down), search.previous_pages? ? "No page lost clicks." : page_trend_note]]
+    = render "search_insight_reports/movers", id: "queries-to-site", title: "Queries leading to your site", card_icon: "search", kind: :query,
+      search: search, more_url: "#top-queries",
+      tabs: [["top", "Top", search.top_query_movers, "No clicks in this period."],
+        ["up", "Trending up", search.trending_queries(:up), search.compared? ? "No query gained clicks." : unsynced],
+        ["down", "Trending down", search.trending_queries(:down), search.compared? ? "No query lost clicks." : unsynced]]
+
+  = render "search_insight_reports/traffic_charts", search: search, compared: compared, clicks_by: clicks_by, impressions_by: impressions_by,
+    noun: "Search", unsettled: search_unsettled_from
+
+  = render "search_insight_reports/ai_share", ai: @ai, search: search, dates: dates, country: @stats.country
+
+  - appearances = search.appearances_daily
+  -# Not split by country, so another country would only be compared with
+  -# the same figures. A day's total is the sum of its parts, as its bar is.
+  - appearances_before = search.appearances_daily(@period.previous, limit: 1000).values if search.compared? && !@period.compare_countries?
+  - if appearances.any?
+    %div{class: "mb-6"}
+      = render layout: "shared/card", locals: {id: "appearances", title: "Clicks by search appearance", icon: "search",
+        actions: chart_granularity_picker(appearances_by, "Clicks by search appearance", "appearances-by", param: appearances_by.param)} do
+        %p{class: lead_note_class}
+          Clicks on results shown with each rich result or feature. A result can show with more than one, so a day's bar
+          can add up to more than its clicks.
+          - if @stats.country
+            Every country, since Search Console doesn't split appearances by country.
+        %div{class: "px-4 py-3"}
+          = stacked_chart appearances_by.dates(dates), share_series(appearances.transform_values { |values| appearances_by.sums(dates, values) }) { |appearance| humanize_state(appearance) },
+            y_title: "Clicks", label: "Search clicks per #{appearances_by.by} by search appearance", per: appearances_by.per, unsettled: search_unsettled_from,
+            previous: (bucket_align.(appearances_by, appearances_before.map { |values| appearances_by.sums_for(@period.previous, values) }.transpose.map { |parts| parts.compact.sum if parts.any? }) if appearances_before&.any?),
+            previous_name: compared.to_s
+
+  = render "search_insight_reports/weekday_clicks", search: search, noun: "Search"
+
+  = render "search_insight_reports/top_queries", search: search, compared: compared
+
+  = render "search_insight_reports/query_kinds", query_groups: @query_groups, previous_query_groups: @previous_query_groups, compared: compared,
+    branded_by: branded_by, noun: "Search", source: "Search Console", unsettled: search_unsettled_from
+
+  = render "search_insight_reports/quick_wins", search: search
+
+  = render "search_insight_reports/ctr_position", search: search
+
+  %div{class: "mb-6"}
+    = render layout: "shared/card", locals: {id: "competing-pages", title: "Pages competing for a query", icon: "copy"} do
+      - rows = search.competing_queries
+      %p{class: lead_note_class}
+        Queries with #{Google::SearchConsole::Summary::MIN_IMPRESSIONS}+ impressions where two or more pages each got
+        #{number_to_percentage(Google::SearchConsole::Summary::COMPETING_SHARE * 100, precision: 0)}+ of them. Google
+        splits its ranking between them, so merging the posts, or linking the weaker to the stronger, can lift the one that should rank.
+      - if rows.empty?
+        %p{class: empty_note_class} No query split between pages in this period.
+      - else
+        = report_table([report_th("Query"),
+          report_th("Pages, by share of impressions"),
+          report_th("Impressions", :right),
+          report_th("Clicks", :right)]) do
+          - rows.each do |row|
+            - pages = row.pages.first(ChartsHelper::SHARE_COLORS.size)
+            %tr{class: "#{table_row_class} align-top"}
+              %td{class: "px-3 py-2 font-medium"}= row.query
+              %td{class: "w-full min-w-64 px-3 py-2"}
+                %div{class: "mb-1.5"}
+                  = share_bar(pages.zip(ChartsHelper::SHARE_COLORS).map { |page, color| [page[:page_path], page.impressions * 1.0 / row.impressions, color,
+                    [{value: share_of_total(page.impressions, row.impressions), name: "Share of impressions", color: color},
+                     {value: number_with_delimiter(page.impressions), name: "Impressions"}, {value: number_with_delimiter(page.clicks), name: "Clicks"}]] },
+                    label: "Pages for #{row.query}, by share of impressions", height: "h-2")
+                %ul{class: "space-y-0.5 text-xs"}
+                  - pages.zip(ChartsHelper::SHARE_COLORS).each do |page, color|
+                    %li{class: "flex items-center gap-2"}
+                      %span{class: "size-2 shrink-0 rounded-sm", style: "background-color: #{color}", aria: {hidden: true}}
+                      = blog_page_link(page[:page_path], page_view_path(page[:page_path]))
+                      %span{class: "ml-auto shrink-0 tabular-nums text-slate-500"}
+                        #{share_of_total(page.impressions, row.impressions)} · position #{metric_value(page.position, :position)} · #{pluralize(number_with_delimiter(page.clicks), "click")}
+              %td{class: "px-3 py-2 text-right tabular-nums"}= number_with_delimiter(row.impressions)
+              %td{class: "px-3 py-2 text-right tabular-nums"}= number_with_delimiter(row.clicks)
+      = csv_footer(list_url(@period, @filtering, format: :csv, export: "competing"))
+
+  = render "search_insight_reports/new_lost", search: search, compared: compared, source: "Search Console"
+
+  %div{class: "grid items-start gap-6 lg:grid-cols-2"}
+    = render "search_insight_reports/positions", search: search
+
+    -# Not split by country, so another country would only be compared with
+    -# the same figures.
+    - split_before = search.compared? && !@period.compare_countries?
+    = render layout: "shared/card", locals: {id: "search-countries", title: "Clicks by country", icon: "globe"} do
+      %div{class: "px-4 py-3"}
+        = render "shared/breakdown", counts: country_counts(search.countries.transform_values(&:clicks)), heading: "Country",
+          count_heading: "Clicks", empty: "No country figures in this period.", limit: 10,
+          previous: (country_counts(search.countries(@period.previous).transform_values(&:clicks)) if split_before),
+          metric: metrics.fetch(:clicks)
+      = csv_footer(list_url(@period, @filtering, format: :csv, export: "countries"), "CSV with blog views")
+
+    = render layout: "shared/card", locals: {id: "search-devices", title: "Clicks by device", icon: "cpu"} do
+      %div{class: "px-4 py-3"}
+        = render "shared/breakdown", counts: search.devices.transform_values(&:clicks), heading: "Device",
+          count_heading: "Clicks", empty: "No device figures in this period.",
+          previous: (search.devices(@period.previous).transform_values(&:clicks) if split_before), metric: metrics.fetch(:clicks)
+
+    -# Web search is most of the totals already; these are the readers
+    -# found some other way, as Insights' additional sources are.
+    = render layout: "shared/card", locals: {id: "search-types", title: "Other search types", icon: "image"} do
+      - types = search.search_types
+      - types_before = search.search_types(@period.previous).to_h { |type, clicks, impressions| [type, [clicks, impressions]] } if search.compared?
+      - labels = Google::SearchConsole::PerformanceController::TABS.choices
+      - if types.empty?
+        %p{class: empty_note_class} Every click and impression in this period came from web search.
+      - else
+        %table{class: table_class}
+          %thead{class: "text-slate-500"}
+            %tr
+              = report_th "Source"
+              = report_th "Clicks", :right
+              = report_th "Impressions", :right
+          %tbody
+            - types.each do |type, clicks, impressions|
+              %tr{class: table_row_class}
+                %td{class: "px-3 py-1.5"}
+                  = link_to labels.fetch(type).first, google_search_console_performance_path(type: type, **@period.query),
+                    class: "font-medium text-slate-900 hover:underline"
+                %td{class: nowrap_cell_class}
+                  = number_with_delimiter(clicks)
+                  - if types_before
+                    %div= row_change(clicks, types_before.dig(type, 0), metrics.fetch(:clicks))
+                %td{class: nowrap_cell_class}
+                  = number_with_delimiter(impressions)
+                  - if types_before
+                    %div= row_change(impressions, types_before.dig(type, 1), metrics.fetch(:impressions))
+
+-# Apart from the performance figures, as it's read from URL inspections,
+-# which sync on their own.
+- coverage = IndexCoverage.new
+- if coverage.inspected?
+  %div{class: "mt-6 grid items-start gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "crawl-ages", title: "Since Google last crawled", icon: "clock"} do
+      - ages = coverage.crawl_ages
+      %div{class: "px-4 py-3"}
+        = ranking_chart(ages.map { |bucket, count| [bucket, count, "bg-slate-600", ChartsHelper::BAR_COLOR] }, total: ages.values.sum,
+          x_title: "Pages", y_title: "Last crawled", label: "Inspected pages by how long since Google last crawled them")
+      %p{class: footnote_class}
+        From each page's latest URL inspection, so a page not inspected lately may have been crawled since.
+
+    = render layout: "shared/card", locals: {id: "changed-since-crawl", title: "Changed since Google's last visit", icon: "refresh"} do
+      - rows = coverage.changed_since_crawl(@stats.by_page(:views))
+      %p{class: lead_note_class}
+        Pages the sitemap says changed after Google last crawled them, so search still shows the old version. Most read in the
+        period first; requesting indexing asks Google back.
+      - if rows.empty?
+        %p{class: empty_note_class} Google has every page as it is now.
+      - else
+        = report_table([report_th("Page"), report_th("Crawled", :right), report_th("Changed", :right)]) do
+          - rows.first(10).each do |row|
+            - path = IndexCoverage.path_of(row.page.url)
+            %tr{class: table_row_class}
+              %td{class: title_cell_class}
+                = blog_page_link(path, sitemap_page_target(row.page), live: row.page.url)
+              %td{class: date_cell_class}= l(row.crawled_at.to_date)
+              %td{class: date_cell_class}= l(row.changed_at.to_date)

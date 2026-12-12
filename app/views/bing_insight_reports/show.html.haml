@@ -1,0 +1,75 @@
+- content_for :title, "Bing insights"
+- search = @search
+- totals = search.totals
+- previous = search.previous_totals
+- compared = @period.previous
+- bing_metrics = Bing::PerformanceController::METRICS
+- clicks_by, impressions_by, branded_by, share_by, visits_by, citations_by = @card_granularities.values_at(*BingInsightReportsController::CHARTS)
+
+%div{class: "mb-6"}
+  %h1{class: page_title_class} Bing insights
+  %p{class: subtitle_class}
+    Bing search, with Copilot's and Bing's AI answers: what to rank higher, where Bing and Google disagree, and what AI
+    answers cite.
+  = last_sync_status(Bing::PerformanceController::SYNC_KIND)
+
+= render "shared/period_bar", period: @period, keep: @card_granularities.values, filtering: @filtering
+
+- if !search.any?
+  = render "shared/empty_state", message: "No Bing figures yet. Sync them from Bing's Search performance."
+- else
+  %p{class: "mb-4 text-sm text-slate-600"}
+    Clicks and impressions are the site's daily totals. Queries, pages and positions come from Bing's weekly reports, so
+    the last few days may not be in them yet.
+    - if search.weekly_gap?
+      None of those weekly reports falls in this period, so the cards on queries and pages are empty: pick a week or more.
+
+  %dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
+    - bing_metrics.each do |metric|
+      = render "dashboard/tile", label: metric.label, tile_icon: metric.icon, hint: metric.hint,
+        value: metric_value(totals.value(metric.field), metric.format),
+        spark: (search.daily(metric.field).map(&:to_i) if %i[clicks impressions].include?(metric.field)),
+        change: metric_change(totals.value(metric.field), previous&.value(metric.field), metric), compared_with: compared
+
+  - unsynced = @period.compare? ? "No earlier figures to compare with yet." : "Pick a comparison in the Compare menu to see what's trending."
+  %div{class: split_grid_class}
+    = render "search_insight_reports/movers", id: "your-content", title: "Your content", card_icon: "file-text", kind: :page, search: search,
+      more_url: bing_performance_breakdown_path("pages", **@period.query),
+      tabs: [["top", "Top", search.top_pages, "No clicks in this period."],
+        ["up", "Trending up", search.trending_pages(:up), search.previous_pages? ? "No page gained clicks." : unsynced],
+        ["down", "Trending down", search.trending_pages(:down), search.previous_pages? ? "No page lost clicks." : unsynced]]
+    = render "search_insight_reports/movers", id: "queries-to-site", title: "Queries leading to your site", card_icon: "search", kind: :query,
+      search: search, more_url: bing_performance_breakdown_path("queries", **@period.query),
+      tabs: [["top", "Top", search.top_query_movers, "No clicks in this period."],
+        ["up", "Trending up", search.trending_queries(:up), search.compared? ? "No query gained clicks." : unsynced],
+        ["down", "Trending down", search.trending_queries(:down), search.compared? ? "No query lost clicks." : unsynced]]
+
+  = render "search_insight_reports/traffic_charts", search: search, compared: compared, clicks_by: clicks_by, impressions_by: impressions_by,
+    noun: "Bing", unsettled: nil
+
+  = render "bing_insight_reports/engines", engines: @engines, search: search, share_by: share_by, compared: compared
+
+  = render "bing_insight_reports/visits", visits: @visits, search: search, visits_by: visits_by
+
+  = render "search_insight_reports/weekday_clicks", search: search, noun: "Bing", metrics: bing_metrics
+
+  = render "search_insight_reports/top_queries", search: search, compared: compared, metrics: bing_metrics
+
+  = render "search_insight_reports/query_kinds", query_groups: @query_groups, previous_query_groups: @previous_query_groups, compared: compared,
+    branded_by: branded_by, noun: "Bing", source: "Bing", unsettled: nil
+
+  = render "search_insight_reports/quick_wins", search: search, metrics: bing_metrics
+
+  = render "search_insight_reports/ctr_position", search: search
+
+  = render "search_insight_reports/new_lost", search: search, compared: compared, source: "Bing"
+
+  %div{class: "mb-6"}
+    = render "search_insight_reports/positions", search: search, metrics: bing_metrics
+
+= render "bing_insight_reports/ai", ai: @ai, search: search, citations_by: citations_by
+
+-# Apart from the performance figures, as it's read from URL inspections,
+-# which sync on their own.
+- if search.checked?
+  = render "bing_insight_reports/crawl", search: search, views: @stats.by_page(:views)

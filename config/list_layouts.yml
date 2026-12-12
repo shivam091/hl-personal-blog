@@ -152,6 +152,29 @@ shared:
       intent: {label: Intent}
       topic: {label: Topic}
       citation_share: {label: Citation share, align: right}
+  site_explorer:
+    label: Site explorer
+    period: true
+    route: site_explorer_report
+    sort: google_clicks
+    per_page: 50
+    columns:
+      path: {label: URL, sort: asc, required: true}
+      status: {label: Google, sort: asc}
+      bing_state: {label: Bing, sort: asc}
+      google_clicks: {label: Google clicks, sort: desc, align: right}
+      google_impressions: {label: Google impressions, sort: desc, align: right}
+      google_ctr: {label: Google CTR, sort: desc, align: right}
+      google_position: {label: Google position, sort: asc, align: right}
+      bing_clicks: {label: Bing clicks, sort: desc, align: right}
+      bing_impressions: {label: Bing impressions, sort: desc, align: right}
+      bing_ctr: {label: Bing CTR, sort: desc, align: right}
+      bing_position: {label: Bing position, sort: asc, align: right}
+      google_crawled_at: {label: Google last crawled, sort: desc}
+      bing_crawled_at: {label: Bing last crawled, sort: desc}
+      http_status: {label: Bing HTTP code, sort: asc, align: right}
+      bing_discovered_at: {label: Bing discovered, sort: desc}
+      last_modified_at: {label: Last changed, sort: desc}
   bing_url_inspections:
     label: Bing URL inspection
     route: bing_url_inspections

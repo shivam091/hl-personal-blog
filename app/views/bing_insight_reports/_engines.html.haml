@@ -1,0 +1,73 @@
+- dates = (@period.from..@period.to).to_a
+- gap = Bing::EngineComparison::POSITION_GAP
+- seen = Bing::EngineComparison::MIN_IMPRESSIONS
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "engines", title: "Bing and Google", icon: "split",
+    actions: (chart_granularity_picker(share_by, "Share of search clicks", "share-by", param: share_by.param) if engines.any?)} do
+    - if !engines.any?
+      %p{class: empty_note_class} No Search Console figures to set Bing's against yet. Sync them from Google's Search performance.
+    - else
+      - share = engines.bing_share
+      - share_before = engines.bing_share(@period.previous) if engines.compared?
+      %p{class: lead_note_class}
+        Bing brought #{number_with_delimiter(engines.bing_clicks)} of the
+        #{number_with_delimiter(engines.bing_clicks + engines.google_clicks)} clicks the two engines sent in this period
+        (#{metric_value(share, :percent)}).
+        - if share && share_before
+          Against #{metric_value(share_before, :percent)} in #{compared}:
+          = metric_change(share * 100, share_before * 100, CompareHelper::MORE_IS_BETTER)
+      %div{class: "border-b border-slate-200 px-4 py-3"}
+        - shares = engines.share(share_by)
+        - if shares.compact.any?
+          - share_now = ChartsHelper::Series.new(name: "Bing's share", values: shares)
+          - lines = [share_now]
+          - if share_before
+            - lines << ChartsHelper::Series.new(name: "Bing's share, #{compared}", values: aligned(engines.share(share_by, @period.previous), share_by.dates(dates).size),
+              dotted: true, color: ChartsHelper::LINE_COLORS.first, against: share_now)
+          = line_chart(share_by.dates(dates), lines, y_title: "% of search clicks", unit: "%", per: share_by.per,
+            label: "Bing's clicks as a share of Bing's and Google's together per #{share_by.by}")
+        - else
+          %p{class: "text-sm text-slate-500"} No day in #{@period} has both engines' figures.
+
+      - tabs = [["pages", "Pages", engines.pages, "No page was shown on either engine in this period."],
+        ["queries", "Queries", engines.queries, "No query in this period."],
+        ["bing", "Bing ranks higher", engines.leaders(:bing), "No query ranks #{gap}+ places higher on Bing."],
+        ["google", "Google ranks higher", engines.leaders(:google), "No query ranks #{gap}+ places higher on Google."]]
+      %div{data: {controller: "metric-tabs", metric_tabs_param_value: ""}}
+        %div{role: "tablist", aria: {label: "Bing and Google"}, class: "flex gap-5 overflow-x-auto border-b border-slate-200 px-4",
+          data: {action: "keydown->metric-tabs#key"}}
+          - tabs.each_with_index do |(field, label, _rows, _empty), index|
+            %button{metric_tab_attributes("engines", field, index), class: "#{metric_tab_class} whitespace-nowrap"}= label
+        - tabs.each_with_index do |(field, _label, rows, empty), index|
+          %div{metric_tab_panel_attributes("engines", field, index)}
+            - if rows.empty?
+              %p{class: empty_note_class}= empty
+            - elsif %w[pages queries].include?(field)
+              = report_table([report_th(field == "pages" ? "Page" : "Query"), report_th("Bing clicks", :right), report_th("Google clicks", :right),
+                report_th("Bing's share", :right), report_th("Bing position", :right), report_th("Google position", :right)]) do
+                - rows.each do |row|
+                  %tr{class: table_row_class}
+                    - if field == "pages"
+                      %td{class: title_cell_class}
+                        = search_page_link(search, row.key)
+                    - else
+                      %td{class: name_cell_class}= row.key
+                    %td{class: cell_class}= number_with_delimiter(row.bing_clicks)
+                    %td{class: cell_class}= number_with_delimiter(row.google_clicks)
+                    %td{class: cell_class}= metric_value(row.bing_share, :percent)
+                    %td{class: cell_class}= metric_value(row.bing_position, :position)
+                    %td{class: cell_class}= metric_value(row.google_position, :position)
+            - else
+              = report_table([report_th("Query"), report_th("Bing position", :right), report_th("Google position", :right),
+                report_th("Bing impressions", :right), report_th("Google impressions", :right)]) do
+                - rows.each do |row|
+                  %tr{class: table_row_class}
+                    %td{class: name_cell_class}= row.key
+                    %td{class: cell_class}= metric_value(row.bing_position, :position)
+                    %td{class: cell_class}= metric_value(row.google_position, :position)
+                    %td{class: cell_class}= number_with_delimiter(row.bing_impressions)
+                    %td{class: cell_class}= number_with_delimiter(row.google_impressions)
+      %p{class: footnote_class}
+        Google's figures cover every search type, as Bing's totals take in web, chat, news and images. A query ranks higher on one
+        engine when it's #{gap}+ places ahead there, with #{seen}+ impressions on each.
+      = csv_footer(list_url(@period, @filtering, format: :csv, export: "engines"), "Every page on both engines as CSV")
