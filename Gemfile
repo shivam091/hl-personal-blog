@@ -29,7 +29,7 @@ gem "haml-rails", "~> 3.1"
 # Not a default gem since Ruby 3.4, so it must be declared.
 gem "csv", "~> 3.3"
 
-gem "faraday", "~> 2.15"
+gem "faraday", "~> 2.16"
 
 # Search Console exports its generative AI report only as a spreadsheet, so
 # there is no API to read it from.
