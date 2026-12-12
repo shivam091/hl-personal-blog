@@ -11,6 +11,7 @@
         %th{scope: "col", class: "text-right"} Reading
         %th{scope: "col", class: "text-right"} Scroll
         %th{scope: "col", class: "text-left"} Got to
+        %th{scope: "col", class: "text-left"} Engagement
         %th{scope: "col", class: "text-left"} Left by
         %th{scope: "col", class: "text-left"} Events
     - Mixpanel::SessionPages.new(events).each_with_index do |(page, page_events), index|
@@ -26,6 +27,7 @@
           %td{class: "text-right tabular-nums"}= mixpanel_seconds(page["engaged_seconds"])
           %td{class: "text-right tabular-nums"}= page["max_scroll_percent"].to_i.positive? ? "#{page["max_scroll_percent"]}%" : "—"
           %td{class: "max-w-40 truncate font-mono text-xs text-slate-500", title: page["last_heading"]}= page["last_heading"].presence && "##{page["last_heading"]}"
+          %td{class: "whitespace-nowrap text-xs text-slate-500"}= EngagedViews::STEPS[page["engagement_step"]]
           %td{class: "text-xs text-slate-500"}= page["exit_type"]
           %td{class: "whitespace-nowrap"}
             - if shown.empty?
@@ -44,5 +46,5 @@
         - if shown.any?
           %tr{id: panel_id, hidden: true, data: {disclosure_target: "panel", page_events: page["path"]}}
             %td
-            %td{colspan: 7, class: "pb-3"}
+            %td{colspan: 8, class: "pb-3"}
               = render "mixpanel/sessions/events", events: shown, start: start

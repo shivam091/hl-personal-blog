@@ -1,0 +1,34 @@
+- current = folder.path == explorer.folder.path && @selected.nil?
+- open = folder.root? || folder.contains?(explorer.folder)
+- pages = explorer.tree_pages(folder)
+- count = explorer.matching_count(folder)
+- label = site_explorer_folder_label(folder)
+- branches = folder.children.any? || pages.any?
+%li{role: "treeitem", tabindex: "-1", class: SiteExplorerReportsHelper::TREE_ITEM_CLASS,
+  aria: {level: level, expanded: (open.to_s if branches), selected: current.to_s},
+  data: {file_tree_target: "item", path: "/#{folder.path}", name: label}}
+  %div{class: [SiteExplorerReportsHelper::TREE_ROW_CLASS, current ? "bg-sky-100 font-semibold text-slate-900" : "text-slate-700 hover:bg-slate-100",
+    ("opacity-50" if count.zero?)]}
+    - if branches
+      %button{type: "button", tabindex: "-1", aria: {label: "Open or close #{label}"}, data: {action: "file-tree#toggle"},
+        class: "flex size-5 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700"}
+        %span{class: "flex transition-transform duration-150", data: {chevron: true}}= icon("chevron-right", size: 14)
+    - else
+      %span{class: "size-5 shrink-0", aria: {hidden: true}}
+    = link_to site_explorer_folder_url(folder), class: SiteExplorerReportsHelper::TREE_LINK_CLASS, tabindex: "-1", title: "/#{folder.path}",
+      data: {action: "file-tree#pick"} do
+      - if folder.root?
+        = icon("globe", size: 15, class: "shrink-0 text-sky-600")
+      - else
+        %span{class: "flex shrink-0", data: {shut: true}}= icon("folder", size: 15, class: "fill-amber-100 text-amber-500")
+        %span{class: "flex shrink-0", data: {open: true}}= icon("folder-open", size: 15, class: "fill-amber-100 text-amber-500")
+      %span{class: "truncate"}= label
+      %span{class: "ml-auto flex shrink-0 items-center gap-2 pl-2"}
+        = site_explorer_health_bar(folder)
+        %span{class: "min-w-6 text-right text-xs font-normal tabular-nums text-slate-500", title: "URLs matching the filter"}= number_with_delimiter(count)
+  - if branches
+    %ul{role: "group", hidden: !open, class: "ml-[1.35rem] border-l border-slate-200 pl-1"}
+      - folder.sorted_children.each do |child|
+        = render "site_explorer_reports/tree_folder", folder: child, explorer: explorer, level: level + 1
+      - pages.each do |page|
+        = render "site_explorer_reports/tree_page", page: page, level: level + 1

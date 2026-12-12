@@ -1,0 +1,50 @@
+- totals = search.totals
+- metrics = local_assigns.fetch(:metrics) { google_search_metrics }.index_by(&:field)
+%div{class: split_grid_class}
+  = render layout: "shared/card", locals: {id: "opportunities", title: "Quick wins", icon: "trending-up"} do
+    - rows = search.opportunities
+    %p{class: lead_note_class}
+      Queries ranking around positions 5–15 with #{SearchSummary::MIN_IMPRESSIONS}+ impressions: a small
+      climb puts them on the first page.
+    - if rows.empty?
+      %p{class: empty_note_class} None in this period.
+    - else
+      = report_table([report_th("Query"), report_th("Impressions", :right), report_th("Position", :right)]) do
+        - rows.each do |row|
+          %tr{class: table_row_class}
+            - before = search.previous_queries[row[:query]] if search.compared?
+            %td{class: name_cell_class}= row[:query]
+            %td{class: nowrap_cell_class}
+              = number_with_delimiter(row.impressions)
+              - if search.compared?
+                %div= row_change(row.impressions, before&.impressions, metrics.fetch(:impressions))
+            %td{class: nowrap_cell_class}
+              = metric_value(row.position, :position)
+              - if search.compared?
+                %div= position_change(row.position, before&.position)
+    = csv_footer(list_url(@period, @filtering, format: :csv, export: "opportunities"))
+
+  = render layout: "shared/card", locals: {id: "low-ctr-pages", title: "Pages to retitle", icon: "pencil"} do
+    - rows = search.low_ctr_pages
+    %p{class: lead_note_class}
+      Pages seen #{SearchSummary::MIN_IMPRESSIONS}+ times but clicked less often than the site's
+      #{metric_value(totals.ctr, :percent)}: their titles and descriptions are worth rewriting.
+    - if rows.empty?
+      %p{class: empty_note_class} None in this period.
+    - else
+      = report_table([report_th("Page"), report_th("Impressions", :right), report_th("CTR", :right), report_th("Position", :right)]) do
+        - rows.each do |row|
+          %tr{class: table_row_class}
+            %td{class: title_cell_class}
+              = blog_page_link(row[:page_path], page_view_path(row[:page_path]))
+            - before = search.pages(@period.previous)[row[:page_path]] if search.previous_pages?
+            %td{class: nowrap_cell_class}
+              = number_with_delimiter(row.impressions)
+              - if search.previous_pages?
+                %div= row_change(row.impressions, before&.impressions, metrics.fetch(:impressions))
+            %td{class: cell_class}= metric_value(row.ctr, :percent)
+            %td{class: nowrap_cell_class}
+              = metric_value(row.position, :position)
+              - if search.previous_pages?
+                %div= position_change(row.position, before&.position)
+    = csv_footer(list_url(@period, @filtering, format: :csv, export: "pages"))

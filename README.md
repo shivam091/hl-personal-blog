@@ -90,6 +90,32 @@ columns and CSV export. URL inspection shows every page with Google's
 verdict, and lists the pages not inspected yet with an **Inspect URL now**
 button.
 
+### Site explorer
+
+**Reports → Site explorer** shows the sitemap's pages as a tree of folders
+by URL path, as Bing's Site Explorer does, but with the engines side by
+side: a Google column with each page's latest verdict (an error when
+Google's fetch failed), and a column each for Bing and Yandex. A folder
+shows its URLs by Google status and its clicks and impressions on each
+engine over the period. **Show** narrows to an issue, such as dead links, robots.txt, noindex, redirects or another canonical; Bing's
+"guidelines issues" is left out, as no engine's API reports it. Bing
+gives no index verdict per page, so a column of its own says whether Bing
+has crawled each one, read off Bing's crawl date, since Bing answers 0 for
+the HTTP code even of pages it has crawled. Two more filters set the engines
+against each other: pages Google has indexed that Bing is known not to have
+crawled, and pages Bing has crawled that Google hasn't indexed. A page Bing
+hasn't been asked about, or refused to answer for, is in neither. Yandex's
+column says whether each page is in its search, and two filters set it
+against Google's verdict the same way. Picking a page shows what each engine knows of it, with buttons to inspect it again
+in Google or Bing. **Export CSV** gives every matching page under the folder.
+
+The tree works like a file explorer: folders open and shut in place, each
+with a bar of how much of it Google has indexed and a dot per page for its
+Google status. A search box finds a folder or page and opens the folders
+above it, one button opens or shuts every folder, and the arrow keys, Home
+and End move through it. What's open is remembered for the tab, so picking
+a folder or page doesn't fold the tree back up.
+
 ### Sitemap sync
 
 [`SitemapSyncService`](app/services/sitemap_sync_service.rb) reads the blog's
@@ -237,6 +263,31 @@ its status, URL count and when it was last crawled.
   (or `bin/rails bing:submit_sitemap`) adds the blog's sitemap. Bing reads a
   submitted sitemap again by itself, so it needs submitting only once.
 
+### Bing insights
+
+**Reports → Bing insights** reads Bing's figures the way Google insights
+reads Google's, with the same cards: top and trending pages and queries,
+clicks by day of the week, branded and non-branded searches, why people
+searched, quick wins, pages to retitle, CTR by position, new and lost
+queries, and queries by position. Bing splits nothing by country, so the
+period is the only filter. Clicks and impressions are the site's daily
+totals; everything about queries and pages, position included, comes from
+Bing's weekly reports, so a period shorter than a week can hold none.
+
+It adds what only Bing's figures, set beside the blog's others, can say:
+
+- **Bing and Google:** Bing's share of the clicks both engines sent, and
+  each page and query on both, with the queries one engine ranks 3+ places
+  higher (10+ impressions on each).
+- **Bing clicks and visits from Bing:** Bing's clicks against the Mixpanel
+  visits it read as coming from Bing search, day by day and page by page.
+- **AI answers and search:** citations from the AI Performance uploads
+  beside Bing clicks and Copilot visits; the cited pages with Bing's clicks
+  over the report's period; and the grounding queries with where Bing search
+  ranks the blog for them.
+- **Since Bing last crawled** and **Changed since Bing's last visit,** from
+  URL inspection, with a button that sends the changed pages to IndexNow.
+
 ## Yandex Webmaster
 
 The **Yandex** menu reads
@@ -296,6 +347,21 @@ connected again after it.
   crawled), at most 100 at once. Only as many as the day's quota has left are
   sent. IndexNow already tells Yandex of every change, so sending is on
   demand only, there or with `bin/rails yandex:submit_recrawls`.
+
+Each page view shows the page's own Yandex figures, top queries and status.
+
+### Yandex insights
+
+**Reports → Yandex insights** reads Yandex's figures with the same cards as
+[Bing insights](#bing-insights), Yandex against Google and against the visits
+that arrived included. Mixpanel doesn't name Yandex as a search engine, so its
+visits are known by the referring site. **Searched for, ranked low** is
+Yandex's alone: the queries people search most there that the blog ranks past
+the first page for. Clicks and impressions are the site's daily totals; pages
+and queries go back only two weeks before the first sync, and the report says
+so when a period starts before they do.
+
+### Yandex syncs
 
 All five syncs run on demand with **Sync** on each page. A newly added
 site has no data until Yandex has gathered it, and the syncs fail saying so

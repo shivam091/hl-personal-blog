@@ -1,0 +1,38 @@
+-# Banners shown shade the map rather than the acceptance rate: most countries see a handful of banners, where one
+-# answer swings the rate from none to all, and the map's scale is built for counts.
+- before_rows = local_assigns[:before]
+- before = before_rows&.index_by(&:country)
+= render layout: "shared/card", locals: {id: "banner-by-country", title: "Banner by country", icon: "globe", class: "mb-6"} do
+  %div{class: "grid gap-x-6 gap-y-4 px-4 py-3 lg:grid-cols-2"}
+    %div{class: "min-w-0"}
+      %p{class: "mb-1 text-xs font-medium text-slate-500"} Banners shown
+      = world_map(banner_counts_by_country(rows, :shown), label: "Banners shown by country", unit: "banner",
+        previous: banner_counts_by_country(before_rows, :shown), previous_name: local_assigns[:previous_name],
+        also: [["Accepted", banner_counts_by_country(rows, :granted), banner_counts_by_country(before_rows, :granted)],
+          ["Declined", banner_counts_by_country(rows, :denied), banner_counts_by_country(before_rows, :denied)]])
+    %div{class: "min-w-0"}
+      %p{class: "mb-1 text-xs font-medium text-slate-500"} What each country answered
+      - if rows.empty?
+        %p{class: empty_note_class} The banner wasn't shown in #{period}.
+      - else
+        = split_bars(rows.map { |row| [country_label(row.country), [row.granted, row.denied, row.no_answer]] }, parts: ConsentReportsHelper::BANNER_ANSWER_PARTS,
+          label: "Banners accepted, declined and left unanswered, by country", unit: "banner")
+  %p{class: footnote_class}
+    Only readers in the EEA, UK and Switzerland are asked, so the rest of the map stays grey. The map is shaded by banners shown, as a country seeing a handful of banners swings from no acceptances to all on one answer; its rate is in the table.
+  - if rows.any?
+    = report_table([report_th("Country"), report_th("Shown", :right), report_th("Accepted", :right), report_th("Declined", :right),
+      report_th("No answer", :right), report_th("Accept rate", :right)]) do
+      - rows.each do |row|
+        - row_before = before&.[](row.country)
+        %tr{class: table_row_class}
+          %td{class: "px-3 py-1.5 whitespace-nowrap"}= country_label(row.country)
+          %td{class: cell_class}
+            = number_with_delimiter(row.shown)
+            = row_change(row.shown, row_before&.shown.to_i, DashboardHelper::HIGHER_IS_BETTER) if before
+          %td{class: cell_class}= number_with_delimiter(row.granted)
+          %td{class: cell_class}= number_with_delimiter(row.denied)
+          %td{class: cell_class}= number_with_delimiter(row.no_answer)
+          %td{class: cell_class}
+            = metric_value(row.acceptance_rate, :percent)
+            - rate_before = row_before&.acceptance_rate
+            = row_change(row.acceptance_rate, rate_before, DashboardHelper::HIGHER_IS_BETTER) if rate_before && row.acceptance_rate
