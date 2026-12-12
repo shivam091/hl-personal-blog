@@ -97,6 +97,21 @@ RSpec.describe "Dashboard", type: :request do
     expect(page.at_css("nav[aria-label=Period] a")["href"]).to include("vs=US")
   end
 
+  it "offers a calendar for picking a custom range, which fills the From and To fields it leaves to be sent" do
+    get root_path(from: "2026-10-01", to: "2026-10-11")
+
+    form = page.at_css("#custom-period form[data-controller=date-range]")
+    expect(form["data-date-range-today-value"]).to eq("2026-10-12")
+    expect(form["data-date-range-week-start-value"]).to eq("1")
+    calendar = form.at_css("[data-date-range-target=calendar]")
+    expect(calendar["hidden"]).not_to be_nil
+    expect(calendar.css("[role=columnheader]").map { |heading| heading["aria-label"] }).to eq(%w[Monday Tuesday Wednesday Thursday Friday Saturday Sunday])
+    expect(calendar.css("[role=grid] [role=gridcell] button[data-date-range-target=day]").size).to eq(42)
+    expect(calendar.css("table, th, tr")).to be_empty
+    expect(form.css("input[type=date]").to_h { |input| [input["name"], [input["value"], input["data-date-range-target"]]] })
+      .to eq("from" => ["2026-10-01", "from"], "to" => ["2026-10-11", "to"])
+  end
+
   it "marks the days entries were published on the views chart, naming them in the day's readout" do
     seed
     FeedEntry.create!(url: "https://blog.example.com/post/busy", name: "Busy post", type: "post",

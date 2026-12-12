@@ -43,14 +43,17 @@
         Custom range…
         = icon("chevron-down", size: 14, class: "text-slate-400 transition-transform group-aria-expanded:rotate-180")
       %div{id: "custom-period", hidden: !custom, class: "px-3 pt-1 pb-2", data: {disclosure_target: "panel"}}
-        = form_with url: request.path, method: :get, class: "grid gap-2" do
+        -# The calendar only fills in the two dates below, which stay what's sent, so without script the range is typed as before.
+        - week_start = Date.current.beginning_of_week.wday
+        = form_with url: request.path, method: :get, class: "grid gap-2", data: {controller: "date-range", date_range_week_start_value: week_start, date_range_today_value: Date.current.iso8601} do
           - hidden.each do |name, value|
             = hidden_field_tag name, value, id: nil
+          = render "shared/range_calendar", week_start: week_start
           = label_tag :from, class: "grid gap-1 text-xs text-slate-500" do
             From
-            = date_field_tag :from, period.from, max: Date.current, class: control_class
+            = date_field_tag :from, period.from, max: Date.current, class: control_class, data: {date_range_target: "from", action: "change->date-range#typed"}
           = label_tag :to, class: "grid gap-1 text-xs text-slate-500" do
             To
-            = date_field_tag :to, period.to, max: Date.current, class: control_class
+            = date_field_tag :to, period.to, max: Date.current, class: control_class, data: {date_range_target: "to", action: "change->date-range#typed"}
           %button{type: "submit", class: "inline-flex h-9 items-center justify-center rounded-md bg-slate-900 px-3 text-sm font-medium text-white shadow-sm hover:bg-slate-700"}
             Apply

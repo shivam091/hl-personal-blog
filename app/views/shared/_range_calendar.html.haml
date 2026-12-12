@@ -1,0 +1,33 @@
+-# Hidden until the date-range controller fills it in. Six weeks of day cells
+-# whatever the month, so the menu doesn't change height as months are paged,
+-# and cells are only ever refilled: a click on a removed one would read to the
+-# dropdown as outside it, and close it.
+- nav_class = "inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40"
+- day_class = ["flex h-8 w-full items-center justify-center rounded-md text-sm tabular-nums text-slate-700 hover:bg-slate-100",
+  "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-slate-500",
+  "not-disabled:data-outside:text-slate-400 data-today:font-semibold data-today:underline data-today:underline-offset-4",
+  "data-middle:rounded-none data-middle:bg-slate-100 data-middle:text-slate-900 data-preview:rounded-none data-preview:bg-slate-50",
+  "data-start:bg-slate-900 data-start:text-white data-end:bg-slate-900 data-end:text-white",
+  "disabled:pointer-events-none disabled:text-slate-300"].join(" ")
+- day_names, short_names = I18n.t("date.day_names").rotate(week_start), I18n.t("date.abbr_day_names").rotate(week_start)
+
+%div{hidden: true, class: "pb-1", data: {date_range_target: "calendar"}}
+  %div{class: "flex items-center justify-between"}
+    %button{type: "button", class: nav_class, aria: {label: "Previous month"}, data: {action: "date-range#previousMonth"}}
+      = icon("chevron-left", size: 16)
+    %p{id: "range-calendar-month", class: "text-sm font-medium text-slate-900", aria: {live: "polite"}, data: {date_range_target: "month"}}
+    %button{type: "button", class: nav_class, aria: {label: "Next month"}, data: {action: "date-range#nextMonth", date_range_target: "next"}}
+      = icon("chevron-right", size: 16)
+  -# Not a table, so pages that read their report's rows as every row on the page don't count these.
+  %div{role: "grid", class: "mt-1", aria: {labelledby: "range-calendar-month"},
+    data: {action: "keydown->date-range#navigate mouseleave->date-range#endPreview"}}
+    %div{role: "row", class: "grid grid-cols-7"}
+      - day_names.zip(short_names).each do |name, short|
+        %span{role: "columnheader", aria: {label: name}, class: "pb-1 text-center text-xs text-slate-400"}= short.first(2)
+    - 6.times do
+      %div{role: "row", class: "grid grid-cols-7"}
+        - 7.times do
+          %span{role: "gridcell"}
+            %button{type: "button", tabindex: "-1", class: day_class,
+              data: {date_range_target: "day", action: "date-range#pick mouseenter->date-range#preview"}}
+  %p{class: "mt-1 text-xs text-slate-500", aria: {live: "polite"}, data: {date_range_target: "status"}}
