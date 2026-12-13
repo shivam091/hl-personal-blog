@@ -1,6 +1,46 @@
 # encoding: UTF-8
 
 class DashboardController < ApplicationController
+  include BlogStatsFilters
+
+  COUNTRY_METRICS = %w[views likes subscribers messages].freeze
+  # Shaped like the other list states, so changing the period or country
+  # keeps the chosen country metric.
+  CountryMetric = Struct.new(:metric) do
+    def query
+      metric == COUNTRY_METRICS.first ? {} : {by: metric}
+    end
+  end
+
   def show
+    load_blog_stats
+    load_google_summaries
+    @funnel_extras = funnel_extras
+    if @period.compare?
+      @previous = BlogStats::METRICS.index_with { |metric| @stats.compared_by_country(metric) }
+    end
+    @country_metric = CountryMetric.new(params[:by].presence_in(COUNTRY_METRICS) || COUNTRY_METRICS.first)
+    # A param per card, as the countries card has "by" for its metric.
+    cards = %i[views_and_likes search bing mixpanel country_shares device_shares referrer_shares subscribers messages]
+    @card_granularities = cards.index_with { |card| ChartGranularity.new(params, period: @period, param: :"#{card}_by") }
+    @lifetime_hits = PageView.hit_totals
+    # Bots have no country, so a country's chart has none to show.
+    @bot_days = PageView.bots_daily(@stats.period) unless @stats.country
+    @bots_since = PageView.bots_first_day if @bot_days
+    # Lifetime figures are all there is for devices and referrers until they
+    # are dated.
+    unless @stats.breakdowns_tracked_since
+      @lifetime_views = PageView.only(:devices, :referrers, :devicesByDay, :referrersByDay).to_a
+    end
+    @latest_messages = Message.order(created_at: :desc).limit(5).to_a
+    @latest_subscribers = NewsletterSubscriber.order(subscribed_at: :desc).limit(5).to_a
+    @coverage = IndexCoverage.new
+    @bing = Bing::Insights.new(@period)
+    @bing_ai = Bing::AiSearch.new(@period)
+    @content = ContentStats.new(@stats, search: @search, coverage: @coverage)
+    @syncs = SyncRequest.freshness
+    @anomalies = Anomalies.new
+    @campaigns = PageView.campaigns_within(@period)
+    @published = FeedEntry.published_names(@period)
   end
 end

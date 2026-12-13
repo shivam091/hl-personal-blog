@@ -1,0 +1,25 @@
+-# Google's index isn't dated, so this is how things stand now whatever
+-# the period.
+= render layout: "shared/card", locals: {id: "index-coverage", title: "Index coverage · now", icon: "search-check"} do
+  - if !coverage.any?
+    = empty_sync_note("No crawled pages yet.", "Sync the sitemap", google_search_console_url_inspections_path)
+  - else
+    %div{class: "space-y-3 px-4 py-3"}
+      = count_meter(coverage.indexed, coverage.total, of: "pages indexed", label: "Pages indexed")
+      - if (verdicts = coverage.verdicts).any?
+        %ul{class: "flex flex-wrap gap-1.5", aria: {label: "URL inspection verdicts"}}
+          - verdicts.sort_by { |verdict, count| [-count, verdict] }.each do |verdict, count|
+            %li{class: "inline-flex items-center gap-1"}
+              = verdict_badge(verdict)
+              %span{class: "text-xs tabular-nums text-slate-600"}= number_with_delimiter(count)
+      - if (pages = coverage.not_indexed(limit: 5)).any?
+        %div
+          %h3{class: "mb-1 text-xs font-medium text-slate-500"} Not indexed, newest changes first
+          %ul{class: "space-y-1 text-sm"}
+            - pages.each do |page|
+              %li{class: "flex justify-between gap-3"}
+                = link_to IndexCoverage.path_of(page.url), crawled_page_target(page), class: "truncate hover:underline", title: page.url
+                %span{class: "shrink-0 text-xs text-slate-500"}= page.last_modified_at ? l(page.last_modified_at.to_date) : "—"
+      %div
+        %h3{class: "mb-1 text-xs font-medium text-slate-500"} Since last change
+        = time_chart(coverage.ages.to_a, x_title: "Days since the page last changed", y_title: "Pages", label: "Pages by days since they last changed")

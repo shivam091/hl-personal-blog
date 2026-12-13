@@ -1,0 +1,17 @@
+= render layout: "shared/card", locals: {id: "content", title: "Content", icon: "book-open"} do
+  - if !content.any?
+    = empty_sync_note("No feed entries yet.", "Sync the feed", feed_entries_path)
+  - else
+    - before = (content.previous_views_by_type if @period.compare?)
+    = report_table([card_th("Type", edge: true), card_th("Entries", :right), card_th("Views", :right),
+      card_th("Per entry", :right, edge: true, title: "Views in the period per entry")]) do
+      - content.by_type.each do |row|
+        %tr{class: table_row_class}
+          %td{class: "px-4 py-1.5 font-medium"}= row[:type].pluralize.capitalize
+          %td{class: "px-2 py-1.5 text-right tabular-nums"}= number_with_delimiter(row[:entries])
+          %td{class: "px-2 py-1.5 text-right tabular-nums whitespace-nowrap"}
+            = number_with_delimiter(row[:views])
+            = row_change(row[:views], before[row[:type]], DashboardHelper::HIGHER_IS_BETTER) if before
+          %td{class: "px-4 py-1.5 text-right tabular-nums"}
+            = row[:average_views] ? number_with_precision(row[:average_views], precision: 1, delimiter: ",") : "—"
+  = card_more_footer("Content report", content_report_path(**@period.query, **@filtering.query))
