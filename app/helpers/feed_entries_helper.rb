@@ -3,6 +3,11 @@
 module FeedEntriesHelper
   FEED_ENTRY_CHIP_CLASS = "inline-flex rounded-full px-2 py-0.5 text-xs font-medium".freeze
 
+  def entry_byline(entry)
+    tag.span("#{entry.type.capitalize} · #{l(entry.published_at.to_date)}",
+      class: "text-xs text-slate-500")
+  end
+
   def feed_entry_rows(entry)
     [
       ["Type", feed_entry_chip(entry.type.capitalize, {type: entry.type}, "bg-slate-900 text-white hover:bg-slate-700")],
