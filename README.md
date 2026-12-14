@@ -123,10 +123,11 @@ known ones. It never deletes pages that dropped out of the sitemap: it
 marks them removed, and clears that if they come back. An empty sitemap
 marks nothing, so a broken deploy can't flag every page.
 
-`bin/rails crawled_pages:sync_sitemap` runs the sync in its own process,
-not through Active Job, because the process exits when it's done. **Sync
-sitemap** on URL inspection queues
-[`SyncSitemapJob`](app/jobs/sync_sitemap_job.rb) in the web process.
+- **At 00:00 UTC daily:** the [daily workflows](#daily-workflows) run
+  `bin/rails crawled_pages:sync_sitemap`. The task runs the sync in its own
+  process, not through Active Job, because the process exits when it's done.
+- **On demand:** **Sync sitemap** on URL inspection queues
+  [`SyncSitemapJob`](app/jobs/sync_sitemap_job.rb) in the web process.
 
 A run with no pages synced and errors exits non-zero, so it shows as failed;
 the logs list each skipped URL.
@@ -143,13 +144,15 @@ and finds the 404 when it fetches it. The key
 is credentials `blog.index_now_key`, and the blog must serve it as
 `/<key>.txt`; it's checked before every submission.
 
-`bin/rails index_now:submit` sends the pages new, changed or removed since
-last accepted, in its own process like the sitemap sync.
-`bin/rails 'index_now:submit[2026-12-01]'` sends the pages changed or
-removed on or after a day, and `bin/rails 'index_now:submit[all]'` every
-page still in the sitemap. **Bing → IndexNow** lists every page with its
-status, and sends the waiting pages, those changed on or after a day, every
-page, or the ones ticked.
+- **At 00:00 UTC daily:** after the sitemap sync, the
+  [daily workflows](#daily-workflows) run `bin/rails index_now:submit`,
+  sending pages new, changed or removed since last accepted.
+  `bin/rails 'index_now:submit[2026-12-01]'` sends the pages changed or
+  removed on or after a day, and `bin/rails 'index_now:submit[all]'` every
+  page still in the sitemap.
+- **On demand:** **Bing → IndexNow** lists every page with its status, and
+  sends the waiting pages, those changed on or after a day, every page, or
+  the ones ticked.
 
 IndexNow asks for changed pages only, so every page is best kept for when
 something went wrong.
@@ -170,6 +173,8 @@ Bing refreshes pages and queries once a week and gives no country or
 device split, and it takes no range of days, so every sync copies all the
 days it keeps and updates the ones it revised.
 
+- **At 00:00, 08:00 and 16:00 UTC:** the [scheduled sync](#scheduled-sync)
+  runs `bin/rails bing:sync`.
 - **On demand:** **Sync** on the report.
 
 ### Crawl and indexing
@@ -182,6 +187,8 @@ rest, so there is no history beyond Bing's own. Crawl requests and errors
 add up over the days; indexed pages, inbound links and the response counts
 are counts of pages, read off the latest day.
 
+- **At 00:00, 08:00 and 16:00 UTC:** the [scheduled sync](#scheduled-sync)
+  runs `bin/rails bing:sync_crawl`.
 - **On demand:** **Sync crawl stats** on the page.
 
 ### Crawl issues and inbound links
@@ -194,6 +201,8 @@ them. Bing answers all of these only as they stand now, so each sync keeps
 a copy dated that day, replacing the same day's copy if run again, and the
 days before stay to show issues and links come and go.
 
+- **At 00:00, 08:00 and 16:00 UTC:** the [scheduled sync](#scheduled-sync)
+  runs `bin/rails bing:sync_crawl_issues` and `bin/rails bing:sync_links`.
 - **On demand:** **Sync** on each page.
 
 ### Query details
@@ -205,6 +214,9 @@ came up for, and the query's weekly search volume on all of Bing (India,
 English). Bing answers one query or page at a time, so calls are spaced ten
 a minute and a run stops when Bing throttles.
 
+- **At 00:00, 08:00 and 16:00 UTC:** the [scheduled sync](#scheduled-sync)
+  runs `bin/rails bing:sync_query_details` and `bin/rails bing:sync_keywords`,
+  after `bing:sync`.
 - **On demand:** **Sync query details** on the page.
 
 ### AI performance
@@ -235,6 +247,9 @@ status: Bing answers 0 for the status of many pages it has crawled. A later
 check Bing refuses keeps what it knew, so **Couldn't fetch** holds only
 pages Bing has told nothing about.
 
+- **At 00:00 UTC daily:** the [daily workflows](#daily-workflows) run
+  `bin/rails bing:inspect_urls`, the next 100 pages, never-checked ones
+  first, then the stalest.
 - **On demand:** **Check next 100**, or tick pages and **Check selected
   again**.
 
@@ -256,6 +271,8 @@ answer. `bin/rails bing:submit_urls` sends the waiting pages from a shell.
 **Bing → Sitemaps** lists each sitemap or feed as Bing last read it, with
 its status, URL count and when it was last crawled.
 
+- **At 00:00, 08:00 and 16:00 UTC:** the [scheduled sync](#scheduled-sync)
+  runs `bin/rails bing:sync_sitemaps`.
 - **On demand:** **Sync sitemaps** copies them again, and **Submit sitemap**
   (or `bin/rails bing:submit_sitemap`) adds the blog's sitemap. Bing reads a
   submitted sitemap again by itself, so it needs submitting only once.
@@ -333,7 +350,8 @@ variable overrides it, to point at another feed without re-encrypting
 credentials. **Sync feed** on the list queues
 [`SyncFeedJob`](app/jobs/sync_feed_job.rb).
 
-`bin/rails feed_entries:sync_feed` runs the sync in its own process rather than through
+At 00:00 UTC daily, the [daily workflows](#daily-workflows) run
+`bin/rails feed_entries:sync_feed`, in its own process rather than through
 Active Job, because the process exits when it's done. A run with no entries
 synced and errors exits non-zero, so it shows as failed; the logs list each
 skipped entry.
@@ -389,7 +407,7 @@ bin/rails mixpanel:rebuild_sessions   # after a change to how sessions are built
 
 Each day synced is one of the project's 60 export queries an hour; the
 **Mixpanel quota** page counts them from the external calls recorded, and a
-sync keeps within 48 of them.
+sync keeps within 48 of them (see [Hourly Mixpanel sync](#hourly-mixpanel-sync)).
 
 ## Request logs
 
@@ -425,6 +443,95 @@ deploy or restart. That's acceptable for the jobs here: clearing logs is a
 single `deleteMany` that MongoDB finishes even if the app goes away, and an
 unstarted one can simply be requested again. If jobs ever need to survive
 restarts, move to a persistent adapter and a Render background worker.
+Scheduled work doesn't go through the web process at all; see below.
+
+## Scheduled sync
+
+Render's free web service sleeps when idle and its Cron Jobs aren't free,
+so the syncs run as a scheduled GitHub Actions workflow,
+[.github/workflows/scheduled-sync.yml](.github/workflows/scheduled-sync.yml),
+at 00:00, 08:00 and 16:00 UTC (05:30, 13:30 and 21:30 IST). It runs
+[`bin/scheduled-sync`](bin/scheduled-sync) against the production database,
+which runs these rake tasks, each even if one before it failed:
+
+| Task | Covers |
+|---|---|
+| `google:search_console:sync` | Search Console stats, from the first day not yet final |
+| `mixpanel:sync[7]` | Mixpanel events and sessions, last 7 days |
+| `bing:sync` | Bing search performance, every day Bing keeps (credentials `bing.api_key`) |
+| `bing:sync_sitemaps` | Bing sitemaps (credentials `bing.api_key`) |
+| `bing:sync_crawl` | Bing crawl and indexing, the days Bing keeps now (credentials `bing.api_key`) |
+| `bing:sync_crawl_issues` | Today's copy of Bing's crawl issues, blocked URLs and crawl settings (credentials `bing.api_key`) |
+| `bing:sync_links` | Today's copy of the inbound links Bing knows of (credentials `bing.api_key`) |
+| `bing:sync_query_details` | Daily traffic and query-page figures of the top 10 Bing queries and pages (credentials `bing.api_key`) |
+| `bing:sync_keywords` | Weekly Bing search volume of the top 10 Bing queries (credentials `bing.api_key`) |
+| `google:recaptcha:sync` | reCAPTCHA scores, every day Google still holds |
+| `google:safe_browsing:sync` | Every outbound link readers have clicked, against Google Safe Browsing (credentials `google.api_key`) |
+
+The same script runs by hand, against development unless told otherwise:
+
+```bash
+bin/scheduled-sync                        # development database
+RAILS_ENV=production bin/scheduled-sync   # live database
+DAYS=45 bin/scheduled-sync                # a longer window for Mixpanel (at most 45)
+```
+
+Every run is listed under **Sync requests**, started by "rake". GitHub
+can start a scheduled run some minutes late, most of all on the hour.
+
+One-time setup:
+
+1. Add an Actions secret `RAILS_MASTER_KEY` with the contents of
+   `config/credentials/production.key` (repo → Settings → Secrets and
+   variables → Actions).
+2. Let GitHub's runners reach MongoDB: their addresses change, so Atlas →
+   Network Access must allow `0.0.0.0/0`.
+3. Try it from the Actions tab: **Scheduled sync** → **Run workflow**.
+
+GitHub only schedules workflows from the default branch, and in a public
+repository pauses them after 60 days without a commit.
+
+### Daily workflows
+
+More workflows run once a day, each on its own so one failing doesn't mark
+another failed. They need the same one-time setup as the scheduled sync,
+and each can be started by hand from the Actions tab.
+
+| Workflow | When (UTC) | Task | Covers |
+|---|---|---|---|
+| [Scheduled blog sync](.github/workflows/scheduled-blog-sync.yml) | 00:00 | `crawled_pages:sync_sitemap` | The blog's sitemap |
+| [Scheduled blog sync](.github/workflows/scheduled-blog-sync.yml) | 00:00 | `feed_entries:sync_feed` | The blog's Atom feed |
+| [Scheduled blog sync](.github/workflows/scheduled-blog-sync.yml) | 00:00 | `google:search_console:submit_sitemap` | Submitting the sitemap to Search Console (the service account must be an Owner or Full user) |
+| [Scheduled blog sync](.github/workflows/scheduled-blog-sync.yml) | 00:00 | `index_now:submit` | Sending pages new or changed since IndexNow last accepted them (credentials `blog.index_now_key`) |
+| [Scheduled blog sync](.github/workflows/scheduled-blog-sync.yml) | 00:00 | `google:search_console:inspect_new_entries` | URL Inspection of entries from the last 30 days not yet indexed |
+| [Scheduled URL inspection](.github/workflows/scheduled-url-inspection.yml) | 00:00 | `google:search_console:inspect_urls[2000]` | URL Inspection of every crawled page |
+| [Scheduled URL inspection](.github/workflows/scheduled-url-inspection.yml) | 00:00 | `bing:inspect_urls` | What Bing knows of the next 100 crawled pages (credentials `bing.api_key`) |
+| [Scheduled PageSpeed](.github/workflows/scheduled-page-speed.yml) | 02:00 | `google:page_speed:sync` | PageSpeed Insights on the 30 least recently tested pages (credentials `google.api_key`) |
+
+A workflow listed with several tasks runs them in the order shown, each
+even if one before it failed.
+
+### Hourly Mixpanel sync
+
+[Scheduled Mixpanel sync](.github/workflows/scheduled-mixpanel-sync.yml)
+runs `mixpanel:sync[2]` (today and yesterday) at 23 minutes past every hour
+except 00, 08 and 16 UTC, when the scheduled sync already sweeps the last
+seven days. Mixpanel's numbers are then at most about an hour old. That is
+2 of the project's 60 export queries an hour, plus 7 in the three hours
+with the full sweep. A run by hand from the Actions tab can ask for up to
+45 days.
+
+Every Mixpanel sync, whoever starts it, first counts the export queries
+recorded in the last hour (as the **Mixpanel quota** page does) and spends
+at most 48 of the 60. When fewer are left than days asked, it syncs only
+the newest days and records the rest as an error (status partial). With
+none left, it syncs nothing and records a failure. The days skipped come
+round again in the next seven-day sweep.
+
+The URL inspection's limit is Google's daily quota per property, so every
+page is inspected while the blog has fewer pages than that. It runs at the
+same time as the sitemap sync, so a page the sitemap adds is first inspected
+the next day.
 
 ## Dates and times
 
