@@ -88,6 +88,11 @@ module NavigationHelper
     end
   end
 
+  # Marked current for screen readers too, not only by its colour.
+  def state_tab_link(label, url, current, size_class)
+    link_to label, url, class: [size_class, tab_state_class(current)], aria: {current: (current ? "true" : nil)}
+  end
+
   private
 
   def nav_entry(entry)
