@@ -142,6 +142,14 @@ class SyncRequest
       where(kind: kind).order(created_at: :desc, _id: :desc).first
     end
 
+    # For syncs recorded before their errors were redacted.
+    def redact_stored
+      where(error_messages: %r{https?://}).only(:error_messages).each.count do |request|
+        redacted = request.error_messages.map { |message| ExternalCall.redact_urls(message) }
+        request.set(error_messages: redacted) if redacted != request.error_messages
+      end
+    end
+
     def freshness
       KINDS.keys.to_h { |kind| [kind, [last_completed(kind), latest(kind)]] }
     end
