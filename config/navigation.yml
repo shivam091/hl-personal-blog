@@ -133,6 +133,50 @@ shared:
               icon: list-restart
               route: seznam_reindex_requests
 
+    - label: Reports
+      icon: chart-no-axes-combined
+      items:
+        - label: Countries
+          icon: map-pin
+          route: reports_countries
+        - label: Google insights
+          icon: scan-search
+          route: reports_google_insights
+        - label: Bing insights
+          icon: telescope
+          route: reports_bing_insights
+        - label: Yandex insights
+          icon: satellite-dish
+          route: reports_yandex_insights
+        - label: Site explorer
+          icon: folder-tree
+          route: reports_site_explorer
+        - label: Ranking opportunities
+          icon: target
+          route: reports_ranking_opportunities
+        - label: Mixpanel
+          full_label: Mixpanel insights
+          icon: lightbulb
+          route: reports_mixpanel_insights
+        - label: Content
+          icon: file
+          route: reports_content
+        - label: Content decay
+          icon: clock
+          route: reports_content_decay
+        - label: Topic gaps
+          icon: text-search
+          route: reports_topic_gaps
+        - label: Messages
+          icon: messages-square
+          route: reports_messages
+        - label: Data quality
+          icon: database
+          route: reports_data_quality
+        - label: Consent
+          icon: cookie
+          route: reports_consent
+
     - label: Monitoring
       icon: activity
       items:

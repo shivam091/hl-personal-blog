@@ -22,6 +22,34 @@ Rails.application.routes.draw do
     patch :review, on: :member
   end
 
+  # Reports join figures from several sources, so they sit apart from the
+  # pages of any one source.
+  namespace :reports do
+    resources :countries, only: :index
+    resources :google_insights, only: :index, path: "google-insights"
+    resources :bing_insights, only: :index, path: "bing-insights"
+    resources :yandex_insights, only: :index, path: "yandex-insights"
+    resource :site_explorer, only: :show, path: "site-explorer"
+    resources :ranking_opportunities, only: :index, path: "ranking-opportunities"
+    resources :mixpanel_insights, only: :index, path: "mixpanel-insights"
+    resource :content, only: :show, controller: "content"
+    resource :content_decay, only: :show, path: "content-decay", controller: "content_decay"
+    resources :topic_gaps, only: :index, path: "topic-gaps"
+    resources :messages, only: :index
+    resource :data_quality, only: :show, path: "data-quality", controller: "data_quality"
+    resource :consent, only: :show, controller: "consent"
+  end
+
+  # Mails already sent, past exports and the installed app's shortcuts still hold the old addresses.
+  {
+    "/reports/search-insights" => "/reports/google-insights",
+    "/reports/mixpanel" => "/reports/mixpanel-insights"
+  }.each do |old_path, new_path|
+    get old_path, to: redirect { |_params, request|
+      request.fullpath.sub(old_path, new_path)
+    }
+  end
+
   # Ids are entry URLs, so dots mustn't start a format.
   resources :feed_entries, only: %i[index show], path: "feed-entries", constraints: {id: /.+/} do
     post :sync, on: :collection

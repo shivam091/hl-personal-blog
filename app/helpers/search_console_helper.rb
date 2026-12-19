@@ -38,6 +38,17 @@ module SearchConsoleHelper
     search_console_url("performance/#{view}/ai")
   end
 
+  # A page's inspection says why it is or isn't indexed; one never
+  # inspected is listed for inspecting on URL inspection.
+  def sitemap_page_target(page)
+    inspection = page.url_inspection
+    if inspection
+      google_search_console_url_inspection_path(inspection)
+    else
+      google_search_console_url_inspections_path(anchor: "not-inspected")
+    end
+  end
+
   def verdict_chart_color(verdict)
     VERDICT_CHART_COLORS.fetch(verdict, [ChartsHelper::SHARE_OTHER_SWATCH, ChartsHelper::SHARE_OTHER_COLOR])
   end

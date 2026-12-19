@@ -20,10 +20,18 @@ module Seznam
             from: (Date.current - DAYS).iso8601,
             to: Date.current.iso8601
           })
+          @search_visits = Visits.new(@span)
+          @assistant_visits = AssistantVisits.new(@span)
           @granularity = ChartGranularity.new(
             params,
             period: @span,
             since: @days.first&.date
+          )
+          @visits_by = ChartGranularity.new(
+            params,
+            period: @span,
+            param: :visits_by,
+            since: ChartGranularity::NEW_SOURCES_SINCE
           )
         end
         format.csv do

@@ -44,6 +44,13 @@ module PageStatsHelper
         "Readers counted once a day by a keyed hash of their IP, all time: someone who came back on another day counts again, and readers sharing an IP count as one."
       ],
       [
+        "Engaged views",
+        engaged_view_count(page_view)&.then { |count| short_count(count) } || "—",
+        "text-slate-900",
+        "mouse-pointer",
+        engaged_views_hint
+      ],
+      [
         "Bot views",
         short_count(page_view.bot_count),
         "text-slate-900",

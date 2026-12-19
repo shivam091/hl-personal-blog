@@ -104,6 +104,12 @@ module Google
         )
         @breakdown = params[:breakdown].presence_in(BREAKDOWNS.keys) || BREAKDOWNS.keys.first
         @period = @layout.period(params)
+        @assistants_by = ChartGranularity.new(
+          params,
+          period: @period,
+          since: ChartGranularity::NEW_SOURCES_SINCE,
+          param: :assistants_by
+        )
         stats = GenerativeAiStat.where(search_type: @search_type.value)
 
         days = @period.apply(stats).pluck(:date, :impressions, :clicks)
@@ -138,6 +144,7 @@ module Google
         @organic_daily = (@period.from..@period.to).zip(Summary.new(@period).daily(:impressions)).to_h
         @top_pages = top_pages if @breakdown == "pages"
         @search_impressions = search_impressions if @covered && SEARCH_BREAKDOWNS.include?(@breakdown)
+        @assistants = Mixpanel::AiAssistants.new(@period)
       end
 
       def create

@@ -51,6 +51,38 @@ RSpec.describe "Seznam crawl and indexing", type: :request do
     expect(card("outside-sitemap")).not_to include("/post/known")
   end
 
+  it "counts the visits from Seznam search and its assistant apart, by the page they began on" do
+    get seznam_indexing_path
+    expect(card("seznam-visits")).to include("Mixpanel hasn't synced any days")
+
+    Mixpanel::Event.create!(
+      _id: "e1",
+      name: "page_viewed",
+      date: Date.current,
+      session_id: "a"
+    )
+    get seznam_indexing_path
+    expect(card("seznam-visits")).to include("No visits from Seznam")
+
+    {
+      "a" => "search.seznam.cz",
+      "b" => "search.seznam.cz",
+      "c" => "asistent.seznam.cz"
+    }.each do |id, domain|
+      Mixpanel::Session.create!(
+        _id: id,
+        device_id: id,
+        date: Date.current,
+        referring_domain: domain,
+        landing_path: "/post/a"
+      )
+    end
+    get seznam_indexing_path
+    expect(card("seznam-visits")).to include("2 visits from Seznam search and 1 from its AI assistant")
+    row = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=seznam-visits] tbody tr")
+    expect(row.css("td").map { |cell| cell.text.squish }.last(2)).to eq(%w[2 1])
+  end
+
   it "exports the days" do
     Seznam::IndexDay.create!(date: Date.current, indexed: 5)
 

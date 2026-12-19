@@ -1,0 +1,4 @@
+%nav{class: "mb-4 flex flex-wrap gap-1", aria: {label: "Search engine"}}
+  - [*(SearchEngineChoice::ALL if local_assigns[:all]), *SearchEngineChoice::SYNC_KINDS.keys].each do |key|
+    - choice = SearchEngineChoice::Choice.new(key)
+    = state_tab_link(choice.label, list_url(period, choice), key == engine.key, "rounded-md px-3 py-1.5 text-sm font-medium")

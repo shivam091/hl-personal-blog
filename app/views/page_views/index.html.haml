@@ -41,7 +41,7 @@
           = sort_header @sorting, PageView.human_attribute_name(:url), "url", keep: sort_keep, class: list_heading_class
           = visitor_headers @period, @sorting, keep: sort_keep
           = sort_header @sorting, PageView.human_attribute_name(:updated_at), "updated_at", keep: sort_keep, class: list_heading_class
-        = list_total_row @totals, previous: @previous_totals, measures: [CompareHelper::MORE_IS_BETTER, CompareHelper::LESS_IS_BETTER], after: 1
+        = list_total_row @totals, previous: @previous_totals, measures: [CompareHelper::MORE_IS_BETTER, CompareHelper::MORE_IS_BETTER, CompareHelper::LESS_IS_BETTER], after: 1
 
       - @page_views.each.with_index(@pagination.first_item) do |page_view, number|
         - details_id = dom_id(page_view, :details)
@@ -52,7 +52,7 @@
             %td{class: muted_number_cell_class}= number_with_delimiter(number)
             %td{class: "px-3 py-2 font-medium whitespace-nowrap"}
               = render "shared/page_link", record: page_view, path: page_view_path(page_view, **@period.query)
-            = visitor_cells page_view, @period, previous: (@period.previous if @previous_totals), bots_before: @previous_totals&.last
+            = visitor_cells page_view, @period, previous: (@period.previous if @previous_totals), engaged_before: @previous_totals&.[](1), bots_before: @previous_totals&.last
             %td{class: muted_cell_class}= time_or_dash(page_view.updated_at)
           %tr{id: details_id, hidden: true, class: "bg-slate-50", data: {disclosure_target: "panel"}}
             %td{colspan: page_view_details_colspan(@period), class: "px-3 pt-1 pb-4 whitespace-normal"}

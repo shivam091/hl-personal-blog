@@ -5,14 +5,6 @@
 module BreakdownCards
   extend ActiveSupport::Concern
 
-  # The edges are where a result stops being on the first screen.
-  POSITION_BUCKETS = {
-    "Top 3" => (0...4),
-    "4–10" => (4...11),
-    "11–20" => (11...21),
-    "21 and below" => (21..Float::INFINITY)
-  }.freeze
-
   private
 
   def load_page
@@ -50,12 +42,14 @@ module BreakdownCards
   # Weighted by impressions, since a query seen once at position 40 says
   # less about where the blog stands than one seen thousands of times.
   def position_buckets(rows)
-    buckets = POSITION_BUCKETS.keys.index_with(0)
+    buckets = SearchSummary::POSITION_BUCKETS.keys.index_with(0)
     rows.each do |row|
       position = row.value(:position)
       next if position.nil?
 
-      bucket = POSITION_BUCKETS.find { |_, range| range.cover?(position) }&.first
+      bucket = SearchSummary::POSITION_BUCKETS.find do |_, range|
+        range.cover?(position)
+      end&.first
       buckets[bucket] += row.value(:impressions).to_i if bucket
     end
     buckets
