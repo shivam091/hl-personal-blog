@@ -47,13 +47,15 @@ RSpec.describe Mixpanel::LikelyBot do
       end
     }
 
-    it "is left out of the figures and counted on its own" do
+    it "is left out of the figures, counted on its own, and kept where set against the blog's views" do
       sync
       report = Mixpanel::Report.new(period)
 
       expect(report.sessions.map(&:id)).to eq(["s-reader"])
       expect(report.events.map(&:id)).to eq(["r"])
       expect(report.likely_bot_sessions).to eq("town" => 1)
+      expect(Mixpanel::Summary.new(period).views).to eq(1)
+      expect(Mixpanel::Summary.new(period, likely_bots: true).views).to eq(2)
     end
 
     it "keeps its sign on a resync, and loses it once it reads another page" do

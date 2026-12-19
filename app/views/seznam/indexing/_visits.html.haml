@@ -1,0 +1,26 @@
+- dates = (search.period.from..search.period.to).to_a
+- searched, asked = search.total, assistant.total
+%div{class: "mt-6"}
+  = render layout: "shared/card", locals: {id: "seznam-visits", title: "Visits from Seznam", icon: "mouse-pointer",
+    actions: (chart_granularity_picker(granularity, "Visits from Seznam", "visits-by", param: granularity.param, period: search.period) if (searched + asked).positive?)} do
+    - if !search.any?
+      %p{class: empty_note_class} Mixpanel hasn't synced any days in #{search.period}.
+    - elsif (searched + asked).zero?
+      %p{class: empty_note_class} No visits from Seznam in #{search.period}.
+    - else
+      %p{class: lead_note_class}
+        #{pluralize(number_with_delimiter(searched), "visit")} from Seznam search and #{number_with_delimiter(asked)} from its AI assistant in #{search.period}.
+      %div{class: "border-b border-slate-200 px-4 py-3"}
+        = line_chart(granularity.dates(dates), [ChartsHelper::Series.new(name: "Seznam search", values: granularity.sums(dates, search.daily)),
+          ChartsHelper::Series.new(name: "Seznam Asistent", values: granularity.sums(dates, assistant.daily), dashed: true)],
+          y_title: "Visits", label: "Visits from Seznam search and Seznam Asistent per #{granularity.by}", per: granularity.per)
+      - by_search, by_assistant = search.by_page, assistant.by_page
+      = report_table([report_th("Page"), report_th("From search"), report_th("From the assistant")]) do
+        - (by_search.keys | by_assistant.keys).sort_by { |path| [-by_search.fetch(path, 0) - by_assistant.fetch(path, 0), path.to_s] }.first(Seznam::IndexingController::LINKS_SHOWN).each do |path|
+          %tr{class: table_row_class}
+            %td{class: title_cell_class}= path ? blog_page_link(path, page_view_path(path), live: path, truncate: true) : "—"
+            %td{class: cell_class}= number_with_delimiter(by_search.fetch(path, 0))
+            %td{class: cell_class}= number_with_delimiter(by_assistant.fetch(path, 0))
+    %p{class: footnote_class}
+      Mixpanel sessions by the page each began on. Seznam gives no click counts to check them against, and readers who block Mixpanel or decline cookies aren't in them.
+      A click on an AI answer inside the search results may count as search.

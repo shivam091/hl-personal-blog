@@ -145,6 +145,14 @@ class FeedEntry
       end
     end
 
+    # By day, so a rise can be put down to a post.
+    def published_names(period)
+      period.apply_times(self, :published_at).order(published_at: :asc)
+        .only(:_id, :name, :published_at).group_by do |entry|
+          entry.published_at.to_date
+        end.transform_values { |entries| entries.map(&:name) }
+    end
+
     # Only sends that finished, since a count still going out isn't one yet.
     def recently_notified(scope, limit: 12)
       scope.idle.where(:notified_at.ne => nil, :notified_count.ne => nil).order(notified_at: :desc).limit(limit)
