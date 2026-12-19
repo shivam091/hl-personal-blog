@@ -18,7 +18,7 @@ gem "jbuilder", "~> 2.15"
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
 
-gem "bootsnap", "~> 1.26", require: false
+gem "bootsnap", "~> 1.27", require: false
 
 gem "thruster", "~> 0.1", require: false
 
