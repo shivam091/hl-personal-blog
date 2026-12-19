@@ -925,6 +925,18 @@ RSpec.describe ChartsHelper, type: :helper do
       end).to eq(["5", "50%", "−5"])
       expect(steps[1].text.squish).to eq("Indexed 5 −50%")
     end
+
+    it "heads each group once and reads its losses within it, or from the last step before the groups" do
+      steps = [["Published", 10], ["Shown", 8, "Google"], ["Clicked", 4, "Google"], ["Shown", 5, "Bing"], ["Read", 9]]
+        .map do |name, count, group|
+          ContentStats::FunnelStep.new(name: name, count: count, group: group)
+        end
+      rows = html(helper.funnel_chart(steps, label: "Funnel", unit: "entry")).css("li")
+
+      expect(rows.map { |row| row.text.squish }).to eq(["Published 10", "Google Shown 8 −20%", "Clicked 4 −50%", "Bing Shown 5 −50%", "Read 9 −10%"])
+      tip = JSON.parse(rows[3].at_css("[data-tip]")["data-tip"])
+      expect([tip["title"], tip["rows"].last["name"]]).to eq(["Bing: Shown", "Lost since published"])
+    end
   end
 
   describe "#reading_unit" do

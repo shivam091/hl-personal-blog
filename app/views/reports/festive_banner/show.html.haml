@@ -1,0 +1,207 @@
+- content_for :title, "Festive banner"
+- festive = @festive
+- total = festive.total
+- before_stats = @festive_before
+- before = before_stats&.total
+- higher, lower = DashboardHelper::HIGHER_IS_BETTER, DashboardHelper::LOWER_IS_BETTER
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Festive banner
+    %p{class: subtitle_class}
+      How readers treated the festive greetings: which they closed, how soon, and where.
+  %div{class: "flex flex-wrap gap-2"}
+    = link_to list_url(@period, @filtering, format: :csv),
+      class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+
+= render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering, keep: [@granularity]
+
+- notes = []
+- notes << "The banner has been counted since #{l(festive.recording_since)}; earlier days show none." if festive.recording_since && festive.recording_since > @period.from
+- notes << "Devices, themes and pages aren't split by country, so those figures cover every country." if @stats.country
+= render "shared/period_notes", notes: notes
+
+-# Shown and closed are counted for every reader, consent or not, so these don't need setting against Mixpanel.
+%dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
+  = render "dashboard/tile", label: "Banners shown", tile_icon: "eye", value: short_count(total.shown),
+    change: metric_change(total.shown, before&.shown, higher), compared_with: @previous_name,
+    hint: "Times a festive greeting appeared, once per browser session for each occasion. Every reader sees it, whether or not they accepted analytics."
+  = render "dashboard/tile", label: "Closed", tile_icon: "x", value: short_count(total.closed),
+    change: consent_tile_lines(metric_change(total.closed, before&.closed, lower), festive_share_line(total.close_rate, "banners")),
+    compared_with: @previous_name, hint: "Banners closed with their close button. The close lasts until that festival ends."
+  = render "dashboard/tile", label: "Closed within 3s", tile_icon: "timer", value: short_count(total.closed_fast),
+    change: consent_tile_lines(metric_change(total.closed_fast, before&.closed_fast, lower), festive_share_line(total.fast_share, "closes")),
+    compared_with: @previous_name, hint: "Too soon to have read the wish, so these readers found the banner in the way rather than unwelcome once read."
+  = render "dashboard/tile", label: "Seen again after closing", tile_icon: "history", value: short_count(total.suppressed),
+    change: metric_change(total.suppressed, before&.suppressed, higher), compared_with: @previous_name,
+    hint: "Visits during a festival by readers who had closed its banner on an earlier visit, so it stayed hidden. The nearest thing to returning readers that needs no identifier."
+
+- if festive.any?
+  - occasions = festive.occasions
+  - occasions_before = before_stats&.occasions&.index_by(&:key)
+  - granularity = @granularity
+  - by = granularity.by
+  - keys = granularity.dates(festive_dates(festive))
+  = render layout: "shared/card", locals: {id: "festive-over-time", title: "Over time", icon: "chart-line", class: "mb-6",
+    actions: chart_granularity_picker(granularity, "Festive banner over time", "festive-over-time-by")} do
+    %div{class: "px-4 py-3"}
+      %p{class: "mb-1 text-xs font-medium text-slate-500"} Banners per #{by}
+      = line_chart(keys, festive_daily_lines(festive, granularity), y_title: "Banners",
+        label: "Festive banners shown, closed and seen again after closing, per #{by}", per: granularity.per,
+        events: granularity.events(festive.first_days), event_name: "Festival began")
+    %div{class: "border-t border-slate-100 px-4 py-3"}
+      %p{class: "mb-1 text-xs font-medium text-slate-500"} Close rate per #{by}
+      - rates = festive_close_rates(festive, granularity)
+      - if rates.compact.empty?
+        %p{class: empty_note_class} No #{by} had #{FestiveBannerStats::MIN_SHOWN_FOR_RATE} banners shown.
+      - else
+        = line_chart(keys, [ChartsHelper::Series.new(name: "Close rate", values: rates)], y_title: "Close rate", unit: "%", precision: 1,
+          label: "Festive banners closed as a share of those shown, per #{by}", per: granularity.per,
+          events: granularity.events(festive.first_days), event_name: "Festival began")
+    %p{class: footnote_class}
+      Markers show the day each festival was first shown. A #{by} with fewer than #{FestiveBannerStats::MIN_SHOWN_FOR_RATE} banners shown has no close rate, as one close would swing it.
+
+  = render layout: "shared/card", locals: {id: "festive-by-occasion", title: "By occasion", icon: "sparkles", class: "mb-6"} do
+    - speeds = festive_close_speeds(occasions)
+    %div{class: "grid gap-x-6 gap-y-4 px-4 py-3 lg:grid-cols-2"}
+      %div{class: "min-w-0"}
+        %p{class: "mb-1 text-xs font-medium text-slate-500"} Closed or kept open
+        = split_bars(festive_closed_or_kept(occasions) { |id| festive_occasion_name(id) }, parts: Reports::FestiveBannerHelper::CLOSED_OR_KEPT_PARTS,
+          label: "Festive banners closed and kept open, by occasion")
+      %div{class: "min-w-0"}
+        %p{class: "mb-1 text-xs font-medium text-slate-500"} How soon each was closed
+        - if speeds.any?
+          = split_bars(speeds, parts: Reports::FestiveBannerHelper::CLOSE_SPEED_PARTS, label: "Closes within 3 seconds, within 30 and after, by occasion")
+        - else
+          %p{class: empty_note_class} No banner was closed in #{@period}.
+    = report_table([report_th("Occasion"), report_th("Days"), report_th("Shown"), report_th("Closed"), report_th("Close rate"),
+      report_th("Within 3s"), report_th("On first page"), report_th("Took a closed one's place"), report_th("Seen again"), report_th("Link clicks")]) do
+      - occasions.each do |row|
+        - row_before = occasions_before&.[](row.key)
+        %tr{class: table_row_class}
+          %td{class: title_cell_class}= festive_occasion_name(row.key)
+          %td{class: cell_class}= number_with_delimiter(festive.days_shown[row.key])
+          %td{class: cell_class}
+            = number_with_delimiter(row.shown)
+            = row_change(row.shown, row_before&.shown.to_i, higher) if occasions_before
+          %td{class: cell_class}= number_with_delimiter(row.closed)
+          %td{class: cell_class}
+            = metric_value(row.close_rate, :percent)
+            - rate_before = row_before&.close_rate
+            = row_change(row.close_rate, rate_before, lower) if rate_before && row.close_rate
+          %td{class: cell_class}= metric_value(row.fast_share, :percent)
+          %td{class: cell_class}= metric_value(row.first_page_share, :percent)
+          %td{class: cell_class}= number_with_delimiter(row.revealed)
+          %td{class: cell_class}= number_with_delimiter(row.suppressed)
+          %td{class: cell_class}= number_with_delimiter(row.link)
+    %p{class: footnote_class}
+      Close rate is left out below #{FestiveBannerStats::MIN_SHOWN_FOR_RATE} banners shown, where one close moves it by ten points or more.
+      Within 3s and On first page are shares of closes. Took a closed one's place counts banners that followed another the reader had just closed, on days festivals overlap.
+
+  = render "reports/festive_banner/against_other_days", impact: @impact
+
+  - countries = festive.countries
+  - countries_before = (before_stats.countries.index_by(&:key) if before_stats && !@period.compare_countries?)
+  = render layout: "shared/card", locals: {id: "festive-by-country", title: "By country", icon: "globe", class: "mb-6"} do
+    - if countries.empty?
+      %p{class: empty_note_class} The banner wasn't shown in #{@period}.
+    - else
+      -# Shaded by banners shown rather than close rate: most countries see a handful, where one close swings the rate from none to all.
+      %div{class: "grid gap-x-6 gap-y-4 px-4 py-3 lg:grid-cols-2"}
+        %div{class: "min-w-0"}
+          %p{class: "mb-1 text-xs font-medium text-slate-500"} Banners shown
+          = world_map(festive_split_counts(countries, :shown, &:itself), label: "Festive banners shown by country", unit: "banner",
+            previous: (festive_split_counts(countries_before.values, :shown, &:itself) if countries_before), previous_name: @previous_name,
+            also: [["Closed", festive_split_counts(countries, :closed, &:itself), (festive_split_counts(countries_before.values, :closed, &:itself) if countries_before)],
+              ["Closed within 3s", festive_split_counts(countries, :closed_fast, &:itself), (festive_split_counts(countries_before.values, :closed_fast, &:itself) if countries_before)]])
+        %div{class: "min-w-0"}
+          %p{class: "mb-1 text-xs font-medium text-slate-500"} Closed or kept open
+          = split_bars(festive_closed_or_kept(countries) { |code| country_label(code) }, parts: Reports::FestiveBannerHelper::CLOSED_OR_KEPT_PARTS,
+            label: "Festive banners closed and kept open, by country")
+      = report_table([report_th("Country"), report_th("Shown"), report_th("Closed"), report_th("Close rate"), report_th("Within 3s")]) do
+        - countries.each do |row|
+          - row_before = countries_before&.[](row.key)
+          %tr{class: table_row_class}
+            %td{class: "px-3 py-1.5 whitespace-nowrap"}= country_label(row.key)
+            %td{class: cell_class}
+              = number_with_delimiter(row.shown)
+              = row_change(row.shown, row_before&.shown.to_i, higher) if countries_before
+            %td{class: cell_class}= number_with_delimiter(row.closed)
+            %td{class: cell_class}
+              = metric_value(row.close_rate, :percent)
+              - rate_before = row_before&.close_rate
+              = row_change(row.close_rate, rate_before, lower) if rate_before && row.close_rate
+            %td{class: cell_class}= metric_value(row.fast_share, :percent)
+      %p{class: footnote_class}
+        The map is shaded by banners shown, as a country seeing a handful swings from no closes to all on one reader; its rate is in the table. A festival closed far more in one country than in others is one its readers there don't keep.
+
+  %div{class: [split_grid_class, "mb-6"]}
+    = render layout: "shared/card", locals: {id: "festive-by-device-and-theme", title: "By device and theme", icon: "layout-dashboard"} do
+      - theme_name = ->(key) { FestiveBannerStats::THEME_NAMES.fetch(key, key) }
+      -# Shown beside closed, so a device or theme taking a bigger share of closes than of banners stands out without reading the table.
+      %div{class: "grid gap-x-6 gap-y-4 px-4 py-3 sm:grid-cols-2"}
+        %div{class: "min-w-0"}
+          %p{class: "mb-1 text-xs font-medium text-slate-500"} Banners shown, by device
+          = device_chart(festive_split_counts(festive.devices, :shown, &:itself), unit: "banner", label: "Festive banners shown, by device", empty: "None shown in #{@period}.")
+        %div{class: "min-w-0"}
+          %p{class: "mb-1 text-xs font-medium text-slate-500"} Closed, by device
+          = device_chart(festive_split_counts(festive.devices, :closed, &:itself), unit: "close", label: "Festive banners closed, by device", empty: "None closed in #{@period}.")
+        %div{class: "min-w-0"}
+          %p{class: "mb-1 text-xs font-medium text-slate-500"} Banners shown, by theme
+          = donut_chart(festive_split_counts(festive.themes, :shown, &theme_name), label: "Festive banners shown, by theme", unit: "banner", empty: "None shown in #{@period}.")
+        %div{class: "min-w-0"}
+          %p{class: "mb-1 text-xs font-medium text-slate-500"} Closed, by theme
+          = donut_chart(festive_split_counts(festive.themes, :closed, &theme_name), label: "Festive banners closed, by theme", unit: "close", empty: "None closed in #{@period}.")
+      - [["Device", festive.devices, ->(key) { key.capitalize }], ["Theme", festive.themes, theme_name]].each do |heading, rows, name|
+        - if rows.any?
+          = report_table([report_th(heading), report_th("Shown"), report_th("Closed"), report_th("Close rate")]) do
+            - rows.each do |row|
+              %tr{class: table_row_class}
+                %td{class: title_cell_class}= name.call(row.key)
+                %td{class: cell_class}= number_with_delimiter(row.shown)
+                %td{class: cell_class}= number_with_delimiter(row.closed)
+                %td{class: cell_class}= metric_value(row.close_rate, :percent)
+      %p{class: footnote_class}
+        Each theme draws the banner in colours of its own, so one closed far more than the others may be hard to read in it. On a phone the banner takes more of the screen.
+
+    = render layout: "shared/card", locals: {id: "festive-closed-where", title: "Where it was closed", icon: "map-pin"} do
+      - pages = festive.closes_by_page
+      - closed = pages.values.sum
+      - if closed.zero?
+        %p{class: empty_note_class} No banner was closed in #{@period}.
+      - else
+        %div{class: "px-4 py-3"}
+          = donut_chart(pages.transform_keys { |page| FestiveBannerStats::PAGE_TYPE_NAMES.fetch(page, page) }, label: "Festive banner closes, by kind of page", unit: "close", empty: "No banner was closed in #{@period}.")
+        = report_table([report_th("Page"), report_th("Closes"), report_th("Share")]) do
+          - pages.each do |page, count|
+            %tr{class: table_row_class}
+              %td{class: title_cell_class}= FestiveBannerStats::PAGE_TYPE_NAMES.fetch(page, page)
+              %td{class: cell_class}= number_with_delimiter(count)
+              %td{class: cell_class}= number_to_percentage(count * 100.0 / closed, precision: 1)
+        %p{class: footnote_class}
+          Shares of closes rather than rates: a banner is counted shown once a session, on the first page, so pages read later have no shown of their own to set closes against.
+
+  = render layout: "shared/card", locals: {id: "festive-health", title: "Banner health", icon: "heart-pulse"} do
+    = report_table([report_th("Check"), report_th("Figure"), report_th("What it means")]) do
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5 whitespace-nowrap"} Closes not saved
+        %td{class: cell_class}
+          = number_with_delimiter(total.closed_unsaved)
+          - if total.unsaved_share
+            %span{class: "text-slate-500"}= "(#{number_to_percentage(total.unsaved_share * 100, precision: 1)})"
+        %td{class: "px-3 py-1.5 text-slate-600"} Closes the reader's browser couldn't remember, as its storage is blocked or full, so the banner greets them again next visit.
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5 whitespace-nowrap"} Kept open
+        %td{class: cell_class}= number_with_delimiter(total.kept_open)
+        %td{class: "px-3 py-1.5 text-slate-600"} Banners shown and never closed: read and left, or not minded.
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5 whitespace-nowrap"} Link clicks
+        %td{class: cell_class}
+          = number_with_delimiter(total.link)
+          - if total.link_rate
+            %span{class: "text-slate-500"}= "(#{number_to_percentage(total.link_rate * 100, precision: 1)})"
+        %td{class: "px-3 py-1.5 text-slate-600"} Only greetings with a link can have any; most have none.
+- else
+  = render "shared/empty_state", message: "No festive banner shown, closed or seen again in #{@period}."

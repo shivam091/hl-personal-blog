@@ -88,7 +88,7 @@ RSpec.describe "Page views", type: :request do
 
       expect(response.media_type).to eq("text/csv")
       rows = CSV.parse(response.body)
-      expect(rows).to eq([PageView::CSV_HEADERS, ["https://blog.example.com/post/busy", "5", "4", "0", "IN: 3; US: 2", nil, nil]])
+      expect(rows).to eq([PageView::CSV_HEADERS, ["https://blog.example.com/post/busy", "5", "4", nil, "0", "IN: 3; US: 2", nil, nil]])
     end
 
     it "finds the pages bots hit and how often, all time or in a span, busiest with bots first when sorted" do
@@ -172,8 +172,56 @@ RSpec.describe "Page views", type: :request do
       expect(page.at_xpath("//nav[@aria-label='More periods']//a[normalize-space()='All time']")["href"]).to eq(page_views_path)
 
       get page_views_path(format: :csv, from: "2026-10-09", to: "2026-10-11")
-      expect(CSV.parse(response.body).second).to eq(["https://blog.example.com/post/new", "8", "0", "IN: 6; ZZ: 2", nil, nil])
+      expect(CSV.parse(response.body).second).to eq(["https://blog.example.com/post/new", "8", nil, "0", "IN: 6; ZZ: 2", nil, nil])
       expect(ExportRequest.first.filename).to eq("page-views-2026-10-09-to-2026-10-11.csv")
+    end
+
+    it "counts each page's engaged views, all time or in a span, and shows none before counting began" do
+      PageView.collection.insert_many([
+        {
+          "_id" => "/post/read",
+          "slug" => "/post/read",
+          "url" => "https://blog.example.com/post/read",
+          "visitorCount" => 5,
+          "countriesByDay" => {"2026-10-09" => {"IN" => 5}},
+          "engagedByDay" => {"2026-10-09" => 1},
+          "engagementByDay" => {
+            "2026-10-09" => {"time" => 3, "move" => 2},
+            "2026-10-11" => {"time" => 1, "move" => 1}
+          }
+        },
+        {
+          "_id" => "/post/bots",
+          "slug" => "/post/bots",
+          "url" => "https://blog.example.com/post/bots",
+          "visitorCount" => 90,
+          "countriesByDay" => {"2026-10-01" => {"US" => 90}}
+        }
+      ])
+      engaged = lambda do
+        # The countries beside the list are a table too, with headings of their own.
+        list = Nokogiri::HTML5(response.body).at_css("tbody[data-controller=disclosure]").parent
+        column = list.css("> thead tr:first-child th").map do |th|
+          th.text.squish
+        end.index("Engaged views")
+        list.css("> tbody > tr:first-child").map do |row|
+          row.css("td")[column].text.squish
+        end
+      end
+
+      get page_views_path(sort: "engaged_count")
+      expect(engaged.call).to eq(%w[4 0])
+
+      get page_views_path(sort: "engaged_count", from: "2026-10-10", to: "2026-10-12", compare: "off")
+      expect(engaged.call).to eq(%w[1 0])
+
+      get page_views_path(from: "2026-10-01", to: "2026-10-03", compare: "off")
+      expect(engaged.call).to eq(%w[— —])
+
+      get page_view_path("/post/read")
+      expect(Nokogiri::HTML5(response.body).css("dl dd").map do |dd|
+        dd.text.strip
+      end).to eq(%w[5 0 4 0 1])
     end
 
     it "shows an empty state when there are no page views" do
@@ -258,12 +306,34 @@ RSpec.describe "Page views", type: :request do
       expect(response).to have_http_status(:ok)
       page = Nokogiri::HTML5(response.body)
       expect(page.at_css("h1").text).to eq("/post/busy")
-      expect(page.css("dl dd").map { |dd| dd.text.strip }).to eq(%w[6 4 2 2])
+      expect(page.css("dl dd").map { |dd| dd.text.strip }).to eq(%w[6 4 — 2 2])
       days = page.css("#views-by-day ~ div tbody tr").map do |tr|
         tr.css("td").map { |td| td.text.squish }
       end
       expect(days).to eq([["1 Sep, 2026", "5", "IN 3 US 2"], ["30 Aug, 2026", "1", "—"]])
       expect(response.body).to include("Desktop", "Mobile", "internal", "83.3%")
+    end
+
+    it "names the period's bots and their countries" do
+      travel_to(Time.zone.parse("2026-10-12 12:00")) do
+        PageView.collection.insert_one(
+          "_id" => "/post/a",
+          "slug" => "/post/a",
+          "url" => "https://blog.example.com/post/a",
+          "botsByDay" => {"2026-10-10" => 3},
+          "botSourcesByDay" => {
+            "2026-10-10" => {"Googlebot|US" => 3},
+            "2025-01-01" => {"OldBot|FR" => 1}
+          }
+        )
+
+        get page_view_path("/post/a")
+
+        page = Nokogiri::HTML5(response.body)
+        expect(page.at_css("section[aria-labelledby=bot-names]").text.squish).to include("Googlebot 3")
+        expect(page.at_css("section[aria-labelledby=bot-countries]").text.squish).to include("US 3")
+        expect(response.body).not_to include("OldBot", "before names and countries were recorded")
+      end
     end
 
     it "breaks the period's views down by device and referrer" do
@@ -314,7 +384,29 @@ RSpec.describe "Page views", type: :request do
       expect(response.body).not_to include("Not dated for this page yet")
     end
 
-    it "scores the page with its search, feed and index status over the period" do
+    it "counts the visits AI assistants sent to the page, compared with the period before" do
+      travel_to(Time.zone.parse("2026-10-12 12:00")) do
+        PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a")
+        day = Date.new(2026, 10, 10)
+        store_mixpanel(
+          Date.new(2026, 9, 1) => [mixpanel_view(Date.new(2026, 9, 1), "/post/a")],
+          day => [
+            *Array.new(4) do
+              mixpanel_view(day, "/post/a", "$referring_domain" => "www.perplexity.ai")
+            end,
+            *Array.new(9) do
+              mixpanel_view(day, "/post/b", "$referring_domain" => "chatgpt.com")
+            end
+          ]
+        )
+
+        get page_view_path("/post/a", compare: "previous")
+
+        expect(Nokogiri::HTML5(response.body).at_css("#page-ai-assistant-visits").text.squish).to eq("Visits from AI assistants 4 No earlier data")
+      end
+    end
+
+    it "scores the page with its search, Mixpanel, feed and index status over the period" do
       travel_to(Time.zone.parse("2026-10-12 12:00")) do
         PageView.collection.insert_one(
           "_id" => "/post/a",
@@ -347,13 +439,193 @@ RSpec.describe "Page views", type: :request do
           impressions: 20,
           position: 3.0
         )
+        day = Date.new(2026, 10, 10)
+        leave = ->(session, seconds, scroll, heading) do
+          mixpanel_event(
+            "page_leave",
+            time: Time.zone.parse("2026-10-10 12:10"),
+            path: "/post/a",
+            session_id: session,
+            "$device_id" => session,
+            "distinct_id" => "$device:#{session}",
+            engaged_seconds: seconds,
+            max_scroll_percent: scroll,
+            last_heading: heading
+          )
+        end
+        store_mixpanel(day => [
+          mixpanel_view(day, "/post/a", session: "s-1", device: "reader"), leave.("s-1", 120, 100, "Wrap-up"),
+          mixpanel_view(day, "/post/a", session: "s-2", device: "skimmer"), leave.("s-2", 20, 40, "Setting up"),
+          mixpanel_view(day, "/post/a", session: "s-3", device: "skimmer"), leave.("s-3", 10, 20, "Setting up"),
+          mixpanel_view(day, "/post/b", session: "s-4", device: "elsewhere")
+        ])
 
-        get page_view_path("/post/a")
+        get page_view_path("/post/a", compare: "off")
 
         page = Nokogiri::HTML5(response.body)
         expect(page.at_css("#page-queries ~ div table tbody td").text).to eq("a query")
-        expect(page.at_css("#page-analytics")).to be_nil
+        card = page.at_css("section[aria-labelledby=page-mixpanel]")
+        rows = card.css("li").to_h do |li|
+          li.css("span").first(2).map { |span| span.text.squish }
+        end
+        expect(rows).to include(
+          "Views" => "3",
+          "Visitors" => "2",
+          "Sessions" => "3",
+          "Reading time per view" => "50s",
+          "Mean scroll" => "53%",
+          "Read through" => "33.3%",
+          "Where readers stop" => "Setting up",
+          "Goal sessions" => "0"
+        )
+        expect(card.css("a").find { it.text.squish == "Sessions on this page" }["href"]).to eq(mixpanel_sessions_path(visited: "/post/a", compare: "off"))
+        expect(card.text).not_to include("GA", "Google Analytics")
         expect(page.at_css("#page-status ~ ul").text.squish).to include("Tutorial: A post", "In the sitemap Yes", "Indexed by Google Indexed")
+      end
+    end
+
+    it "shows the page's Bing figures and AI citations beside Google's, and when Bing last crawled it" do
+      travel_to(Time.zone.parse("2026-10-12 12:00")) do
+        PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a")
+        sitemap_page = SitemapPage.create!(
+          url: "https://blog.example.com/post/a/",
+          last_modified_at: Time.zone.parse("2026-09-02")
+        )
+        Bing::UrlInfo.create!(
+          sitemap_page: sitemap_page,
+          url: sitemap_page.url,
+          last_crawled_at: Time.utc(2026, 10, 3)
+        )
+        Bing::Stat.create!(
+          report: "page",
+          date: Date.new(2026, 10, 5),
+          page: "https://blog.example.com/post/a",
+          page_path: "/post/a",
+          clicks: 3,
+          impressions: 30,
+          position: 2.0
+        )
+        Bing::AiCitation.create!(
+          kind: "pages",
+          uploaded_at: Time.zone.parse("2026-10-01 10:00"),
+          label: "https://blog.example.com/post/a",
+          page_path: "/post/a",
+          citations: 6
+        )
+
+        get page_view_path("/post/a", compare: "off")
+
+        page = Nokogiri::HTML5(response.body)
+        card = page.at_css("section[aria-labelledby=page-bing]")
+        rows = card.css("li").to_h do |li|
+          li.css("span").first(2).map { |span| span.text.squish }
+        end
+        expect(rows).to include(
+          "Clicks" => "3",
+          "Impressions" => "30",
+          "CTR" => "10.0%",
+          "Average position" => "2.0",
+          "AI citations, uploaded 1 Oct, 2026" => "6"
+        )
+        expect(card.css("a").find { it.text.squish == "Bing performance" }["href"])
+          .to eq(bing_performance_breakdown_path("pages", path: "/post/a", path_match: "exact", compare: "off"))
+        expect(card.css("a").find { it.text.squish == "Queries for this page" }["href"])
+          .to eq(bing_performance_breakdown_path("query-pages", path: "/post/a", path_match: "exact", compare: "off"))
+        expect(page.at_css("#page-bing-queries")).to be_nil
+        expect(page.at_css("#page-bing-crawl").text.squish).to eq("Bing last crawled 3 Oct, 2026")
+      end
+    end
+
+    it "lists the page's top Bing queries, most seen first" do
+      travel_to(Time.zone.parse("2026-10-12 12:00")) do
+        PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a")
+        Bing::Stat.create!(
+          report: "site",
+          date: Date.new(2026, 10, 5),
+          clicks: 1,
+          impressions: 9
+        )
+        Bing::QueryPageStat.create!(
+          date: Date.new(2026, 10, 5),
+          query: "css grid",
+          page: "https://blog.example.com/post/a",
+          page_path: "/post/a",
+          impressions: 3
+        )
+        Bing::QueryPageStat.create!(
+          date: Date.new(2026, 10, 5),
+          query: "grid areas",
+          page: "https://blog.example.com/post/a",
+          page_path: "/post/a",
+          clicks: 1,
+          impressions: 6
+        )
+        Bing::QueryPageStat.create!(
+          date: Date.new(2026, 10, 5),
+          query: "flexbox",
+          page: "https://blog.example.com/post/b",
+          page_path: "/post/b",
+          impressions: 50
+        )
+
+        get page_view_path("/post/a", compare: "off")
+
+        rows = Nokogiri::HTML5(response.body).css("#page-bing-queries li").map do |li|
+          li.text.squish
+        end
+        expect(rows).to eq(["grid areas 6 impressions · 1 click", "css grid 3 impressions · 0 clicks"])
+      end
+    end
+
+    it "shows the page's Yandex figures, top queries and why it was excluded" do
+      travel_to(Time.zone.parse("2026-10-12 12:00")) do
+        PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a")
+        sitemap_page = SitemapPage.create!(
+          url: "https://blog.example.com/post/a",
+          last_modified_at: Time.current
+        )
+        Yandex::UrlStatus.create!(
+          sitemap_page: sitemap_page,
+          url: sitemap_page.url,
+          state: "excluded",
+          excluded_reason: "LOW_QUALITY"
+        )
+        names = {
+          date: Date.new(2026, 10, 5),
+          page: "https://blog.example.com/post/a",
+          page_path: "/post/a"
+        }
+        Yandex::Stat.create!(
+          report: "page",
+          clicks: 2,
+          impressions: 40,
+          position: 6.0,
+          **names
+        )
+        Yandex::Stat.create!(
+          report: "query_page",
+          query: "css grid",
+          impressions: 3,
+          **names
+        )
+        Yandex::Stat.create!(
+          report: "query_page",
+          query: "grid areas",
+          clicks: 1,
+          impressions: 6,
+          **names
+        )
+
+        get page_view_path("/post/a", compare: "off")
+
+        page = Nokogiri::HTML5(response.body)
+        rows = page.css("section[aria-labelledby=page-yandex] li").to_h do |li|
+          li.css("span").first(2).map { |span| span.text.squish }
+        end
+        expect(rows).to include("Clicks" => "2", "Impressions" => "40", "CTR" => "5.0%", "Average position" => "6.0")
+        expect(page.css("#page-yandex-queries li").map { |li| li.text.squish })
+          .to eq(["grid areas 6 impressions · 1 click", "css grid 3 impressions · 0 clicks"])
+        expect(page.at_css("#page-yandex-status").text.squish).to eq("Yandex Excluded Low quality")
       end
     end
 
@@ -397,7 +669,7 @@ RSpec.describe "Page views", type: :request do
 
         card = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=period-views]")
         expect(card.at_css("p").text.squish).to eq("Views per day 30 in the period 200.0%")
-        expect(card.at_css("p span[title]")["title"]).to eq("Compared with 17 Aug, 2026 – 13 Sep, 2026")
+        expect(card.at_css("p span[title^=Compared]")["title"]).to eq("Compared with 17 Aug, 2026 – 13 Sep, 2026")
         expect(card.at_css("select#chart-by option[selected]")["value"]).to eq("day")
 
         get page_view_path("/post/a", compare: "off", by: "week")
@@ -507,6 +779,42 @@ RSpec.describe "Page views", type: :request do
       get page_view_path("/post/c")
 
       expect(Nokogiri::HTML5(response.body).at_css("#like-rate").parent.text).to include("too few for a like rate")
+    end
+
+    it "splits the page's views in the period by the reader's consent state" do
+      PageView.collection.insert_one(
+        "_id" => "/post/a",
+        "slug" => "/post/a",
+        "url" => "https://blog.example.com/post/a",
+        "countriesByDay" => {"2026-10-10" => {"IN" => 100}},
+        "consentByDay" => {
+          "2026-10-10" => {
+            "granted" => 50,
+            "denied" => 20,
+            "pending" => 10,
+            "default" => 20
+          }
+        }
+      )
+
+      get page_view_path("/post/a", from: "2026-10-10", to: "2026-10-11")
+
+      card = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=page-consent]")
+      expect(card.css("[role=img]").map { it["aria-label"] }).to include(a_string_starting_with("This page's views in the period by the reader's consent state"))
+      expect(card.text).to include("No banner needed", "Pending")
+    end
+
+    it "leaves out the consent card for a page without consent data in the period" do
+      PageView.collection.insert_one(
+        "_id" => "/post/a",
+        "slug" => "/post/a",
+        "url" => "https://blog.example.com/post/a",
+        "countriesByDay" => {"2026-09-01" => {"IN" => 3}}
+      )
+
+      get page_view_path("/post/a")
+
+      expect(Nokogiri::HTML5(response.body).at_css("#page-consent")).to be_nil
     end
 
     it "shows the home page, whose id is just a slash" do
