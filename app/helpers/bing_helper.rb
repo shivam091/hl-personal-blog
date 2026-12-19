@@ -48,6 +48,18 @@ module BingHelper
     )
   end
 
+  # Bing leaves most searches without a country, so its small figures beside
+  # each would otherwise look like a mistake.
+  def bing_countries_note(countries)
+    unplaced = Bing::BreakdownTotal::OTHER_COUNTRIES
+    "#{bing_upload_note(countries)} It puts #{pluralize(number_with_delimiter(countries.clicks(unplaced)), "click")} and " \
+      "#{pluralize(number_with_delimiter(countries.impressions(unplaced)), "impression")} under no country."
+  end
+
+  def bing_upload_note(upload)
+    "Bing's totals from the file dated #{l(upload.day)}, over the range it was exported for, whatever period is picked."
+  end
+
   def bing_country_label(code)
     if code == Bing::BreakdownTotal::OTHER_COUNTRIES
       "Other countries"

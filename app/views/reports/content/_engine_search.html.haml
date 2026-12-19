@@ -1,0 +1,7 @@
+%td{class: cell_class}= count_figure(row[:clicks], earlier&.[](:clicks), compared: earlier && content.previous_search?)
+%td{class: cell_class}= count_figure(row[:impressions], earlier&.[](:impressions), compared: earlier && content.previous_search?)
+- content.engines.each do |engine|
+  - name = engine.class::NAME
+  - compared = earlier && content.previous_engine?(engine)
+  - %i[engine_clicks engine_impressions].each do |figure|
+    %td{class: cell_class}= count_figure(row[figure][name], earlier&.dig(figure, name), compared: compared)

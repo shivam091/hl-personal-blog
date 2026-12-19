@@ -11,6 +11,22 @@ module SharedChartsHelper
     search_figure_chart(search, granularity, :impressions, noun: noun, previous_name: previous_name, style: :line, **options)
   end
 
+  def chart_figure_picker(figure, label)
+    chart_param_picker(
+      figure.param,
+      "Figure of #{label}",
+      ChartFigure::CHOICES,
+      figure.key
+    )
+  end
+
+  def chart_pickers(*pickers)
+    tag.div(
+      safe_join(pickers.compact),
+      class: "flex flex-wrap items-center gap-2"
+    )
+  end
+
   def crawl_ages_chart(ages, engine)
     ranking_chart(
       graded_rows(ages),

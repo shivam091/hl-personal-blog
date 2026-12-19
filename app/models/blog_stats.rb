@@ -125,8 +125,23 @@ class BlogStats
     sum_by(facts(metric, within, excluded_country), &:country)
   end
 
-  def by_page(metric, within = period, country: within.country || self.country)
-    sum_by(facts(metric, within, country), &:slug)
+  # Against the compared country's total over the same dates when one is
+  # picked, so every country reads against one audience rather than itself.
+  def compared_by_country(metric)
+    previous = period.previous
+    if period.compare_countries?
+      Hash.new(total(metric, previous))
+    else
+      by_country(metric, previous)
+    end
+  end
+
+  # Only on the given dates when set against a source that hasn't every day,
+  # which would otherwise read as having missed what it was never asked for.
+  def by_page(metric, within = period, country: within.country || self.country, dates: nil)
+    counted = facts(metric, within, country)
+    counted = counted.select { |fact| dates.include?(fact.date) } if dates
+    sum_by(counted, &:slug)
   end
 
   def by_page_and_country(metric, within = period)
@@ -209,6 +224,107 @@ class BlogStats
       period.covers?(date) ? keys.map { |key, count| [date, key, count] } : []
     end
     shares(top, counts, by)
+  end
+
+  # Per country, so one that visits a lot but never subscribes stands out
+  # from one that converts.
+  def funnel(extra = {})
+    views, likes, subscribers, messages = METRICS.map do |metric|
+      by_country(metric)
+    end
+    trends = daily_by(:views, :country, country: excluded_country)
+    codes = (views.keys | likes.keys | subscribers.keys | messages.keys)
+    codes.map do |code|
+      FunnelRow.new(
+        country: code,
+        views: views.fetch(code, 0),
+        likes: likes.fetch(code, 0),
+        subscribers: subscribers.fetch(code, 0),
+        messages: messages.fetch(code, 0),
+        trend: trends[code],
+        **extra.transform_values { |counts| counts[code] }
+      )
+    end
+  end
+
+  FUNNEL_CSV_HEADERS = [
+    "Country", "Views", "Likes", "Like rate", "Subscribers", "Subscribers per view", "Messages",
+    "Google clicks", "Google impressions", "Yandex clicks", "Yandex impressions", "Mixpanel views", "Banners", "Accept rate"].freeze
+
+  FunnelRow = Struct.new(
+    :country,
+    :views,
+    :likes,
+    :subscribers,
+    :messages,
+    :trend,
+    :search_clicks,
+    :search_impressions,
+    :yandex_clicks,
+    :yandex_impressions,
+    :mixpanel_views,
+    keyword_init: true
+  ) do
+    class << self
+      def to_csv(rows, ai: nil, bing: nil, previous: nil, banners: nil, bots: nil)
+        ai = nil unless ai&.covered
+        bing = nil unless bing&.any?
+        bots = nil unless bots&.any?
+        counted = ->(row, metric) {
+          CompareChange.cell(row.public_send(metric), previous&.dig(metric, row.country), compare: !previous.nil?)
+        }
+        extra = ->(row, metric) {
+          if row.public_send(metric).nil?
+            nil
+          else
+            CompareChange.cell(row.public_send(metric), previous&.dig(metric, row.country).to_i, compare: previous&.key?(metric))
+          end
+        }
+        CSV.generate do |csv|
+          csv << [
+            *FUNNEL_CSV_HEADERS,
+            *ai&.csv_headings,
+            *(["Bing clicks uploaded #{bing.day.iso8601}", "Bing impressions uploaded #{bing.day.iso8601}"] if bing),
+            *("Bot hits" if bots)
+          ]
+          rows.each do |row|
+            csv << [
+              row.country,
+              counted.(row, :views),
+              counted.(row, :likes),
+              row.like_rate&.round(4),
+              counted.(row, :subscribers),
+              row.subscriber_rate&.round(4),
+              counted.(row, :messages),
+              extra.(row, :search_clicks),
+              extra.(row, :search_impressions),
+              extra.(row, :yandex_clicks),
+              extra.(row, :yandex_impressions),
+              extra.(row, :mixpanel_views),
+              banners&.shown(row.country),
+              banners&.acceptance_rate(row.country)&.round(4),
+              *([ai.countries.fetch(row.country, 0), ai.country_clicks&.fetch(row.country, 0)] if ai),
+              *([bing.clicks(row.country), bing.impressions(row.country)] if bing),
+              *(bots.countries.fetch(row.country, 0) if bots)
+            ]
+          end
+        end
+      end
+    end
+
+    def like_rate
+      rate(likes)
+    end
+
+    def subscriber_rate
+      rate(subscribers)
+    end
+
+    private
+
+    def rate(count)
+      count.to_f / views if views >= MIN_VIEWS_FOR_RATE
+    end
   end
 
   # Every country with any record, so the filter can't offer one that

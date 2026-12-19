@@ -1,0 +1,47 @@
+- shown = engines.select(&:any?)
+- if shown.many?
+  - metrics = google_search_metrics
+  - clicks, impressions = %i[clicks impressions].map { |field| shown.sum { |engine| engine.totals.public_send(field) } }
+  - summary = Google::SearchConsole::GenerativeAiSummary
+  - ai_columns = []
+  - if ai.any?
+    - ai_columns.push(["Google", "Google #{summary::METRIC.label}", summary::METRIC, ai.total, ai.previous_total], ["Google", "Google #{summary::CLICKS_METRIC.label}", summary::CLICKS_METRIC, ai.clicks, ai.previous_clicks])
+  - if bing_ai.any?
+    - ai_columns << ["Bing", "Bing AI citations", DashboardHelper::HIGHER_IS_BETTER, bing_ai.citations, bing_ai.citations(@period.previous)]
+  -# Another country can't be compared with, as Bing's figures aren't split by one.
+  - comparable = @period.compare? && !@period.compare_countries?
+  %div{class: "mb-6"}
+    = render layout: "shared/card", locals: {id: "engines", title: "Google beside #{shown.drop(1).map { |engine| engine.class::NAME }.to_sentence}", icon: "split"} do
+      = report_table([report_th("Engine"), *metrics.map { |metric| report_th(metric.label) }, report_th("Share of clicks"), report_th("Share of impressions"),
+        *ai_columns.map { |_, heading| report_th(heading, title: "On the days uploaded") }]) do
+        - shown.each do |engine|
+          - totals = engine.totals
+          - before = engine.previous_totals if comparable
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}
+              - if (url = links[engine.class::NAME])
+                = link_to engine.class::NAME, url, class: "hover:underline"
+              - else
+                = engine.class::NAME
+            - metrics.each do |metric|
+              %td{class: nowrap_cell_class}
+                = metric_value(totals.value(metric.field), metric.format)
+                - if before
+                  %div= metric_change(totals.value(metric.field), before.value(metric.field), metric)
+            %td{class: cell_class}= share_of_total(totals.clicks, clicks) || "—"
+            %td{class: cell_class}= share_of_total(totals.impressions, impressions) || "—"
+            - ai_columns.each do |reported_by, _heading, metric, count, count_before|
+              - if engine.class::NAME != reported_by
+                %td{class: "#{cell_class} text-slate-500"} —
+              - elsif count.nil?
+                %td{class: "#{cell_class} text-slate-500", title: "No day uploaded with it in this period"} —
+              - else
+                %td{class: nowrap_cell_class}
+                  = number_with_delimiter(count)
+                  - if before && count_before
+                    %div= metric_change(count, count_before, metric)
+      %p{class: footnote_class}
+        - if country || @period.compare_countries?
+          Every country, since Bing doesn't split its figures by one.
+        Google's figures cover every search type. Each engine ranks the blog its own way, and Bing's position comes from its weekly
+        reports. Pages and queries set side by side are on Bing insights and Yandex insights.

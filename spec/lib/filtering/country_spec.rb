@@ -36,4 +36,16 @@ RSpec.describe Filtering::Country do
     expect(filtering.query).to eq(ex_country: "IN")
     expect(filtering.chips).to eq([["Country: not India", :ex_country]])
   end
+
+  it "leaves one out of a filter that picks several too" do
+    several = Filtering::Countries.new(
+      :country,
+      field: :country,
+      label: "Countries",
+      choices: %w[IN US]
+    )
+
+    expect(several.read(country: %w[in us])).to eq(country: %w[IN US], ex_country: nil)
+    expect(several.country(several.read(ex_country: "IN"))).to eq(except_india)
+  end
 end

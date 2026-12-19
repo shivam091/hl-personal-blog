@@ -1,0 +1,11 @@
+-# Separate charts, since impressions run far above clicks and sharing an
+-# axis would flatten the clicks line.
+%div{class: "mb-6 grid gap-6 lg:grid-cols-2"}
+  = render layout: "shared/card", locals: {id: "clicks", title: "Clicks per #{clicks_by.by}", icon: "mouse-pointer",
+    actions: chart_granularity_picker(clicks_by, "Clicks", "clicks-by", param: clicks_by.param)} do
+    %div{class: "px-4 py-3"}
+      = search_clicks_chart(search, clicks_by, noun: noun, previous_name: compared.to_s, unsettled: unsettled)
+  = render layout: "shared/card", locals: {id: "impressions", title: "Impressions per #{impressions_by.by}", icon: "eye",
+    actions: chart_granularity_picker(impressions_by, "Impressions", "impressions-by", param: impressions_by.param)} do
+    %div{class: "px-4 py-3"}
+      = search_impressions_chart(search, impressions_by, noun: noun, previous_name: compared.to_s, unsettled: unsettled)

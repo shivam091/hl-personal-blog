@@ -1,0 +1,19 @@
+- heads = [report_th("Type"), report_th("Entries"), report_th("New", title: "Published in the period"),
+  report_th("Views"), report_th("Per entry", title: "Views in the period per entry"), report_th("Likes"), *engine_search_heads(content), *ai_page_heads(ai_pages)]
+= report_table(heads) do
+  - rows.each do |row|
+    - earlier = previous&.[](row[:type])
+    %tr{class: table_row_class}
+      %td{class: name_cell_class}= row[:type].pluralize.capitalize
+      %td{class: cell_class}= count_figure(row[:entries], earlier&.[](:entries), compared: earlier)
+      %td{class: cell_class}= count_figure(row[:published], earlier&.[](:published), compared: earlier)
+      %td{class: cell_class}= count_figure(row[:views], earlier&.[](:views), compared: earlier)
+      %td{class: cell_class}<
+        - if row[:average_views]
+          = number_with_precision(row[:average_views], precision: 1, delimiter: ",")
+          = row_change(row[:average_views], earlier[:average_views], CompareHelper::MORE_IS_BETTER) if earlier&.[](:average_views)
+        - else
+          \—
+      %td{class: cell_class}= count_figure(row[:likes], earlier&.[](:likes), compared: earlier)
+      = render "reports/content/engine_search", content: content, row: row, earlier: earlier
+      = ai_page_cells(ai_pages, row[:paths])

@@ -1,0 +1,19 @@
+- metrics = local_assigns.fetch(:metrics) { google_search_metrics }.index_by(&:field)
+- ranked = rows.sort_by { |name, row| [-row.clicks, -row.impressions, name.to_s] }
+- shown = ranked.first(local_assigns.fetch(:limit, ranked.size))
+- previous = local_assigns[:previous]
+- ai = local_assigns[:ai]
+= report_table([report_th(heading), *%i[clicks impressions].flat_map { |field| [report_th(metrics.fetch(field).label), report_th("Share", title: "Of every #{metrics.fetch(field).label.downcase.singularize}")] }, *(ai_heads(ai) if ai)]) do
+  - shown.each do |name, row|
+    %tr{class: table_row_class}
+      %td{class: "#{name_cell_class} whitespace-nowrap"}= name
+      - %i[clicks impressions].each do |field|
+        %td{class: nowrap_cell_class}
+          = number_with_delimiter(row.public_send(field))
+          - if previous
+            %div= row_change(row.public_send(field), previous[name]&.public_send(field).to_i, metrics.fetch(field))
+        %td{class: "#{cell_class} text-slate-500"}= share_of_total(row.public_send(field), rows.values.sum(&field)) || "—"
+      - if ai&.covered
+        = ai_cells(ai_impressions, ai_clicks, name)
+- if shown.size < ranked.size
+  %p{class: footnote_class} +#{ranked.size - shown.size} more

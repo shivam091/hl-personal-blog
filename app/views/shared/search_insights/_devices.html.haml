@@ -1,0 +1,12 @@
+= render layout: "shared/card", locals: {id: "search-devices", title: "Clicks and impressions by device", icon: "cpu"} do
+  - if rows.blank?
+    %p{class: empty_note_class}= local_assigns[:missing] || "No device figures in this period."
+  - else
+    - field = rows.values.sum(&:clicks).positive? ? :clicks : :impressions
+    %div{class: "border-b border-slate-200 px-4 py-3"}
+      = device_chart(rows.transform_values(&field), label: "#{field.to_s.capitalize} by device", unit: field.to_s.singularize, empty: "No device figures in this period.")
+    = render "shared/search_insights/split", heading: "Device", rows: rows, previous: local_assigns[:previous], metrics: metrics,
+      ai: local_assigns[:ai], ai_impressions: local_assigns[:ai_impressions], ai_clicks: local_assigns[:ai_clicks]
+    - if local_assigns[:note]
+      %p{class: footnote_class}= note
+  = local_assigns[:footer]

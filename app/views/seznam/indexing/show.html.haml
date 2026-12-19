@@ -45,3 +45,5 @@
               %td{class: "#{cell} whitespace-nowrap"}= l(day.date)
               - Seznam::IndexDay::LABELS.each_key do |field|
                 %td{class: "#{cell} tabular-nums"}= day[field] ? number_with_delimiter(day[field]) : "—"
+
+= render "visits", search: @search_visits, assistant: @assistant_visits, granularity: @visits_by

@@ -1,0 +1,143 @@
+- content_for :title, "Ranking opportunities"
+- opportunities = @opportunities
+- target = SearchOpportunities::TARGET_POSITION
+- together = opportunities.together?
+- figures = @engine.google? ? "Search Console" : (together ? "search" : @engine.label)
+
+%div{class: "mb-6"}
+  %h1{class: page_title_class} Ranking opportunities
+  %p{class: subtitle_class}
+    #{@engine.google? ? "Google Search, every search type" : (together ? "Google, Bing and Yandex search" : "#{@engine.label} search")}: queries and pages nearly at the top, and pages losing the clicks they used to get.
+    The posts to rewrite or retitle.
+  = last_sync_status(@engine.sync_kind) if @engine.sync_kind
+
+= render "shared/search_engines", engine: @engine, period: @period, all: true
+= render "shared/period_bar", period: @period, keep: [@engine], filtering: @filtering
+
+- if !opportunities.any?
+  = render "shared/empty_state", message: "No #{figures} figures yet. Sync them from #{together ? "any engine" : @engine.label}'s Search performance."
+- else
+  %div{class: "mb-6"}
+    = render layout: "shared/card", locals: {id: "striking-distance", title: "Striking distance", icon: "target"} do
+      %p{class: lead_note_class}
+        Queries at average position 5–20 with #{SearchSummary::MIN_IMPRESSIONS}+ impressions, most clicks to gain first.
+        The gain is what each would earn at this site's usual CTR for position #{target}
+        = together ? "on that engine," : "(#{metric_value(opportunities.target_ctr, :percent)}),"
+        less what it earns now. Low CTR means clicked well under the usual for its position: retitle the page; otherwise, improve the
+        post so it climbs.
+      - rows = opportunities.striking_distance
+      - if rows.empty?
+        %p{class: empty_note_class} No query near the first page in this period.
+      - else
+        = report_table([*(report_th("Engine") if together), report_th("Query"), report_th("Page"), report_th("Clicks"), report_th("Impressions"), report_th("Position"), report_th("CTR"),
+          report_th("To gain", title: "Clicks it would earn at position #{target}, less what it earns now")]) do
+          - rows.each do |row|
+            %tr{class: table_row_class}
+              - if together
+                %td{class: nowrap_cell_class}= row.engine
+              %td{class: name_cell_class}= row.query
+              %td{class: "px-3 py-1.5"}
+                - if row.page_path
+                  = blog_page_link(row.page_path, page_view_path(row.page_path))
+                - else
+                  %span{class: "text-slate-500"} —
+              %td{class: cell_class}= number_with_delimiter(row.clicks)
+              %td{class: nowrap_cell_class}
+                = number_with_delimiter(row.impressions)
+                = row_change(row.impressions, row.previous_impressions.to_i, DashboardHelper::HIGHER_IS_BETTER) if opportunities.compared?(row.engine)
+              %td{class: nowrap_cell_class}
+                = metric_value(row.position, :position)
+                - if opportunities.compared?(row.engine)
+                  %span{class: "block text-xs"}= position_change(row.position, row.previous_position)
+              %td{class: [nowrap_cell_class, ("text-amber-700" if row.low_ctr)],
+                title: ("Usual at this position: #{metric_value(row.expected_ctr, :percent)}" if row.expected_ctr)}
+                = metric_value(row.ctr, :percent)
+                - if row.low_ctr
+                  %span{class: "text-xs"} low
+              %td{class: "#{cell_class} font-medium"}
+                = row.potential_clicks ? "+#{number_with_delimiter(row.potential_clicks)}" : "—"
+      = csv_footer(list_url(@period, @filtering, @engine, format: :csv, export: "striking"))
+
+  %div{class: "mb-6"}
+    = render layout: "shared/card", locals: {id: "striking-pages", title: "Pages in striking distance", icon: "files"} do
+      %p{class: lead_note_class}
+        Pages at average position 5–20 with #{SearchSummary::MIN_IMPRESSIONS}+ impressions, most clicks to gain first. Unlike the queries above,
+        these count every search#{", also those Google won't name" if @engine.google? || together}. The gain is against this site's usual CTR for a page at position #{target}#{together ? " on that engine" : (" (#{metric_value(opportunities.page_target_ctr, :percent)})" if opportunities.page_target_ctr)}.
+        - if @country
+          Pages here cover every country.
+      - rows = opportunities.striking_pages
+      - if rows.empty?
+        %p{class: empty_note_class} No page near the top in this period.
+      - else
+        = report_table([*(report_th("Engine") if together), report_th("Page"), report_th("Impressions"), report_th("Clicks"), report_th("Position"), report_th("CTR"),
+          report_th("To gain", title: "Clicks it would earn at position #{target}, less what it earns now"), *ai_page_heads(@ai_pages)]) do
+          - rows.each do |row|
+            %tr{class: table_row_class}
+              - if together
+                %td{class: nowrap_cell_class}= row.engine
+              %td{class: title_cell_class}= blog_page_link(row.page_path, page_view_path(row.page_path))
+              %td{class: nowrap_cell_class}
+                = number_with_delimiter(row.impressions)
+                = row_change(row.impressions, row.previous_impressions.to_i, DashboardHelper::HIGHER_IS_BETTER) if opportunities.pages_compared?(row.engine)
+              %td{class: cell_class}= number_with_delimiter(row.clicks)
+              %td{class: nowrap_cell_class}
+                = metric_value(row.position, :position)
+                - if opportunities.pages_compared?(row.engine)
+                  %span{class: "block text-xs"}= position_change(row.position, row.previous_position)
+              %td{class: cell_class}= metric_value(row.ctr, :percent)
+              %td{class: "#{cell_class} font-medium"}
+                = row.potential_clicks ? "+#{number_with_delimiter(row.potential_clicks)}" : "—"
+              = ai_page_cells(@ai_pages, row.page_path, engine: row.engine)
+      = csv_footer(list_url(@period, @filtering, @engine, format: :csv, export: "striking-pages"))
+
+  = render layout: "shared/card", locals: {id: "losing-pages", title: "Pages losing clicks", icon: "arrow-down"} do
+    %p{class: lead_note_class}
+      Pages with #{SearchOpportunities::MIN_PREVIOUS_CLICKS}+ clicks in #{@period.previous} that lost
+      #{SearchOpportunities::MIN_LOST_CLICKS} or more, and #{number_to_percentage(SearchOpportunities::MIN_LOSS_SHARE * 100, precision: 0)}+ of them since,
+      most lost first, with the likeliest cause.
+      - if @country
+        Pages here cover every country.
+      - if together && @period.compare? && opportunities.previous_synced? && opportunities.unsynced_before.any?
+        #{opportunities.unsynced_before.to_sentence} figures don't reach back that far, so none of theirs are here.
+    - if !@period.compare?
+      %p{class: empty_note_class}
+        A page loses clicks against an earlier period, so this shows once a comparison is picked.
+    - elsif @period.compare_countries?
+      %p{class: empty_note_class}
+        Pages here cover every country, so there's no other country to compare with.
+    - elsif !opportunities.previous_synced?
+      %p{class: empty_note_class}
+        #{figures.upcase_first} figures don't reach back to #{@period.previous}, so there's nothing to compare with.
+    - else
+      - rows = opportunities.losing_pages
+      - if rows.empty?
+        %p{class: empty_note_class} No page lost a meaningful share of its clicks in this period.
+      - else
+        = report_table([*(report_th("Engine") if together),
+          report_th("Page"),
+          report_th("Clicks"),
+          report_th("Lost"),
+          report_th("Impressions"),
+          report_th("Position"),
+          report_th("Change", title: "Change in average position from #{@period.previous}"),
+          report_th("Likely cause"),
+          *ai_page_heads(@ai_pages)]) do
+          - rows.each do |row|
+            %tr{class: table_row_class}
+              - if together
+                %td{class: nowrap_cell_class}= row.engine
+              %td{class: title_cell_class}
+                = blog_page_link(row.page_path, page_view_path(row.page_path))
+              %td{class: cell_class, title: "#{number_with_delimiter(row.previous_clicks)} before"}
+                = number_with_delimiter(row.clicks)
+              %td{class: "#{cell_class} text-red-700"} −#{number_with_delimiter(row.lost)}
+              %td{class: nowrap_cell_class}
+                = number_with_delimiter(row.impressions)
+                = row_change(row.impressions, row.previous_impressions, DashboardHelper::HIGHER_IS_BETTER)
+              %td{class: cell_class}= metric_value(row.position, :position)
+              %td{class: "px-3 py-1.5"}= position_change(row.position, row.previous_position)
+              %td{class: "px-3 py-1.5 whitespace-nowrap"}= row.cause
+              = ai_page_cells(@ai_pages, row.page_path, engine: row.engine)
+    = csv_footer(list_url(@period, @filtering, @engine, format: :csv, export: "losing"))
+
+  = render "reports/ranking_opportunities/ai_gaps", gaps: @ai_gaps if @ai_gaps

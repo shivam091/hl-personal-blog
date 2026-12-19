@@ -1,0 +1,9 @@
+= render layout: "shared/card", locals: {id: "search-countries", title: "Clicks and impressions by country", icon: "globe"} do
+  - if rows.blank?
+    %p{class: empty_note_class}= local_assigns[:missing] || "No country figures in this period."
+  - else
+    = render "shared/search_insights/split", heading: "Country", limit: 10, rows: rows, previous: local_assigns[:previous], metrics: metrics,
+      ai: local_assigns[:ai], ai_impressions: local_assigns[:ai_impressions], ai_clicks: local_assigns[:ai_clicks]
+    - if local_assigns[:note]
+      %p{class: footnote_class}= note
+  = footer

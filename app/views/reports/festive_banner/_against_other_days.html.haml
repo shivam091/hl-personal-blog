@@ -1,0 +1,47 @@
+-# Whole days rather than sessions, as Mixpanel isn't told who saw the banner; see FestiveBannerImpact.
+- banner, other = impact.banner_days, impact.other_days
+= render layout: "shared/card", locals: {id: "festive-against-other-days", title: "Banner days against other days", icon: "split", class: "mb-6"} do
+  - if !impact.any?
+    %p{class: empty_note_class}
+      Needs days with the banner up and days without it that Mixpanel has synced, both in #{impact.period}.
+  - else
+    = report_table([report_th("Measure"), report_th("Banner days"), report_th("Other days"), report_th("Difference"), report_th("What it means")]) do
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5 whitespace-nowrap"} Days
+        %td{class: cell_class}= number_with_delimiter(banner.days)
+        %td{class: cell_class}= number_with_delimiter(other.days)
+        %td{class: cell_class}
+        %td{class: "px-3 py-1.5 text-slate-600"} Days Mixpanel has synced, by whether any festive banner was shown on them.
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5 whitespace-nowrap"} Sessions
+        %td{class: cell_class}= number_with_delimiter(banner.sessions.sessions)
+        %td{class: cell_class}= number_with_delimiter(other.sessions.sessions)
+        %td{class: cell_class}
+        %td{class: "px-3 py-1.5 text-slate-600"} Below #{FestiveBannerImpact::MIN_SESSIONS} on either side the rates are left out.
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5 whitespace-nowrap"} Bounce rate
+        %td{class: cell_class}= metric_value(banner.bounce_rate, :percent)
+        %td{class: cell_class}= metric_value(other.bounce_rate, :percent)
+        %td{class: cell_class}= festive_gap(banner.bounce_rate, other.bounce_rate, format: :percent, lower_is_better: true)
+        %td{class: "px-3 py-1.5 text-slate-600"} Sessions that left without engaging. Higher on banner days may mean the banner turns readers away on arrival.
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5 whitespace-nowrap"} Pages per session
+        %td{class: cell_class}= banner.pages_per_session ? number_with_precision(banner.pages_per_session, precision: 2) : "—"
+        %td{class: cell_class}= other.pages_per_session ? number_with_precision(other.pages_per_session, precision: 2) : "—"
+        %td{class: cell_class}= festive_gap(banner.pages_per_session, other.pages_per_session, format: :number, lower_is_better: false)
+        %td{class: "px-3 py-1.5 text-slate-600"} How far readers went once in.
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5 whitespace-nowrap"} CLS p75
+        %td{class: [cell_class, (mixpanel_vital_class(banner.cls) if banner.cls_p75)]}= mixpanel_vital_value("CLS", banner.cls_p75)
+        %td{class: [cell_class, (mixpanel_vital_class(other.cls) if other.cls_p75)]}= mixpanel_vital_value("CLS", other.cls_p75)
+        %td{class: cell_class}= festive_gap(banner.cls_p75, other.cls_p75, format: :score, lower_is_better: true)
+        %td{class: "px-3 py-1.5 text-slate-600"}
+          The banner appears once the page has loaded and pushes it down, so a higher CLS on banner days is the first sign it shifts the page. Left out below #{FestiveBannerImpact::MIN_CLS_READINGS} readings.
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5 whitespace-nowrap"} CLS rated good
+        %td{class: cell_class}= metric_value(banner.cls_good_share, :percent)
+        %td{class: cell_class}= metric_value(other.cls_good_share, :percent)
+        %td{class: cell_class}= festive_gap(banner.cls_good_share, other.cls_good_share, format: :percent, lower_is_better: false)
+        %td{class: "px-3 py-1.5 text-slate-600"} Readings at or under 0.1, Google's bar for a good page.
+  %p{class: footnote_class}
+    Every country, as Mixpanel's figures here aren't split by one, and only readers who accepted analytics or were never asked. A festival day differs in more than its banner, so a gap says the two kinds of day differ, not that the banner caused it.
