@@ -90,6 +90,7 @@ module Mixpanel
     index({landing_path: 1, date: 1})
 
     scope :human, -> { where(bot: false, bot_sign: nil) }
+    scope :undeclared, -> { where(bot: false) }
     scope :likely_bots, -> { where(bot: false, :bot_sign.ne => nil) }
 
     class << self

@@ -1,0 +1,33 @@
+%div{class: split_grid_class}
+  - cards = [["new-queries", "New queries", "trending-up", search.new_queries, "new"],
+    ["lost-queries", "Lost queries", "arrow-down", search.lost_queries, "lost"]]
+  - cards.each do |id, title, card_icon, rows, export|
+    = render layout: "shared/card", locals: {id: id, title: title, icon: card_icon} do
+      %p{class: lead_note_class, hidden: !@period.compare?}
+        - if @period.compare_countries? && export == "new"
+          Queries with impressions here but none in #{compared} over the same dates: what this audience searches
+          that the other doesn't.
+        - elsif @period.compare_countries?
+          Queries with impressions in #{compared} but none here over the same dates. Figures are #{compared}'s.
+        - elsif export == "new"
+          Queries with impressions in this period but none in #{compared}: what posts are starting to
+          rank for.
+        - else
+          Queries with impressions in #{compared} but none in this period: rankings that dropped out of
+          sight. Figures are from then.
+      - if !@period.compare?
+        %p{class: empty_note_class} Pick a comparison in the Compare menu to see these.
+      - elsif !search.compared?
+        %p{class: empty_note_class}
+          #{source} figures don't reach back to #{@period.previous}, so there's nothing to compare with.
+      - elsif rows.empty?
+        %p{class: empty_note_class} None in this period.
+      - else
+        = report_table([report_th("Query"), report_th("Impressions", :right), report_th("Clicks", :right), report_th("Position", :right)]) do
+          - rows.each do |row|
+            %tr{class: table_row_class}
+              %td{class: name_cell_class}= row[:query]
+              %td{class: cell_class}= number_with_delimiter(row.impressions)
+              %td{class: cell_class}= number_with_delimiter(row.clicks)
+              %td{class: cell_class}= metric_value(row.position, :position)
+      = csv_footer(list_url(@period, @filtering, format: :csv, export: export))

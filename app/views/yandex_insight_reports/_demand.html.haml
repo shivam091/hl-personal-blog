@@ -1,0 +1,19 @@
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "demand", title: "Searched for, ranked low", icon: "users"} do
+    - rows = search.unmet_demand
+    %p{class: lead_note_class}
+      What people search Yandex for most among the queries the blog ranks past the first page for: the topics worth a better page.
+    - if rows.empty?
+      %p{class: empty_note_class} None in this period.
+    - else
+      = report_table([report_th("Query"), report_th("Searches on Yandex", :right), report_th("Impressions", :right), report_th("Clicks", :right),
+        report_th("Position", :right)]) do
+        - rows.each do |row|
+          %tr{class: table_row_class}
+            %td{class: name_cell_class}= row[:query]
+            %td{class: cell_class}= number_with_delimiter(row[:demand])
+            %td{class: cell_class}= number_with_delimiter(row.impressions)
+            %td{class: cell_class}= number_with_delimiter(row.clicks)
+            %td{class: cell_class}= metric_value(row.position, :position)
+      %p{class: footnote_class} Searches are counted only on the days the blog was shown for the query.
+    = csv_footer(list_url(@period, @filtering, format: :csv, export: "demand"))

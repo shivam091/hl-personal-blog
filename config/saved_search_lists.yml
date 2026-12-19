@@ -9,3 +9,5 @@ shared:
   sync_requests: {label: Sync requests, route: sync_requests, controller: sync_requests}
   external_calls: {label: External calls, route: external_calls, controller: external_calls}
   export_requests: {label: Export requests, route: export_requests, controller: export_requests}
+  content_decay: {label: Content decay, route: content_decay_report, controller: content_decay_reports}
+  topic_gaps: {label: Topic gaps, route: topic_gap_report, controller: topic_gap_reports}

@@ -1,0 +1,10 @@
+%div{class: "grid items-start gap-6 lg:grid-cols-2"}
+  = render layout: "shared/card", locals: {id: "bot-names", title: "Bots in the period", icon: "bot"} do
+    %div{class: "px-4 py-3"}
+      = render "shared/breakdown", counts: bots.names, heading: "Bot", count_heading: "Hits", limit: 15, empty: "No bot named in this period."
+  = render layout: "shared/card", locals: {id: "bot-countries", title: "Bots by country", icon: "globe"} do
+    %div{class: "px-4 py-3"}
+      = render "shared/breakdown", counts: bot_countries(bots), heading: "Country", count_heading: "Hits", limit: 15, empty: "No bot's country known in this period."
+%p{class: "mt-2 text-xs text-slate-500"}
+  Bots are named as they name themselves, which can be faked, and placed where their server is. Those that don't run the page's scripts aren't counted.
+  = unnamed_bots_note(bots)

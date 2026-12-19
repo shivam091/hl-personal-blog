@@ -1,0 +1,3 @@
+- content.engines.each do |engine|
+  - name = engine.class::NAME
+  %td{class: cell_class}= count_figure(row[:engine_clicks][name], earlier&.dig(:engine_clicks, name), compared: earlier && content.previous_engine?(engine))

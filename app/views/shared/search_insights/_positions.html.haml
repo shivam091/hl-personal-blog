@@ -1,0 +1,19 @@
+- metrics = local_assigns.fetch(:metrics) { google_search_metrics }.index_by(&:field)
+= render layout: "shared/card", locals: {id: "positions", title: "Queries by position", icon: "bar-chart"} do
+  - distribution = search.position_distribution
+  - distribution_before = search.position_distribution(@period.previous) if search.compared?
+  %div{class: "px-4 py-3"}
+    = time_chart distribution.map { |bucket, row| [bucket, row[:queries]] }, x_title: "Average position",
+      y_title: "Queries", label: "Queries by average position"
+  = report_table([report_th("Position"), report_th("Queries", :right), report_th("Clicks", :right)]) do
+    - distribution.each do |bucket, row|
+      %tr{class: table_row_class}
+        %td{class: "px-3 py-1.5"}= bucket
+        %td{class: nowrap_cell_class}
+          = number_with_delimiter(row[:queries])
+          - if distribution_before
+            %div= row_change(row[:queries], distribution_before[bucket][:queries], metrics.fetch(:clicks))
+        %td{class: nowrap_cell_class}
+          = number_with_delimiter(row[:clicks])
+          - if distribution_before
+            %div= row_change(row[:clicks], distribution_before[bucket][:clicks], metrics.fetch(:clicks))

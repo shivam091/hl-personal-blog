@@ -1,0 +1,84 @@
+- dates = (@period.from..@period.to).to_a
+- upload_link = link_to("AI performance", bing_ai_performance_path, class: "font-medium text-slate-700 underline hover:text-slate-900")
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "ai-search", title: "AI answers and search", icon: "sparkles",
+    actions: (chart_granularity_picker(citations_by, "Citations and clicks", "citations-by", param: citations_by.param) if ai.any?)} do
+    - if !ai.any?
+      %p{class: empty_note_class}
+        No AI Performance uploads yet. Upload Bing's exports on
+        = succeed "." do
+          = upload_link
+    - else
+      - citations = ai.citations
+      %dl{class: "grid grid-cols-3 gap-3 border-b border-slate-200 px-4 py-3"}
+        - [["Citations", citations, "Times Copilot and Bing's AI answers cited the blog, on the days uploaded."],
+          ["Visits from Copilot", ai.copilot_visits, "Mixpanel sessions that came from a Copilot link."],
+          ["Bing clicks", search.totals.clicks, "Clicks from Bing search, for scale."]].each do |label, value, hint|
+          -# Without relative, the hint opens at the foot of the page instead of under its figure.
+          %div{class: "relative"}
+            %dt{class: "flex items-center gap-1.5 text-xs font-medium text-slate-500"}
+              = label
+              = render "shared/hint", label: label, text: hint
+            %dd{class: "mt-1 text-lg font-semibold tabular-nums text-slate-900"}= value.nil? ? "—" : number_with_delimiter(value)
+      %div{class: "px-4 py-3"}
+        - if ai.daily_citations.compact.any?
+          = line_chart(citations_by.dates(dates), [ChartsHelper::Series.new(name: "Citations", values: citations_by.sums(dates, ai.daily_citations)),
+            ChartsHelper::Series.new(name: "Bing clicks", values: citations_by.sums(dates, search.daily(:clicks)), dashed: true)],
+            y_title: "Citations and clicks", per: citations_by.per, label: "AI citations and Bing clicks per #{citations_by.by}")
+        - else
+          %p{class: "text-sm text-slate-500"} No AI Performance days uploaded for #{@period}.
+      %p{class: footnote_class}
+        From uploads of Bing's AI Performance report, as Bing has no API for it; days not uploaded are left blank rather than read as none.
+        = upload_link
+
+- if ai.any?
+  %div{class: split_grid_class}
+    = render layout: "shared/card", locals: {id: "cited-pages", title: "Pages cited in AI answers", icon: "file-text"} do
+      - rows = ai.cited_pages
+      %p{class: lead_note_class}
+        - if ai.pages_uploaded_at
+          From the export uploaded on #{l(ai.pages_uploaded_at.to_date)}, over the range it was exported for, with Bing's clicks and
+          Copilot's visits over #{@period}. One cited often but rarely clicked is read in AI answers without sending readers.
+        - else
+          Upload a pages export on AI performance to see these.
+      - if ai.pages_uploaded_at && rows.empty?
+        %p{class: empty_note_class} No page cited in that upload.
+      - elsif rows.any?
+        = report_table([report_th("Page"), report_th("Citations", :right), report_th("Bing clicks", :right), report_th("Copilot visits", :right)]) do
+          - rows.each do |row|
+            %tr{class: table_row_class}
+              %td{class: title_cell_class}
+                - if row.page_path
+                  = search_page_link(search, row.page_path)
+                - else
+                  = row.label
+              %td{class: cell_class}= number_with_delimiter(row.citations)
+              %td{class: cell_class}= number_with_delimiter(row.clicks)
+              %td{class: cell_class}= number_with_delimiter(row.visits)
+        = csv_footer(list_url(@period, @filtering, format: :csv, export: "cited"))
+
+    = render layout: "shared/card", locals: {id: "grounding-queries", title: "Grounding queries", icon: "search"} do
+      - rows = ai.grounding_queries
+      %p{class: lead_note_class}
+        - if ai.queries_uploaded_at
+          From the export uploaded on #{l(ai.queries_uploaded_at.to_date)}: what AI answers searched for before citing the blog, with
+          where Bing search ranked it over #{@period}. One it doesn't rank for is a search to write for.
+        - else
+          Upload a grounding queries export on AI performance to see these.
+      - if ai.queries_uploaded_at && rows.empty?
+        %p{class: empty_note_class} No grounding query in that upload.
+      - elsif rows.any?
+        = report_table([report_th("Grounding query"), report_th("Citations", :right), report_th("Share", :right),
+          report_th("Bing position", :right), report_th("Bing clicks", :right)]) do
+          - rows.each do |row|
+            %tr{class: table_row_class}
+              %td{class: name_cell_class}= row.label
+              %td{class: cell_class}= number_with_delimiter(row.citations)
+              %td{class: cell_class}= metric_value(row.citation_share, :percent)
+              %td{class: cell_class}
+                - if row.position
+                  = metric_value(row.position, :position)
+                - else
+                  %span{class: "text-xs font-medium text-amber-700"} Not ranking
+              %td{class: cell_class}= number_with_delimiter(row.clicks)
+        = csv_footer(list_url(@period, @filtering, format: :csv, export: "grounding"))

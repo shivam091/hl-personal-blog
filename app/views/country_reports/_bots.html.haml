@@ -1,0 +1,19 @@
+%div{class: "mt-6"}
+  = render "country_reports/bot_breakdowns", bots: bots
+- if bots.any?
+  = render layout: "shared/card", locals: {id: "bots-by-page", title: "Bots by page and country", icon: "bot", class: "mt-6"} do
+    %p{class: lead_note_class} Bot hits on each page from each country, most hit first. Point at a cell for which bots they were.
+    = chart_tooltip(label: "Bot hits on each page from each country") do
+      %div{class: "relative max-h-[75vh] overflow-auto", data: {scroll_cells: ""}}
+        %table{class: CountryReportsHelper::PAGES_TABLE_CLASS}
+          %thead{class: "z-20 text-slate-500"}
+            %tr
+              %th{scope: "col", class: CountryReportsHelper::PAGES_CORNER_CLASS} Page
+              - bots.countries.each_key do |code|
+                %th{scope: "col", class: CountryReportsHelper::PAGES_HEADING_CLASS}= country_label(code)
+          %tbody
+            - bots.pages.each_key do |page|
+              %tr
+                %th{scope: "row", class: CountryReportsHelper::PAGES_NAME_CLASS}
+                  = blog_page_link(page, page_view_path(page, **@period.query), live: page, truncate: true)
+                = bot_country_cells(bots, page)

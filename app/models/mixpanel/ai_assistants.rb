@@ -3,8 +3,9 @@
 module Mixpanel
   # Visits from AI chat assistants, which Search Console's Generative AI
   # report can't see since they're not Google's: known by the referring
-  # site, or by the utm_source an assistant tags its links with.
-  class AiAssistants
+  # site, or by the utm_source an assistant tags its links with. Counted in
+  # sessions, by the page each began on, so visits add up across pages.
+  class AiAssistants < EngineVisits
     ASSISTANTS = {
       "ChatGPT" => {hosts: %w[chatgpt.com openai.com], names: %w[chatgpt openai]},
       "Perplexity" => {hosts: %w[perplexity.ai], names: %w[perplexity]},
@@ -22,6 +23,23 @@ module Mixpanel
       /\A(?:#{alternatives.join("|")})\z/i
     end.freeze
 
+    Figures = Struct.new(:sessions, :engaged_sessions, :key_events) do
+      class << self
+        def zero = new(0, 0, 0)
+      end
+
+      def add(session)
+        self.sessions += 1
+        self.engaged_sessions += 1 if session.engaged
+        self.key_events += session.goals.size
+        self
+      end
+
+      def engagement_rate
+        sessions.zero? ? 0.0 : engaged_sessions.fdiv(sessions)
+      end
+    end
+
     class << self
       def assistant(value)
         PATTERNS.find { |_, pattern| pattern.match?(value.to_s) }&.first
@@ -30,6 +48,29 @@ module Mixpanel
       def of(session)
         assistant(session.referring_domain) || assistant(session.utm&.dig("source"))
       end
+    end
+
+    def totals(within = period)
+      sessions(within).each_with_object(Figures.zero) { |session, sum| sum.add(session) }
+    end
+
+    # Only with Mixpanel synced from before the period compared with, so a
+    # period before the first sync doesn't read as a jump from nothing.
+    def previous_totals
+      totals(period.previous) if Event.where(:date.lte => period.previous.from).exists?
+    end
+
+    def by_assistant(within = period)
+      sessions(within).each_with_object(Hash.new { |hash, name| hash[name] = Figures.zero }) { |session, sums| sums[self.class.of(session)].add(session) }
+        .sort_by { |name, figures| [-figures.sessions, name] }
+    end
+
+    private
+
+    def sessions(within)
+      @sessions ||= {}
+      @sessions[within.key] ||= within.apply(Session.human).only(:date, :referring_domain, :utm, :engaged, :conversions, :landing_path)
+        .select { |session| self.class.of(session) }
     end
   end
 end

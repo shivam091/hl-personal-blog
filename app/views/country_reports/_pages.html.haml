@@ -1,0 +1,36 @@
+-# Anchored, so switching lands back on the table rather than at the top of the report.
+- toggle = link_to(table.all? ? "Only viewed pages and countries" : "Show all",
+  list_url(@period, @filtering, @sorting, @shares_by, pages: ("all" unless table.all?), anchor: "pages-by-country"),
+  class: export_class)
+= render layout: "shared/card",
+  locals: {id: "pages-by-country", title: "Pages by country", icon: "globe", class: "mt-6", actions: toggle} do
+  %p{class: lead_note_class}
+    - if table.all?
+      Every page from every country, most viewed first.
+    - else
+      = "#{table.pages.size} of #{pluralize(table.every_page.size, "page")} and"
+      = "#{table.countries.size} of #{pluralize(table.every_country.size, "country")}"
+      had views, most viewed first.
+    Point at a cell for its likes, sign-ups, Mixpanel views and search figures.
+  - if table.pages.empty?
+    %p{class: empty_note_class} No views in this period.
+  - else
+    = chart_tooltip(label: "Views of each page from each country") do
+      %div{class: "relative max-h-[75vh] overflow-auto", data: {scroll_cells: ""}}
+        %table{class: CountryReportsHelper::PAGES_TABLE_CLASS}
+          %thead{class: "z-20 text-slate-500"}
+            %tr
+              %th{scope: "col", class: CountryReportsHelper::PAGES_CORNER_CLASS} Page
+              - table.countries.each do |code|
+                %th{scope: "col", class: CountryReportsHelper::PAGES_HEADING_CLASS}= country_label(code)
+          %tbody
+            - table.pages.each do |page|
+              %tr
+                %th{scope: "row", class: CountryReportsHelper::PAGES_NAME_CLASS}
+                  = blog_page_link(page, page_view_path(page, **@period.query), live: page, truncate: true)
+                = page_country_cells(table, page)
+  %p{class: footnote_class}
+    - if table.all?
+      Countries seen only in search have no views, so their cells read 0 but still have figures to
+      point at.
+    Messages aren't tied to a page, so they aren't here.

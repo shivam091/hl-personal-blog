@@ -22,6 +22,26 @@ Rails.application.routes.draw do
     patch :review, on: :member
   end
 
+  # Reports join the blog's own figures with the search engines', so they sit
+  # apart from the pages of any one source.
+  scope "reports" do
+    resource :country_report, only: :show, path: "countries"
+    resource :google_insight_report, only: :show, path: "google-insights"
+    # Mails already sent, past exports and the installed app's shortcut still hold the old address.
+    get "search-insights", to: redirect { |_params, request| request.fullpath.sub("search-insights", "google-insights") }
+    resource :bing_insight_report, only: :show, path: "bing-insights"
+    resource :yandex_insight_report, only: :show, path: "yandex-insights"
+    resource :ranking_opportunity_report, only: :show, path: "ranking-opportunities"
+    resource :mixpanel_insight_report, only: :show, path: "mixpanel"
+    resource :content_report, only: :show, path: "content"
+    resource :message_report, only: :show, path: "messages"
+    resource :data_quality_report, only: :show, path: "data-quality"
+    resource :consent_report, only: :show, path: "consent"
+    resource :content_decay_report, only: :show, path: "content-decay"
+    resource :topic_gap_report, only: :show, path: "topic-gaps"
+    resource :site_explorer_report, only: :show, path: "site-explorer"
+  end
+
   # Ids are entry URLs, so dots mustn't start a format.
   resources :feed_entries, only: %i[index show], path: "feed-entries", constraints: {id: /.+/} do
     post :sync, on: :collection
