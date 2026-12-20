@@ -1,0 +1,4 @@
+%div{class: "grid gap-4 sm:grid-cols-3"}
+  %div
+    = label_tag :granularity, "Charts by", class: label_class
+    = picker_select_tag :granularity, options_for_select(layout_granularity_options, layout.granularity.to_s), class: select_class

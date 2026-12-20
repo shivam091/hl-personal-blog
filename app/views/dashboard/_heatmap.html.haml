@@ -1,0 +1,28 @@
+- cells = stats.by_page_and_country(:views)
+- pages, countries, max = heatmap_axes(cells)
+- labels = countries.index_with { |code| country_label(code) }
+- previous_name = stats.period.previous.to_s
+-# Another country's cells aren't this cell's past, so only a period before is read against.
+- before = (stats.by_page_and_country(:views, stats.period.previous) if stats.period.compare? && !stats.period.compare_countries?)
+= render layout: "shared/card", locals: {id: "page-country-heatmap", title: "Pages by country", icon: "globe"} do
+  - if pages.empty?
+    %p{class: empty_note_class} No views in this period.
+  - else
+    = chart_tooltip(label: "Views of the top pages from the top countries") do
+      %div{class: "relative overflow-x-auto"}
+        %table{class: heat_table_class}
+          %thead{class: "text-slate-500"}
+            %tr
+              %th{scope: "col", class: "px-3 py-1.5 text-left font-medium"} Page
+              - countries.each do |code|
+                %th{scope: "col", class: "px-1 py-1.5 text-center font-medium whitespace-nowrap"}= labels[code]
+          %tbody
+            - pages.each do |slug|
+              %tr
+                %th{scope: "row", class: "px-3 py-0.5 text-left font-medium"}
+                  = blog_page_link(slug, page_view_path(slug), title: nil)
+                - countries.each do |code|
+                  - value = cells[slug][code]
+                  %td{class: "p-0.5"}
+                    = heat_cell(number_with_delimiter(value), value, max,
+                      tip: chart_tip("#{slug} · #{labels[code]}", cell_readings("Views", value, (before[slug][code] if before), previous_name)))

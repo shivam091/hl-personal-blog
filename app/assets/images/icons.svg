@@ -544,6 +544,12 @@
     <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" />
     <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />
   </symbol>
+  <symbol id="layout-dashboard" viewBox="0 0 24 24">
+    <rect width="7" height="9" x="3" y="3" rx="1" />
+    <rect width="7" height="5" x="14" y="3" rx="1" />
+    <rect width="7" height="9" x="14" y="12" rx="1" />
+    <rect width="7" height="5" x="3" y="16" rx="1" />
+  </symbol>
   <symbol id="columns" viewBox="0 0 24 24">
     <rect width="18" height="18" x="3" y="3" rx="2" />
     <path d="M9 3v18" />

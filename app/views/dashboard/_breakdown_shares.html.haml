@@ -1,0 +1,6 @@
+- notes = ["The period's five busiest keep the same colour in every bar."]
+- notes << "Every country, as the blog doesn't split these by one." if stats.country
+- shares = stats.breakdown_shares(kind, by: granularity.by)
+- split = kind.to_s.singularize
+= render "shared/shares", id: "#{split}-shares", title: "#{split.capitalize} share by #{shares[:unit]}", icon: icon_name, shares: shares, granularity: granularity,
+  split: split, y_title: "Share of views", key_label: key_label, note: notes.join(" "), empty: "No #{split} data in this period."

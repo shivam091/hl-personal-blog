@@ -1,0 +1,25 @@
+-# Bing's crawl isn't dated, so this is how things stand now whatever the
+-# period, as of each page's latest check.
+= render layout: "shared/card", locals: {id: "bing-crawl", title: "Bing crawl · now", icon: "scan-eye"} do
+  - if !bing.checked?
+    = empty_sync_note("No pages checked with Bing yet.", "Check them", bing_url_inspections_path)
+  - else
+    - ages = bing.crawl_ages
+    - checked = ages.values.sum
+    - crawled = checked - ages[IndexCoverage::NEVER_CRAWLED]
+    %div{class: "space-y-3 px-4 py-3"}
+      = count_meter(crawled, checked, of: "checked pages crawled by Bing", label: "Checked pages Bing has crawled")
+      %div
+        %h3{class: "mb-1 text-xs font-medium text-slate-500"} Since Bing last crawled
+        = ranking_chart(ages.map { |bucket, count| [bucket, count, "bg-slate-600", ChartsHelper::BAR_COLOR] }, total: checked,
+          x_title: "Pages", y_title: "Last crawled", label: "Checked pages by how long since Bing last crawled them")
+      - if (changed = bing.changed_since_crawl(views)).any?
+        %div
+          %h3{class: "mb-1 text-xs font-medium text-slate-500"} Changed since Bing's last visit, most read first
+          %ul{class: "space-y-1 text-sm"}
+            - changed.first(5).each do |row|
+              - path = IndexCoverage.path_of(row.page.url)
+              %li{class: "flex justify-between gap-3"}
+                = link_to path, bing_url_inspections_path(q: path), class: "truncate hover:underline", title: row.page.url
+                %span{class: "shrink-0 text-xs text-slate-500", title: "Last crawled"}= l(row.crawled_at.to_date)
+  = card_more_footer("URL inspection", bing_url_inspections_path)

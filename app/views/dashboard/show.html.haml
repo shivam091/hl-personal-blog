@@ -1,3 +1,113 @@
 - content_for :title, "Dashboard"
 
-%h1{class: "text-2xl font-semibold tracking-tight"} Dashboard
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Dashboard
+    %p{class: subtitle_class}
+      = @period.to_s
+      - if @stats.country
+        ·
+        = country_label(@stats.country)
+  %div{class: toolbar_class}
+    = cards_button(@layout)
+
+= render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering, keep: [@country_metric, *@card_granularities.values]
+
+- if @layout.visible_items.empty?
+  %p{class: "rounded-lg border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500"} Every card is hidden. Choose some with Cards above.
+
+-# Without min-w-0 a wide table would stretch its column instead of scrolling.
+%div{class: "grid grid-cols-1 items-start gap-6 *:min-w-0 lg:grid-cols-6"}
+  - @layout.visible_keys.each do |key|
+    - case key
+    - when "tiles"
+      %div{class: "lg:col-span-6"}
+        = render "dashboard/kpis", stats: @stats, engaged: @engaged
+    - when "anomalies"
+      - if @anomalies.any?
+        %div{class: "lg:col-span-6"}
+          = render "dashboard/anomalies", anomalies: @anomalies
+    - when "views_and_likes"
+      %div{class: "lg:col-span-4"}
+        = render "dashboard/views_and_likes", stats: @stats, published: @published, granularity: @card_granularities[:views_and_likes]
+    - when "countries"
+      %div{class: "lg:col-span-2"}
+        = render "dashboard/countries", stats: @stats, country_metric: @country_metric
+    - when "search"
+      %div{class: "lg:col-span-3"}
+        = render "dashboard/search", search: @search, published: @published, ai: @ai, country: @stats.country, granularity: @card_granularities[:search]
+    - when "mixpanel"
+      %div{class: "lg:col-span-3"}
+        = render "dashboard/mixpanel", mixpanel: @mixpanel, granularity: @card_granularities[:mixpanel]
+    - when "bing"
+      %div{class: "lg:col-span-3"}
+        = render "dashboard/bing", bing: @bing, ai: @bing_ai, country: @stats.country, granularity: @card_granularities[:bing]
+    - when "bing_crawl"
+      %div{class: "lg:col-span-3"}
+        = render "dashboard/bing_crawl", bing: @bing, views: @stats.by_page(:views)
+    - when "top_pages"
+      -# Two rows, or the shorter cards after it would leave a hole beside it.
+      %div{class: "lg:col-span-3 lg:row-span-2"}
+        = render "dashboard/top_pages", stats: @stats
+    - when "page_changes"
+      %div{class: "lg:col-span-3"}
+        = render "dashboard/page_changes", stats: @stats
+    - when "growing_countries"
+      %div{class: "lg:col-span-3"}
+        = render "dashboard/growing_countries", stats: @stats
+    - when "funnel"
+      %div{class: "lg:col-span-6"}
+        = render "dashboard/funnel", stats: @stats, extras: @funnel_extras, previous: @previous
+    - when "country_shares"
+      %div{class: "lg:col-span-6"}
+        = render "shared/country_shares", stats: @stats, granularity: @card_granularities[:country_shares]
+    - when "device_shares"
+      -# Only once the frontend dates devices and referrers, since all-time
+      -# totals have no week to fall in.
+      - if @stats.breakdowns_tracked_since
+        %div{class: "lg:col-span-3"}
+          = render "dashboard/breakdown_shares", stats: @stats, kind: :devices, icon_name: "cpu",
+            granularity: @card_granularities[:device_shares], key_label: ->(key) { key.to_s.capitalize }
+    - when "referrer_shares"
+      - if @stats.breakdowns_tracked_since
+        %div{class: "lg:col-span-3"}
+          = render "dashboard/breakdown_shares", stats: @stats, kind: :referrers, icon_name: "log-in",
+            granularity: @card_granularities[:referrer_shares], key_label: ->(key) { referrer_label(key) }
+    - when "campaigns"
+      %div{class: "lg:col-span-6"}
+        = render "dashboard/campaigns", period: @period, campaigns: @campaigns, country: @stats.country
+    - when "heatmap"
+      %div{class: "lg:col-span-6"}
+        = render "dashboard/heatmap", stats: @stats
+    - when "audience"
+      %div{class: "lg:col-span-6"}
+        = render "dashboard/audience", stats: @stats, hits: @lifetime_hits, bot_days: @bot_days, bots_since: @bots_since, engaged: @engaged
+    - when "subscribers"
+      %div{class: "lg:col-span-3"}
+        = render "dashboard/subscribers", stats: @stats, published: @published, granularity: @card_granularities[:subscribers]
+    - when "messages"
+      %div{class: "lg:col-span-3"}
+        = render "dashboard/messages", stats: @stats, granularity: @card_granularities[:messages]
+    - when "content"
+      %div{class: "lg:col-span-2"}
+        = render "dashboard/content", content: @content
+    - when "coverage"
+      %div{class: "lg:col-span-2"}
+        = render "dashboard/coverage", coverage: @coverage
+    - when "recaptcha"
+      %div{class: "lg:col-span-2"}
+        = render "dashboard/recaptcha", recaptcha: @recaptcha
+    - when "devices"
+      %div{class: "lg:col-span-2"}
+        = render "dashboard/devices", page_views: @lifetime_views, hits: @lifetime_hits, stats: @stats
+    - when "referrers"
+      %div{class: "lg:col-span-2"}
+        = render "dashboard/referrers", page_views: @lifetime_views, stats: @stats
+    - when "inbox"
+      %div{class: "lg:col-span-2"}
+        = render "dashboard/inbox", messages: @latest_messages, subscribers: @latest_subscribers
+    - when "freshness"
+      %div{class: "lg:col-span-6"}
+        = render "dashboard/freshness", syncs: @syncs, ai: @ai
+
+= turbo_frame_tag "modal"

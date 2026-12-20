@@ -22,4 +22,10 @@ RSpec.describe "Campaigns and referrer notes", type: :request do
     expect(rows).to eq([["newsletter", "email", "new_entry", "title", "tutorial", "tutorials-grid", "3", "75.0%"],
       ["reddit", "social", "(none)", "(none)", "(none)", "(none)", "1", "25.0%"]])
   end
+
+  it "shows every page's campaigns on the dashboard" do
+    get root_path
+
+    expect(page.at_css("#campaigns").parent.text).to include("newsletter", "new_entry")
+  end
 end

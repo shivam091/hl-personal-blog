@@ -52,4 +52,25 @@ module ScreenLayoutsHelper
   def layout_tab_options(layout)
     layout.tabs.options.map { |label, key| [label, key.to_s] }
   end
+
+  def cards_button(layout)
+    link_to edit_screen_layout_path(layout.key), data: {turbo_frame: "modal"},
+      title: "Choose and order the dashboard's cards, and what they open on",
+      class: ViewClassesHelper::OUTLINE_BUTTON_CLASS do
+      safe_join([icon("layout-dashboard", size: 14), "Cards"])
+    end
+  end
+
+  # "Columns" would misname the dashboard's cards, in a dialog the two share.
+  def layout_item_name(layout)
+    layout.is_a?(DashboardLayout) ? "card" : "column"
+  end
+
+  def layout_granularity_options
+    [["Fit to the period", ""], *DashboardLayout::GRANULARITIES.map { |bucket| [bucket.capitalize, bucket] }]
+  end
+
+  def layout_charts_summary(layout)
+    layout.granularity ? "By #{layout.granularity}" : "Fit to the period"
+  end
 end
