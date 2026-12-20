@@ -5,7 +5,8 @@
 -# row of its own where the browser allows it.
 - select_class = "h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none"
 - button_class = "inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-- sort_column, sort_direction = layout.default_sort
+- dashboard = layout.is_a?(DashboardLayout)
+- item_name = layout_item_name(layout)
 
 %div{data: {controller: "modal", modal_open_value: "true", action: "turbo:before-cache@document->modal#beforeCache"}}
   %dialog{data: {modal_target: "dialog", action: "cancel->modal#preventDismiss keydown.esc->modal#preventDismiss"},
@@ -18,16 +19,18 @@
       %div{class: "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-6"}
         %div{class: "flex gap-4"}
           %div{class: "flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600"}
-            = icon("columns", size: 18)
+            = icon(dashboard ? "layout-dashboard" : "columns", size: 18)
           %div{class: "min-w-0"}
             %h2{id: "screen-setting-dialog-title", class: "text-base font-semibold"}
-              #{layout.label} columns
+              #{layout.label} #{item_name.pluralize}
             %p{id: "screen-setting-dialog-description", class: "mt-1 text-sm text-slate-600"}
-              Drag columns to reorder them, or across to show or hide them. Locked columns name each row, so they always stay shown.
+              Drag #{item_name.pluralize} to reorder them, or across to show or hide them.
+              - unless dashboard
+                Locked columns name each row, so they always stay shown.
 
         %div{class: "grid gap-4 sm:grid-cols-2"}
-          - [["shown", "Shown", layout.visible_items, "Drag columns here to show them."],
-            ["hidden", "Hidden", layout.hidden_items, "Drag columns here to hide them."]].each do |zone, title, items, empty|
+          - [["shown", "Shown", layout.visible_items, "Drag #{item_name.pluralize} here to show them."],
+            ["hidden", "Hidden", layout.hidden_items, "Drag #{item_name.pluralize} here to hide them."]].each do |zone, title, items, empty|
             -# Each zone fills its column, so both drop areas are as tall as
             -# the longer list and an empty one is still a large target.
             %section{class: "flex flex-col"}
@@ -39,20 +42,6 @@
                   = render "item", item: item, zone: zone
                 %li{data: {placeholder: true},
                   class: "hidden flex-1 items-center justify-center px-2 py-6 text-center text-sm text-slate-400 only:flex"}= empty
-
-        - if layout.sortable? || layout.paged?
-          %div{class: "grid gap-4 sm:grid-cols-3"}
-            - if layout.sortable?
-              %div{class: "sm:col-span-2"}
-                = label_tag :sort, "Default sort", class: label_class
-                %div{class: "flex gap-2"}
-                  = picker_select_tag :sort, options_for_select(layout_sort_options(layout), sort_column), class: select_class
-                  = picker_select_tag :direction, options_for_select([["Descending", "desc"], ["Ascending", "asc"]], sort_direction),
-                    class: select_class.sub("w-full", "w-36 shrink-0"), aria: {label: "Default sort direction"}
-            - if layout.paged?
-              %div
-                = label_tag :per_page, "Rows per page", class: label_class
-                = picker_select_tag :per_page, options_for_select(Pagination::DEFAULT_PER_PAGE_OPTIONS, layout.default_per_page), class: select_class
 
         - if layout.period?
           %div{class: "grid gap-4 sm:grid-cols-3"}
@@ -66,29 +55,7 @@
               = label_tag :exclude, "Exclude", class: label_class
               = picker_select_tag :exclude, options_for_select(layout_exclude_options, layout.default_exclude.to_s), class: select_class
 
-        %div{class: "grid gap-4 sm:grid-cols-2"}
-          - if layout.tabs
-            %div
-              = label_tag :tab, "Opens on", class: label_class
-              = picker_select_tag :tab, options_for_select(layout_tab_options(layout), layout.default_tab.to_s), class: select_class
-          %fieldset
-            %legend{class: label_class} Row density
-            %div{class: "flex h-9 items-center gap-4"}
-              - ListLayout::DENSITIES.each do |density|
-                %label{class: "inline-flex items-center gap-2 text-sm text-slate-700"}
-                  = radio_button_tag :density, density, layout.density == density, class: "size-4 accent-slate-900"
-                  = density.capitalize
-
-        %fieldset
-          %legend{class: label_class} Table
-          %div{class: "flex flex-wrap gap-x-6 gap-y-2"}
-            -# Hidden zeros, since an unticked box posts nothing and would read
-            -# as left alone.
-            - [[:row_numbers, layout.row_numbers?, "Row numbers"], [:sticky_header, layout.sticky_header?, "Keep the header in view"]].each do |name, checked, text|
-              %label{class: "inline-flex items-center gap-2 text-sm text-slate-700"}
-                = hidden_field_tag name, "0", id: nil
-                = check_box_tag name, "1", checked, class: "size-4 rounded border-slate-300 accent-slate-900"
-                = text
+        = render(dashboard ? "dashboard_choices" : "list_choices", layout: layout, label_class: label_class, select_class: select_class)
 
         %p{class: "sr-only", aria: {live: "polite"}, data: {layout_picker_target: "status"}}
 
