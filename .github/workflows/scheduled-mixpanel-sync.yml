@@ -1,0 +1,45 @@
+name: Scheduled Mixpanel sync
+
+# Mixpanel is the only source that changes by the minute, so it gets the
+# hours between the main syncs, which already sweep the last week three
+# times a day for events sent late. Two days, so the day before is still
+# caught after midnight in the project's time zone.
+on:
+  schedule:
+    # Off the hour, when GitHub starts scheduled runs latest, and clear of
+    # the 00:00, 08:00 and 16:00 UTC runs, whose Mixpanel step would hold
+    # the sync lock and make this one skip.
+    - cron: "23 1-7,9-15,17-23 * * *"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Days to sync, ending today (at most 45)"
+        default: "2"
+
+# Queued rather than cancelled, since a run stopped midway leaves the sync
+# lock held and its sync request reading as running.
+concurrency:
+  group: scheduled-mixpanel-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RAILS_ENV: production
+      RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Sync Mixpanel's recent events and sessions
+        run: bin/rails "mixpanel:sync[$DAYS]"
+        env:
+          DAYS: ${{ inputs.days || '2' }}

@@ -1,0 +1,45 @@
+name: Scheduled URL inspection
+
+# Apart from the syncs because pages are inspected once a day, not three
+# times, and a long batch shouldn't hold the syncs back.
+on:
+  schedule:
+    # Half an hour after the blog sync, whose inspection of new entries
+    # takes the same lock and would be skipped while this one runs.
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+
+# Two runs on one day would only spend the quota inspecting the same pages twice.
+concurrency:
+  group: scheduled-url-inspection
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    # Bing is asked at 10 pages a minute, so 500 pages alone take about 50
+    # minutes, more when it throttles, on top of Google's inspection.
+    timeout-minutes: 150
+    env:
+      RAILS_ENV: production
+      RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      # No limit given, as the blog has fewer pages than the 2,000 a day
+      # Google allows per property.
+      - name: Inspect every page in the sitemap
+        run: bin/rails google:search_console:inspect_urls
+
+      # Bing's answers don't depend on Google's, so a failure there shouldn't
+      # cost them.
+      - name: Ask Bing about every page in the sitemap
+        if: ${{ !cancelled() }}
+        run: bin/rails bing:inspect_urls
