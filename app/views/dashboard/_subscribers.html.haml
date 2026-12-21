@@ -1,0 +1,19 @@
+-# The list's size and its sign-ups as two charts, since one is a
+-# running total and the other a count, and they don't share a scale.
+- dates = (stats.period.from..stats.period.to).to_a
+- before = stats.period.previous if stats.period.compare?
+= render layout: "shared/card", locals: {id: "subscribers-growth", title: "Subscribers", icon: "users"} do
+  %div{class: "space-y-4 px-4 py-3"}
+    %div
+      %p{class: "mb-1 text-xs font-medium text-slate-500"} List size
+      = compared_time_chart(dates.zip(stats.subscriber_totals), y_title: "Subscribers", label: "Newsletter list size per day", style: :line,
+        events: published, event_name: "Published", previous_name: before.to_s, previous: (stats.subscriber_totals(before) if before))
+    %div
+      -# Beside the chart it switches, since the list's size stays by day.
+      %div{class: "mb-1 flex items-center justify-between gap-3"}
+        %p{class: "text-xs font-medium text-slate-500"} New per #{granularity.by}
+        = chart_granularity_picker(granularity, "New subscribers", "subscribers-by", param: granularity.param)
+      = compared_time_chart(granularity.dates(dates).zip(granularity.sums(dates, stats.daily(:subscribers))), y_title: "New subscribers",
+        label: "New subscribers by #{granularity.by}", per: granularity.per,
+        events: granularity.events(published), event_name: "Published", previous_name: before.to_s,
+        previous: (granularity.sums_for(before, stats.daily(:subscribers, before)) if before))

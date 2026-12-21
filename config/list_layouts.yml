@@ -12,7 +12,40 @@
 # `period: true` marks a list read over a period, so it can open on a span,
 # comparison and exclusion of its own. `row_numbers: false` leaves numbers
 # off a list whose rows already name themselves, until they're turned on.
+# The dashboard has `cards`, as it has no rows for columns to run through.
 shared:
+  dashboard:
+    label: Dashboard
+    route: root
+    period: true
+    cards:
+      tiles: {label: Totals}
+      anomalies: {label: Needs attention}
+      views_and_likes: {label: Views and likes}
+      countries: {label: Countries}
+      search: {label: Google search}
+      coverage: {label: Index coverage}
+      bing: {label: Bing search}
+      bing_crawl: {label: Bing crawl}
+      mixpanel: {label: Mixpanel}
+      recaptcha: {label: reCAPTCHA}
+      top_pages: {label: Top pages}
+      page_changes: {label: Rising and falling pages}
+      growing_countries: {label: Fastest-growing countries}
+      funnel: {label: Country funnel}
+      country_shares: {label: Country share}
+      device_shares: {label: Device share}
+      referrer_shares: {label: Referrer share}
+      campaigns: {label: Campaigns}
+      heatmap: {label: Pages by country}
+      audience: {label: Readers and repeat views}
+      subscribers: {label: Subscribers}
+      messages: {label: Messages over time}
+      content: {label: Content}
+      devices: {label: Devices}
+      referrers: {label: Referrers}
+      inbox: {label: Latest}
+      freshness: {label: Data freshness}
   sitemap_pages:
     label: Sitemap pages
     route: sitemap_pages

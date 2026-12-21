@@ -15,6 +15,7 @@ class ScreenSetting
   field :compare, type: String
   field :exclude, type: String
 
+  # Nil on the dashboard, which has no rows.
   field :density, type: String
   field :sort, type: String
   field :direction, type: String
@@ -22,6 +23,9 @@ class ScreenSetting
   field :tab, type: String
   field :row_numbers, type: Boolean
   field :sticky_header, type: Boolean
+
+  # Nil on a list, whose charts always fit their bars to the period.
+  field :granularity, type: String
 
   index({screen: 1}, unique: true)
 
