@@ -1,0 +1,15 @@
+- previous = engaged.period.previous
+- if engaged.any?
+  -# A share says more than the count: a rush of bots lifts views and leaves this behind.
+  - share = tag.span("#{count_share(engaged.total, engaged.views)} of views", class: "text-slate-500") if engaged.views.positive?
+  -# Set against a period only partly counted, any change would read as growth.
+  - before = EngagedViews.new(engaged.stats, previous)
+  - earlier = before.total if engaged.complete? && before.complete?
+  = render "dashboard/tile", label: "Engaged views", tile_icon: "mouse-pointer", value: number_with_delimiter(engaged.total),
+    spark: engaged.daily.compact, change: noted_change(share, engaged.total, earlier, CompareHelper::MORE_IS_BETTER), compared_with: previous,
+    hint: "Views that stayed open for five seconds and were touched, scrolled or typed on, #{engaged.span}. Views rising without these are most likely bots."
+- else
+  - reason = engaged.by_country? ? "All countries only" : (engaged.since ? "Counts from #{l(engaged.since, format: "%-d %b")}" : "Not counted yet")
+  = render "dashboard/tile", label: "Engaged views", tile_icon: "mouse-pointer", value: "—",
+    change: tag.span(reason, class: "text-slate-400"),
+    hint: "Views that stayed open for five seconds and were touched, scrolled or typed on. They're counted without a country."

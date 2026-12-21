@@ -27,7 +27,7 @@
             - if row.country == BlogStats::UNKNOWN_COUNTRY
               = country_label(row.country)
             - else
-              = link_to country_label(row.country), root_path(**@period.query, country: row.country), class: "hover:underline",
+              = link_to country_label(row.country), root_path(**dashboard_period_query, country: row.country), class: "hover:underline",
                 title: "Dashboard for #{row.country}"
           %td{class: "px-3 py-2 text-right tabular-nums whitespace-nowrap"}= country_figure(row, :views, previous)
           %td{class: "px-3 py-2 text-right tabular-nums whitespace-nowrap"}= country_figure(row, :likes, previous)

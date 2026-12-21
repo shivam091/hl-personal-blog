@@ -1,0 +1,20 @@
+-# Until the frontend dates them only all-time totals exist, so those stand in
+-# rather than leaving the card empty. It doesn't split them by country, so a
+-# country filter can't narrow them.
+- since = stats.breakdowns_tracked_since
+- dated = since.present?
+- devices = dated ? stats.devices : lifetime_totals(page_views, :devices)
+- scope = dated ? "" : " · all time"
+- bots, humans = hits.values_at(:bots, :humans)
+-# Devices aren't split by country and a period before the dates began would read as none.
+- before = stats.period.previous if dated && stats.period.compare? && !stats.period.compare_countries? && since <= stats.period.previous.from
+= render layout: "shared/card", locals: {id: "devices", title: "Devices#{scope}", icon: "cpu"} do
+  %div{class: "px-4 py-3"}
+    = donut_chart(devices, label: "Views by device#{scope}", unit: "view", empty: "No device data #{dated ? "in this period" : "yet"}.")
+    = donut_comparison(devices, stats.devices(before), unit: "view", previous_name: before.to_s) if before
+  %p{class: footnote_class}
+    - if dated && stats.country
+      Every country.
+    Bots, all time: #{number_with_delimiter(bots)} of #{number_with_delimiter(bots + humans)} hits
+    - if (bots + humans).positive?
+      (#{count_share(bots, bots + humans)}), kept out of every view count.

@@ -53,6 +53,9 @@
             = change
           %td{class: "px-3 py-1.5 text-slate-600"}= meaning
 
+- if @flag_measures.any? { |measure| measure.values.any? }
+  = render "consent_reports/flag_measures", measures: @flag_measures, period: @period
+
 - if consent.any? || states.any?
   %div{class: split_grid_class}
     = render "consent_reports/banner_funnel", total: total, period: @period, before: before, previous_name: @previous_name

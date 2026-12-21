@@ -348,7 +348,12 @@ connected again after it.
   sent. IndexNow already tells Yandex of every change, so sending is on
   demand only, there or with `bin/rails yandex:submit_recrawls`.
 
-Each page view shows the page's own Yandex figures, top queries and status.
+The dashboard has two cards from these copies: **Yandex search**, with the
+period's figures and clicks, and **Yandex index**, with the sitemap pages in
+search, why the rest are excluded, and the problems found, as of now. Yandex's
+site totals can't be split by country, so the first is left out while a
+country is picked. Each page view shows the page's own Yandex figures, top
+queries and status.
 
 ### Yandex insights
 
@@ -461,7 +466,8 @@ Conversions, Retention, Interactions, Search, Web Vitals, Issues, Sessions
 (each opening onto its pages, and each page onto its events), Visitors,
 Events, Quota (API calls against Mixpanel's hourly limits) and Usage (the
 month's events and replays against the plan's allowance, counted from each
-day's whole export, since Mixpanel has no API for its billing).
+day's whole export, since Mixpanel has no API for its billing). The dashboard, page view scorecards, country, consent and
+content reports read the same events.
 
 ```bash
 bin/rails 'mixpanel:sync[7]'          # the last 7 days (default 3, at most 45)
