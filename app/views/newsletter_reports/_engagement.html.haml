@@ -1,0 +1,51 @@
+-# A mail has no earlier twin, so its rates are set against those of every mail
+-# of the period before. Mail isn't split by country, so another country's
+-# period would be the same mail.
+- if period.compare? && !period.compare_countries?
+  - previous_rates = NewsletterEngagement.new(period.previous).rates
+%div{class: "mb-6"}
+  = render layout: "shared/card",
+    locals: {id: "opens-and-clicks", title: "Opens and clicks by entry", icon: "mouse-pointer"} do
+    %p{class: lead_note_class}
+      Readers who opened or clicked each new-entry mail sent in the period, from the events Brevo
+      posts back; a reader counts once however often they open. Rates are of mails delivered. Mail
+      apps that load images ahead of the reader, like Apple Mail, count as opens, so clicks are the
+      surer sign.
+      #{"Rates are set against all mail sent in #{period.previous}." if previous_rates}
+      #{unreported_mail_note(engagement.unreported_count)}
+    - rows = engagement.rows
+    - if !engagement.any_events?
+      %p{class: empty_note_class}
+        No events from Brevo yet. Add an outbound transactional webhook in Brevo that posts
+        to /webhooks/brevo, with the token from the credentials as its bearer token, to start
+        receiving them.
+    - elsif rows.empty?
+      %p{class: empty_note_class} No new-entry mail that Brevo reported on went out in #{period}.
+    - else
+      %div{class: "border-b border-slate-200 px-4 py-3"}= mail_split_chart(rows)
+      = report_table([report_th("Entry"),
+        report_th("Sent", :right),
+        report_th("Delivered", :right),
+        report_th("Opened", :right),
+        report_th("Clicked", :right),
+        report_th("Bounced", :right, title: "Hard and soft bounces"),
+        report_th("Left", :right),
+        report_th("Spam", :right, title: "Marked as spam")]) do
+        - rows.each do |row|
+          %tr{class: table_row_class}
+            %td{class: title_cell_class}
+              = blog_page_link(row.entry.name, feed_entry_path(row.entry.url), live: row.entry.url)
+              %span{class: "block text-xs text-slate-500"} Sent #{l(row.entry.notified_at.to_date)}
+            %td{class: cell_class}= row.sent ? number_with_delimiter(row.sent) : "—"
+            %td{class: cell_class}= number_with_delimiter(row.delivered)
+            %td{class: cell_class}
+              = number_with_delimiter(row.opened)
+              = mail_rate(row.open_rate, previous_rates&.fetch(:open_rate))
+            %td{class: cell_class}
+              = number_with_delimiter(row.clicked)
+              = mail_rate(row.click_rate, previous_rates&.fetch(:click_rate))
+            %td{class: [cell_class, ("text-amber-700" if row.bounced.positive?)]}
+              = number_with_delimiter(row.bounced)
+            %td{class: cell_class}= number_with_delimiter(row.unsubscribed)
+            %td{class: [cell_class, ("text-red-700" if row.spam.positive?)]}
+              = number_with_delimiter(row.spam)
