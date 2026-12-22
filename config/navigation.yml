@@ -136,6 +136,9 @@ shared:
     - label: Reports
       icon: chart-no-axes-combined
       items:
+        - label: Month and year review
+          icon: calendar
+          route: reports_month_and_year_review
         - label: Countries
           icon: map-pin
           route: reports_countries
@@ -167,9 +170,15 @@ shared:
         - label: Topic gaps
           icon: text-search
           route: reports_topic_gaps
+        - label: Content scorecard
+          icon: trophy
+          route: reports_content_scorecard
         - label: Messages
           icon: messages-square
           route: reports_messages
+        - label: Newsletter
+          icon: mail
+          route: reports_newsletter
         - label: Data quality
           icon: database
           route: reports_data_quality
