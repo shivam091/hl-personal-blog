@@ -11,6 +11,8 @@ class BlogStats
   # as +300%).
   MIN_VIEWS_FOR_RATE = 100
   MIN_VIEWS_FOR_GROWTH = 20
+  # Views from before this were brought in from Google Analytics' estimates when the blog began counting its own.
+  VIEWS_SINCE = Date.new(2026, 12, 7)
 
   Fact = Struct.new(:date, :country, :slug, :count)
 

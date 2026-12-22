@@ -31,6 +31,9 @@ class NewsletterMailer < ApplicationMailer
       @campaign = campaign_for(entry)
       @home_url = campaign_url(blog_url, "header")
       add_unsubscribe_links(subscriber)
+      # Brevo hands the tag back on every event it posts for the mail, so
+      # an open or click can be put down to the entry it announced.
+      headers["X-Mailin-Tag"] = entry.url
 
       mail(to: [subscriber.email], subject: "New #{@type}: #{entry.name}")
     end

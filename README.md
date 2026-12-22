@@ -52,8 +52,9 @@ indexes models declare; the Docker entrypoint runs it on every deploy.
 
 ## Login
 
-Every page except `/up` and the installed app's `/manifest` and
-`/service-worker` requires signing in at `/session/new` in two steps:
+Every page except `/up`, the installed app's `/manifest` and `/service-worker`,
+and `/webhooks/brevo`, which checks its own token, requires signing in at
+`/session/new` in two steps:
 
 1. reCAPTCHA, then the `admin.username` and `admin.password` from the Rails
    credentials. Limited to 10 attempts per 3 minutes.
@@ -762,10 +763,11 @@ mailer:
   from: ...
   unsubscribe_secret: ...
 
-# Sends the mail.
+# Sends the mail, and reports back on it through its webhook.
 brevo:
   smtp_login: ...
   smtp_key: ...
+  webhook_token: ...
 ```
 
 On Render, set the `RAILS_MASTER_KEY` environment variable to the contents of

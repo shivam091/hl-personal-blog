@@ -13,6 +13,11 @@ Rails.application.routes.draw do
   resource :session_code, path: "session/verify", path_names: {new: ""}, only: %i[new create]
   resource :session_recovery_code, path: "session/recovery", path_names: {new: ""}, only: %i[new create]
 
+  # Posted to by other services rather than visited, so outside the session.
+  namespace :webhooks do
+    post "brevo", to: "brevo#create"
+  end
+
   # Their ids are page slugs like "/post/x" (and "/" for the home page), so
   # the slashes are escaped into one segment and dots don't start a format.
   resources :page_views, only: %i[index show], path: "page-views", constraints: {id: /.+/}
@@ -25,6 +30,7 @@ Rails.application.routes.draw do
   # Reports join figures from several sources, so they sit apart from the
   # pages of any one source.
   namespace :reports do
+    resource :month_and_year_review, only: :show, path: "month-and-year-review"
     resources :countries, only: :index
     resources :google_insights, only: :index, path: "google-insights"
     resources :bing_insights, only: :index, path: "bing-insights"
@@ -35,7 +41,9 @@ Rails.application.routes.draw do
     resource :content, only: :show, controller: "content"
     resource :content_decay, only: :show, path: "content-decay", controller: "content_decay"
     resources :topic_gaps, only: :index, path: "topic-gaps"
+    resource :content_scorecard, only: :show, path: "content-scorecard"
     resources :messages, only: :index
+    resource :newsletter, only: :show
     resource :data_quality, only: :show, path: "data-quality", controller: "data_quality"
     resource :consent, only: :show, controller: "consent"
     resource :festive_banner, only: :show, path: "festive-banner", controller: "festive_banner"
