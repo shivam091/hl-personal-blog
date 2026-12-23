@@ -601,6 +601,43 @@ job after 6, and pages not reached go first the next day. A number asks for
 only that many: `bin/rails 'google:page_speed:sync[100]'`. **Test pages**
 tests 100.
 
+### Sync digest
+
+[Scheduled sync digest](.github/workflows/scheduled-sync-digest.yml) runs
+`sync_requests:digest` at 03:30 UTC (09:00 IST) and mails one summary of the
+last 24 hours of syncs: how many ran and how each ended, every failed,
+partial or stalled one with its first errors, and when each kind last
+synced. A day with no syncs at all is flagged too, since it means the
+schedule itself stopped.
+
+It goes to `mailer.notify_to` in the production credentials, sent through
+Brevo like the newsletter:
+
+```yaml
+mailer:
+  from: Name <verified-sender@example.com>
+  notify_to: you@example.com
+```
+
+Without that address the task fails, so the workflow run shows as failed
+rather than quietly sending nothing. Run it by hand with
+`RAILS_ENV=production bin/rails sync_requests:digest`.
+
+### Launch reports and alerts
+
+[Scheduled mail](.github/workflows/scheduled-mail.yml) runs
+[`bin/scheduled-mail`](bin/scheduled-mail) at 03:45 UTC (09:15 IST), after
+the morning's syncs and the digest so its figures are already in. It runs
+two rake tasks, the second even if the first failed:
+
+| Task | Mails |
+|---|---|
+| `admin_mail:launch_reports` | Each entry's report on its 7th and 30th day: how it did against the typical entry at the same age. A report missed by a failed run is still sent up to 3 days late |
+| `admin_mail:attention` | The dashboard's **Needs attention** items, only on days there are any |
+
+Both go to `mailer.notify_to` too, and fail without it. Run them by hand
+with `RAILS_ENV=production bin/scheduled-mail`.
+
 ## Dates and times
 
 Shown as `12 Mar, 2026`, and times as `12 Mar, 2026 12:00 IST`
