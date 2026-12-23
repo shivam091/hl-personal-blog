@@ -192,15 +192,24 @@ shared:
         - label: Request logs
           icon: list
           route: request_logs
+        - label: Request report
+          icon: bar-chart
+          route: reports_requests
         - label: Sync requests
           icon: refresh
           route: sync_requests
+        - label: Sync health
+          icon: check-circle
+          route: reports_sync_health
         - label: Export requests
           icon: download
           route: export_requests
         - label: External calls
           icon: send
           route: external_calls
+        - label: API health
+          icon: plug-zap
+          route: reports_api_health
         - label: Mixpanel
           icon: chart-spline
           items:
