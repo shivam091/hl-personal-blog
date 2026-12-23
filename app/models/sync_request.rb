@@ -386,6 +386,19 @@ class SyncRequest
       where(kind: kind, :status.in => COMPLETED).order(finished_at: :desc).first
     end
 
+    # In one query, as a page listing every kind would otherwise ask once for each.
+    def last_finished_by_kind
+      collection.aggregate([
+        {"$match" => where(:status.in => COMPLETED).selector},
+        {
+          "$group" => {
+            "_id" => "$kind",
+            "finished_at" => {"$max" => "$finished_at"}
+          }
+        }
+      ]).to_h { |row| [row["_id"], row["finished_at"]&.in_time_zone] }
+    end
+
     def latest(kind)
       where(kind: kind).order(created_at: :desc, _id: :desc).first
     end

@@ -27,8 +27,8 @@ Rails.application.routes.draw do
     patch :review, on: :member
   end
 
-  # Reports join figures from several sources, so they sit apart from the
-  # pages of any one source.
+  # Reports join figures from several sources, or sum up the app's own
+  # running, so they sit apart from the pages of any one source.
   namespace :reports do
     resource :month_and_year_review, only: :show, path: "month-and-year-review"
     resources :countries, only: :index
@@ -47,12 +47,18 @@ Rails.application.routes.draw do
     resource :data_quality, only: :show, path: "data-quality", controller: "data_quality"
     resource :consent, only: :show, controller: "consent"
     resource :festive_banner, only: :show, path: "festive-banner", controller: "festive_banner"
+    resources :requests, only: :index
+    resource :sync_health, only: :show, path: "sync-health", controller: "sync_health"
+    resource :api_health, only: :show, path: "api-health", controller: "api_health"
   end
 
   # Mails already sent, past exports and the installed app's shortcuts still hold the old addresses.
   {
     "/reports/search-insights" => "/reports/google-insights",
-    "/reports/mixpanel" => "/reports/mixpanel-insights"
+    "/reports/mixpanel" => "/reports/mixpanel-insights",
+    "/monitoring/requests" => "/reports/requests",
+    "/monitoring/sync-health" => "/reports/sync-health",
+    "/monitoring/api-health" => "/reports/api-health"
   }.each do |old_path, new_path|
     get old_path, to: redirect { |_params, request|
       request.fullpath.sub(old_path, new_path)
