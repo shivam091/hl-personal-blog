@@ -578,6 +578,26 @@ two rake tasks, the second even if the first failed:
 Both go to `mailer.notify_to` too, and fail without it. Run them by hand
 with `RAILS_ENV=production bin/scheduled-mail`.
 
+### Monitoring review and clear
+
+Request logs, external calls and sync requests aren't deleted by anything
+else, so two workflows keep them from filling the database:
+
+| Workflow | When (UTC) | Task | Covers |
+|---|---|---|---|
+| [Scheduled monitoring review](.github/workflows/scheduled-monitoring-review.yml) | Saturday 04:00 | `admin_mail:monitoring_review` | Mails `mailer.notify_to` a reminder to review the week's logs, with the counts of server errors, failed calls and failed syncs |
+| [Scheduled monitoring clear](.github/workflows/scheduled-monitoring-clear.yml) | Monday 00:00 | `monitoring:clear` | Deletes every request log and external call from before today (IST), so all of Sunday goes, and sync requests from before yesterday |
+
+Sunday's sync requests stay a week longer, as Monday's digest still reports
+them. Each sync also keeps its last completed run and any after it, which
+"Last synced" and the alert for a sync that keeps failing are read from. The
+Sync health report only goes back as far as the last clear.
+
+A key or token in a URL (`key`, `token`, `access_token`, `secret`,
+`api_key`, `apikey`) is stored as `[FILTERED]`, in the URL an external call was made
+to and in any URL its error or a sync's errors name. Records stored before
+errors were masked are fixed with `bin/rails monitoring:redact`.
+
 ## Dates and times
 
 Shown as `12 Mar, 2026`, and times as `12 Mar, 2026 12:00 IST`
