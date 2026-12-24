@@ -1,0 +1,11 @@
+Review the monitoring data
+
+Request logs and external calls up to Sunday, and sync requests up to Saturday, are cleared on Monday at 00:00 UTC.
+
+<% monitoring_review_lines(@review).each do |line| %>
+- <%= line %>
+<% end %>
+
+Request logs: <%= request_logs_url %>
+External calls: <%= external_calls_url %>
+Sync requests: <%= sync_requests_url %>
