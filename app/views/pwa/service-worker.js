@@ -18,3 +18,39 @@ self.addEventListener("fetch", (event) => {
     )
   )
 })
+
+// So a failed sync is seen as it happens, not a day later in the digest.
+self.addEventListener("push", (event) => {
+  const data = event.data?.json() ?? {}
+
+  event.waitUntil(
+    self.registration.showNotification(data.title ?? "Blog Admin", {
+      body: data.body,
+      icon: "/icon-192.png",
+      tag: data.tag,
+      data: {path: data.path ?? "/"}
+    })
+  )
+})
+
+// An admin window already open is reused, so a click doesn't stack up tabs.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close()
+  const target = new URL(event.notification.data?.path ?? "/", self.location.origin)
+  // Same origin only, so a push can't send the click anywhere else.
+  const url = target.origin === self.location.origin ? target.href : self.location.origin
+
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({type: "window", includeUncontrolled: true})
+    const open = windows.find((client) => new URL(client.url).origin === self.location.origin)
+    if (open) {
+      try {
+        const client = await open.focus()
+        return await client.navigate(url)
+      } catch {
+        // A window the worker doesn't control can't be navigated.
+      }
+    }
+    return self.clients.openWindow(url)
+  })())
+})
