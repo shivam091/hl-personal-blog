@@ -16,6 +16,7 @@ Rails.application.routes.draw do
   # Posted to by other services rather than visited, so outside the session.
   namespace :webhooks do
     post "brevo", to: "brevo#create"
+    post "deploy", to: "deploys#create"
   end
 
   # Their ids are page slugs like "/post/x" (and "/" for the home page), so

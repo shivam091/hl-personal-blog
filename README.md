@@ -130,6 +130,7 @@ marks nothing, so a broken deploy can't flag every page.
   process, not through Active Job, because the process exits when it's done.
 - **On demand:** **Sync sitemap** on Blog → Sitemap queues
   [`SyncSitemapJob`](app/jobs/sync_sitemap_job.rb) in the web process.
+- **After each blog deploy:** see [Deploy webhook](#deploy-webhook).
 
 A run with no pages synced and errors exits non-zero, so it shows as failed;
 the logs list each skipped URL.
@@ -444,6 +445,24 @@ unstarted one can simply be requested again. If jobs ever need to survive
 restarts, move to a persistent adapter and a Render background worker.
 Scheduled work doesn't go through the web process at all; see below.
 
+## Deploy webhook
+
+The blog's deploy command posts to `/webhooks/deploy` once a new version is
+live, so new and changed pages show up without waiting for the daily sync.
+[`SyncAfterDeployJob`](app/jobs/sync_after_deploy_job.rb) then syncs the
+sitemap and the feed; both are listed under Sync requests as started by
+**Blog deploy**.
+
+To set it up:
+
+1. Generate a token with `openssl rand -hex 32` and save it in the production
+   credentials as `blog.deploy_webhook_token`. Until it's set, every call is
+   refused.
+2. In Cloudflare, open the blog's Worker → Settings → Build, and add the
+   build variables `DEPLOY_WEBHOOK_URL` (this app's address followed by
+   `/webhooks/deploy`) and `DEPLOY_WEBHOOK_TOKEN` (the same token, as a secret).
+3. Set the deploy command there to `npm run cf:deploy`.
+
 ## Scheduled sync
 
 Render's free web service sleeps when idle and its Cron Jobs aren't free,
@@ -703,6 +722,8 @@ blog:
   url: https://harshal-ladhe.in
   # IndexNow's key, public by design: the blog serves it back as /<key>.txt.
   index_now_key: ...
+  # Shared with the blog's deploy, which calls /webhooks/deploy with it.
+  deploy_webhook_token: ...
 
 # Bing Webmaster Tools (Settings → API access → API Key).
 bing:

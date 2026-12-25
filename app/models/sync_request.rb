@@ -81,7 +81,7 @@ class SyncRequest
     )
   ].index_by(&:key).freeze
 
-  TRIGGERS = {"admin" => "Admin", "resync" => "Resync", "rake" => "Rake task", "job" => "Background job"}.freeze
+  TRIGGERS = {"admin" => "Admin", "resync" => "Resync", "rake" => "Rake task", "job" => "Background job", "deploy" => "Blog deploy"}.freeze
   STATUSES = %w[queued running succeeded partial failed].freeze
   IN_PROGRESS = %w[queued running].freeze
   # A sync with some errors still brought data in, so it counts as a sync.
