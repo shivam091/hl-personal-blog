@@ -90,6 +90,33 @@
           -# Bing pairs only its top pages with their queries, so for others
           -# this opens empty, which the tab's note explains.
           = more_link("Queries for this page", bing_performance_breakdown_path("query_pages", path: slug, path_match: "exact", **period.query))
+    = render layout: "shared/card", locals: {id: "page-yandex", title: "Yandex search", icon: "search"} do
+      - if !yandex.any?
+        %p{class: empty_note_class} No Yandex figures yet.
+      - else
+        - yandex_page = yandex.pages[slug]
+        - yandex_before = yandex.pages(previous)[slug] if yandex.previous_synced?
+        %ul{class: "divide-y divide-slate-100"}
+          - yandex_search_metrics.each do |metric|
+            - value = yandex_page&.value(metric.field)
+            %li{class: rows_class}
+              %span{class: "text-slate-500"}= metric.label
+              %span{class: "font-medium tabular-nums"}
+                = metric_value(value, metric.format)
+                = change.(value, yandex_before&.value(metric.field), metric)
+        - yandex_queries = yandex.page_queries(slug)
+        - if yandex_queries.any?
+          %div{id: "page-yandex-queries", class: "border-t border-slate-100 pt-3"}
+            %h3{class: "px-4 text-xs font-medium text-slate-500"} Top queries, by impressions
+            %ul
+              - yandex_queries.each do |row|
+                %li{class: rows_class}
+                  %span{class: "min-w-0 truncate text-slate-700", title: row[:query]}= row[:query]
+                  %span{class: "shrink-0 tabular-nums text-slate-500"}
+                    #{number_with_delimiter(row.impressions)} #{"impression".pluralize(row.impressions)} · #{number_with_delimiter(row.clicks)} #{"click".pluralize(row.clicks)}
+        %p{class: "#{card_footer_class} flex flex-wrap gap-x-4 text-xs"}
+          = more_link("Yandex performance", yandex_performance_breakdown_path("pages", path: slug, path_match: "exact", **period.query))
+          = more_link("Queries for this page", yandex_performance_breakdown_path("query_pages", path: slug, path_match: "exact", **period.query))
     = render layout: "shared/card", locals: {id: "page-mixpanel", title: "Mixpanel", icon: "bar-chart"} do
       - if !mixpanel_page.any?
         %p{class: empty_note_class} No Mixpanel figures yet.
@@ -175,6 +202,15 @@
               - else
                 = link_to (bing_url_info.last_crawled_at ? l(bing_url_info.last_crawled_at.to_date) : "Never"),
                   bing_url_inspections_path(q: IndexCoverage.path_of(sitemap_page.url)), class: "hover:underline"
+          %li{class: rows_class, id: "page-yandex-status"}
+            %span{class: "text-slate-500", title: "How the page stood at Yandex's latest check"} Yandex
+            %span{class: "text-right"}
+              - if !yandex_url_status
+                %span{class: "text-slate-400"} Not checked yet
+              - else
+                = link_to yandex_url_status_badge(yandex_url_status), yandex_url_statuses_path(q: IndexCoverage.path_of(sitemap_page.url))
+                - if yandex_url_status.reason
+                  %span{class: "mt-1 block text-xs text-slate-500"}= yandex_url_status.reason
 
 = render layout: "shared/card", locals: {id: "page-search-trend", title: "Google search over time", icon: "trending-up", class: "mb-6"} do
   - daily = search.page_daily(slug)

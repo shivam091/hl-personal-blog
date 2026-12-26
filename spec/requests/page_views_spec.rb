@@ -306,6 +306,27 @@ RSpec.describe "Page views", type: :request do
       end
     end
 
+    it "shows the page's Yandex figures, top queries and why it was excluded" do
+      travel_to(Time.zone.parse("2026-10-12 12:00")) do
+        PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a")
+        sitemap_page = SitemapPage.create!(url: "https://blog.example.com/post/a", last_modified_at: Time.current)
+        Yandex::UrlStatus.create!(sitemap_page: sitemap_page, url: sitemap_page.url, state: "excluded", excluded_reason: "LOW_QUALITY")
+        names = {date: Date.new(2026, 10, 5), page: "https://blog.example.com/post/a", page_path: "/post/a"}
+        Yandex::Stat.create!(report: "page", clicks: 2, impressions: 40, position: 6.0, **names)
+        Yandex::Stat.create!(report: "query_page", query: "css grid", impressions: 3, **names)
+        Yandex::Stat.create!(report: "query_page", query: "grid areas", clicks: 1, impressions: 6, **names)
+
+        get page_view_path("/post/a", compare: "off")
+
+        page = Nokogiri::HTML5(response.body)
+        rows = page.css("section[aria-labelledby=page-yandex] li").to_h { |li| li.css("span").first(2).map { |span| span.text.squish } }
+        expect(rows).to include("Clicks" => "2", "Impressions" => "40", "CTR" => "5.0%", "Average position" => "6.0")
+        expect(page.css("#page-yandex-queries li").map { |li| li.text.squish })
+          .to eq(["grid areas 6 impressions · 1 click", "css grid 3 impressions · 0 clicks"])
+        expect(page.at_css("#page-yandex-status").text.squish).to eq("Yandex Excluded Low quality")
+      end
+    end
+
     it "shows the page's AI impressions from the latest upload, naming the range Google totalled them over" do
       PageView.collection.insert_one("_id" => "/post/a", "slug" => "/post/a", "url" => "https://blog.example.com/post/a")
       get page_view_path("/post/a")

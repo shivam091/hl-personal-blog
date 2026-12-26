@@ -343,6 +343,32 @@ RSpec.describe "Dashboard", type: :request do
     expect(page.at_css("section[aria-labelledby=bing-crawl]").text.squish).to include("1 of 2 checked pages crawled by Bing")
   end
 
+  it "sets Yandex's figures and index beside the other engines', except its figures while a country is picked" do
+    seed
+    Yandex::Stat.create!(report: "site", date: Date.new(2026, 10, 10), clicks: 6, impressions: 150, position: 7.0)
+    busy = SitemapPage.create!(url: "https://blog.example.com/post/busy", last_modified_at: Time.current)
+    quiet = SitemapPage.create!(url: "https://blog.example.com/post/quiet", last_modified_at: Time.current)
+    Yandex::UrlStatus.create!(sitemap_page: busy, url: busy.url, state: "in_search")
+    Yandex::UrlStatus.create!(sitemap_page: quiet, url: quiet.url, state: "excluded", excluded_reason: "LOW_QUALITY")
+    Yandex::HealthDay.create!(date: Date.new(2026, 10, 11), quality_index: 30)
+    Yandex::SiteProblem.create!(code: "NO_REGIONS", severity: "RECOMMENDATION", state: "PRESENT")
+
+    get root_path
+
+    yandex = page.css("section[aria-labelledby=yandex] dl > div").to_h do |tile|
+      [tile.at_css("dt").xpath("text()").text.squish, tile.at_css("dd span").text.strip]
+    end
+    expect(yandex).to include("Clicks" => "6", "Impressions" => "150", "CTR" => "4.0%", "Average position" => "7.0")
+    index = page.at_css("section[aria-labelledby=yandex-index]").text.squish
+    expect(index).to include("1 of 2 sitemap pages in Yandex search", "Site quality index 30", "Low quality", "No region is set for the site")
+
+    get root_path(country: "IN")
+
+    expect(page.at_css("section[aria-labelledby=yandex]").text.squish).to include("left out while one is picked")
+    expect(page.css("section[aria-labelledby=yandex] dl")).to be_empty
+    expect(page.at_css("section[aria-labelledby=yandex-index]").text.squish).to include("1 of 2 sitemap pages in Yandex search")
+  end
+
   it "links the Mixpanel card to its overview and acquisition pages, keeping the period" do
     get root_path(from: "2026-10-01", to: "2026-10-10")
 

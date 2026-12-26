@@ -26,7 +26,7 @@ class DashboardController < ApplicationController
   def load_chart_choices
     @country_metric = CountryMetric.new(params[:by].presence_in(COUNTRY_METRICS) || COUNTRY_METRICS.first)
     # A param per card, as the countries card has "by" for its metric.
-    cards = %i[views_and_likes search bing mixpanel country_shares device_shares referrer_shares subscribers messages]
+    cards = %i[views_and_likes search bing yandex mixpanel country_shares device_shares referrer_shares subscribers messages]
     @card_granularities = cards.index_with { |card| ChartGranularity.new(params, period: @period, param: :"#{card}_by", default: @layout.granularity) }
   end
 
@@ -56,6 +56,8 @@ class DashboardController < ApplicationController
     @coverage = IndexCoverage.new
     @bing = Bing::Insights.new(@period)
     @bing_ai = Bing::AiSearch.new(@period)
+    @yandex = Yandex::Insights.new(@period)
+    @yandex_standing = Yandex::IndexStanding.new
     @content = ContentStats.new(@stats, search: @search, coverage: @coverage)
     @syncs = SyncRequest.freshness if @layout.shows?(:freshness)
     @anomalies = Anomalies.new

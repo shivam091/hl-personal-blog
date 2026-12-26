@@ -56,6 +56,10 @@ module DashboardHelper
     Bing::PerformanceController::METRICS
   end
 
+  def yandex_search_metrics
+    Yandex::PerformanceController::METRICS
+  end
+
   def search_unsettled_from
     return @search_unsettled_from if defined?(@search_unsettled_from)
 

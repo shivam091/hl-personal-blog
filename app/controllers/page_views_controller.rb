@@ -59,6 +59,8 @@ class PageViewsController < ApplicationController
     @bing = Bing::Insights.new(@period)
     @bing_ai = Bing::AiSearch.new(@period)
     @bing_url_info = Bing::UrlInfo.where(sitemap_page_id: @sitemap_page.id).first if @sitemap_page
+    @yandex = Yandex::Insights.new(@period)
+    @yandex_url_status = Yandex::UrlStatus.where(sitemap_page_id: @sitemap_page.id).first if @sitemap_page
     @page_speed = Google::PageSpeed::Result.where(url: same_path).index_by(&:strategy)
     @launch_curve = LaunchCurve.new(@page_view, @feed_entry) if @feed_entry
     @page_consent = PageConsent.new(@page_view, @period)

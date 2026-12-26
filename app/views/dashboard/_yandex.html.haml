@@ -1,0 +1,19 @@
+-# Yandex gives countries only by page and only those asked for, so with one
+-# picked the whole-site figures would read as that country's.
+- days = (yandex.period.from..yandex.period.to).to_a
+- shown = yandex.any? && !country
+= render layout: "shared/card", locals: {id: "yandex", title: "Yandex search", icon: "search",
+  actions: (chart_granularity_picker(granularity, "Yandex clicks", "yandex-by", param: granularity.param) if shown)} do
+  - if !yandex.any?
+    = empty_sync_note("No Yandex figures yet.", "Sync them", yandex_performance_path)
+  - elsif country
+    %p{class: "flex items-start gap-2 px-4 py-3 text-sm text-slate-500"}
+      = icon("info", size: 14, class: "mt-0.5 shrink-0 text-slate-400")
+      Yandex gives the site's totals for every country together, so they're left out while one is picked.
+  - else
+    = search_metric_tiles(yandex, yandex_search_metrics)
+    %div{class: "px-4 py-3"}
+      %p{class: "mb-1 text-xs font-medium text-slate-500"} Clicks per #{granularity.by}
+      = time_chart(granularity.dates(days).zip(granularity.sums(days, yandex.daily(:clicks))), y_title: "Clicks", label: "Yandex clicks per #{granularity.by}",
+        per: granularity.per)
+  = card_more_footer("Yandex performance", yandex_performance_path(**yandex.period.query_for))

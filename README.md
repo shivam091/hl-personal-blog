@@ -352,6 +352,13 @@ connected again after it.
   priority re-crawl if Yandex already has it. Yandex allows ten of those a
   month and reads sitemaps again by itself, so it's on demand only.
 
+The dashboard has two cards from these copies: **Yandex search**, with the
+period's figures and clicks, and **Yandex index**, with the sitemap pages in
+search, why the rest are excluded, and the problems found, as of now. Yandex's
+site totals can't be split by country, so the first is left out while a
+country is picked. Each page view shows the page's own Yandex figures, top
+queries and status.
+
 All four syncs run at 00:00, 08:00 and 16:00 UTC with the
 [scheduled sync](#scheduled-sync), and on demand with **Sync** on each
 page. A newly added site has no data until

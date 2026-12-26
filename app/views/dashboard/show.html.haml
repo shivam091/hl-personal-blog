@@ -45,6 +45,12 @@
     - when "bing_crawl"
       %div{class: "lg:col-span-3"}
         = render "dashboard/bing_crawl", bing: @bing, views: @stats.by_page(:views)
+    - when "yandex"
+      %div{class: "lg:col-span-3"}
+        = render "dashboard/yandex", yandex: @yandex, country: @stats.country, granularity: @card_granularities[:yandex]
+    - when "yandex_index"
+      %div{class: "lg:col-span-3"}
+        = render "dashboard/yandex_index", standing: @yandex_standing
     - when "mixpanel"
       %div{class: "lg:col-span-3"}
         = render "dashboard/mixpanel", mixpanel: @mixpanel, granularity: @card_granularities[:mixpanel]

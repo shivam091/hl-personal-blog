@@ -27,6 +27,8 @@ shared:
       coverage: {label: Index coverage}
       bing: {label: Bing search}
       bing_crawl: {label: Bing crawl}
+      yandex: {label: Yandex search}
+      yandex_index: {label: Yandex index}
       mixpanel: {label: Mixpanel}
       recaptcha: {label: reCAPTCHA}
       top_pages: {label: Top pages}
