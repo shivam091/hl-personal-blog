@@ -44,7 +44,7 @@ gem "rotp", "~> 6.4"
 group :development, :test do
   gem "rspec-rails", "~> 8.0"
   gem "database_cleaner-mongoid", "~> 2.0"
-  gem "debug", "~> 1.11", platforms: %i[ mri windows ], require: "debug/prelude"
+  gem "debug", "~> 1.13", platforms: %i[ mri windows ], require: "debug/prelude"
   gem "bundler-audit", "~> 0.9", require: false
   gem "brakeman", "~> 8.1", require: false
   gem "rubocop-rails-omakase", "~> 1.1", require: false
