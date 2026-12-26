@@ -205,3 +205,6 @@ shared:
         - label: Saved searches
           icon: bookmark
           route: saved_searches
+        - label: Notifications
+          icon: bell
+          route: push_subscriptions
