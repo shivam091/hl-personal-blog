@@ -93,21 +93,21 @@ button.
 ### Site explorer
 
 **Reports → Site explorer** shows the sitemap's pages as a tree of folders
-by URL path, as Bing's Site Explorer does, but with both engines side by
+by URL path, as Bing's Site Explorer does, but with the engines side by
 side: a Google column with each page's latest verdict (an error when
-Google's fetch failed), and a Bing column of its own. A folder shows its
-URLs by Google status and its Google and Bing clicks
-and impressions over the period. **Show** narrows to an issue, such as
-dead links, robots.txt, noindex, redirects or another canonical; Bing's
-"guidelines issues" is left out, as neither engine's API reports it. Bing
+Google's fetch failed), and a column each for Bing and Yandex. A folder
+shows its URLs by Google status and its clicks and impressions on each
+engine over the period. **Show** narrows to an issue, such as dead links, robots.txt, noindex, redirects or another canonical; Bing's
+"guidelines issues" is left out, as no engine's API reports it. Bing
 gives no index verdict per page, so a column of its own says whether Bing
 has crawled each one, read off Bing's crawl date, since Bing answers 0 for
 the HTTP code even of pages it has crawled. Two more filters set the engines
 against each other: pages Google has indexed that Bing is known not to have
 crawled, and pages Bing has crawled that Google hasn't indexed. A page Bing
-hasn't been asked about, or refused to answer for, is in neither. Picking
-a page shows what each engine knows of it, with buttons to inspect it again
-in either. **Export CSV** gives every matching page under the folder.
+hasn't been asked about, or refused to answer for, is in neither. Yandex's
+column says whether each page is in its search, and two filters set it
+against Google's verdict the same way. Picking a page shows what each engine knows of it, with buttons to inspect it again
+in Google or Bing. **Export CSV** gives every matching page under the folder.
 
 The tree works like a file explorer: folders open and shut in place, each
 with a bar of how much of it Google has indexed and a dot per page for its

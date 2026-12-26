@@ -1,8 +1,8 @@
 # encoding: UTF-8
 
-# A report rather than a Google or Bing page, since a page's state needs
-# both: Google's verdict says whether it's indexed, Bing's fetch what came
-# back, and each engine's clicks show what's at stake.
+# A report rather than any one engine's page, since a page's state needs
+# them all: Google's and Yandex's say whether it's in search, Bing's fetch
+# what came back, and each engine's clicks show what's at stake.
 class SiteExplorerReportsController < ApplicationController
   LIST_LAYOUT = "site_explorer"
   # So the folder, filter and page picked survive a sort, a period or

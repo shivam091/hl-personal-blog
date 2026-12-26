@@ -144,4 +144,28 @@ RSpec.describe SiteExplorer do
     expect(explorer(issue: "google_only").listed_pages.map(&:path)).to eq(["/google-only"])
     expect(explorer(issue: "bing_only").listed_pages.map(&:path)).to eq(["/bing-only"])
   end
+
+  it "counts Yandex's clicks and pages in search in each folder, its position apart from the others'" do
+    found = page("/tag/a")
+    page("/tag/b")
+    Yandex::UrlStatus.create!(sitemap_page: found, url: found.url, state: "in_search")
+    Yandex::Stat.create!(report: "page", date: Date.new(2026, 12, 10), page: "https://example.com/tag/a", page_path: "/tag/a", clicks: 2, impressions: 8, position: 4)
+
+    folder = explorer.root.children["tag"]
+    expect(folder).to have_attributes(clicks: 2, yandex_clicks: 2, yandex_ctr: 0.25, yandex_position: 4.0, google_position: nil, yandex_in_search: 1)
+    expect(folder.pages.map(&:yandex_state)).to eq(%w[in_search unchecked])
+  end
+
+  it "picks out the pages Google and Yandex disagree on, leaving out those Yandex hasn't been checked for" do
+    excluded = page("/excluded", verdict: "PASS")
+    yandex_only = page("/yandex-only", verdict: "NEUTRAL")
+    both = page("/both", verdict: "PASS")
+    page("/unchecked", verdict: "PASS")
+    Yandex::UrlStatus.create!(sitemap_page: excluded, url: excluded.url, state: "excluded", excluded_reason: "LOW_QUALITY")
+    Yandex::UrlStatus.create!(sitemap_page: yandex_only, url: yandex_only.url, state: "in_search")
+    Yandex::UrlStatus.create!(sitemap_page: both, url: both.url, state: "in_search")
+
+    expect(explorer(issue: "yandex_excluded").listed_pages.map(&:path)).to eq(["/excluded"])
+    expect(explorer(issue: "yandex_only").listed_pages.map(&:path)).to eq(["/yandex-only"])
+  end
 end

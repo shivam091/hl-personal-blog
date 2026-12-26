@@ -99,7 +99,7 @@ RSpec.describe "Data quality report", type: :request do
     get data_quality_report_path(from: "2026-10-06", to: "2026-10-11")
 
     strips = page.css("#coverage ~ div > div").to_h { |strip| [strip.at_css("p span").text.squish, strip] }
-    expect(strips.keys).to eq(["Blog views", "Search Console", "Bing", "reCAPTCHA", "Consent split from 8 Oct", "Automation from 10 Oct"])
+    expect(strips.keys).to eq(["Blog views", "Search Console", "Bing", "Yandex", "reCAPTCHA", "Consent split from 8 Oct", "Automation from 10 Oct"])
     tips = ->(name) { strips.fetch(name).css("[data-tip]").map { JSON.parse(it["data-tip"])["rows"].first["value"] } }
     expect(strips["Consent split from 8 Oct"].text).to include("2 days missing")
     expect(tips.("Consent split from 8 Oct")).to eq(["Not recorded yet", "Not recorded yet", "Has data", "Missing", "Has data", "Missing"])
@@ -116,6 +116,15 @@ RSpec.describe "Data quality report", type: :request do
     strip = page.css("#coverage ~ div > div").find { it.at_css("p span").text.squish == "Bing from 8 Oct" }
     expect(strip.css("[data-tip]").map { JSON.parse(it["data-tip"])["rows"].first["value"] }).to eq(["Not recorded yet", "Has data", "Missing", "Has data"])
     expect(strip.text).to include("1 day missing")
+  end
+
+  it "adds a strip for Yandex the same way" do
+    [8, 10].each { |day| Yandex::Stat.create!(report: "site", date: Date.new(2026, 10, day), impressions: 5) }
+
+    get data_quality_report_path(from: "2026-10-07", to: "2026-10-10")
+
+    strip = page.css("#coverage ~ div > div").find { it.at_css("p span").text.squish == "Yandex from 8 Oct" }
+    expect(strip.css("[data-tip]").map { JSON.parse(it["data-tip"])["rows"].first["value"] }).to eq(["Not recorded yet", "Has data", "Missing", "Has data"])
   end
 
   it "says a tally wasn't recorded in the period compared with, rather than that it had every day" do

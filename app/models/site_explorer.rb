@@ -2,13 +2,13 @@
 
 require "csv"
 
-# Search Console and Bing each judge a page on its own and neither groups
-# pages by folder, so a whole section going wrong shows in neither. Joined
-# in Ruby, as the pages, Google's and Bing's copies sit in separate
+# Search Console, Bing and Yandex each judge a page on its own and none
+# groups pages by folder, so a whole section going wrong shows in none.
+# Joined in Ruby, as the pages and each engine's copies sit in separate
 # databases that MongoDB can't join across.
 class SiteExplorer
-  # Google's alone, as only Google gives a verdict per page; Bing's say is
-  # its own column, so neither engine's view is mixed into the other's.
+  # Google's alone, as the engine that sends the most readers; the others'
+  # say is a column each, so no engine's view is mixed into another's.
   STATUSES = {
     "indexed" => "Indexed", "error" => "Error", "warning" => "Warning", "excluded" => "Excluded", "unchecked" => "Not inspected"
   }.freeze
@@ -21,12 +21,14 @@ class SiteExplorer
     "refused" => "Couldn't check", "unchecked" => "Not checked"
   }.freeze
 
+  YANDEX_STATES = {**Yandex::UrlStatus::STATES, "unchecked" => "Not checked"}.freeze
+
   NOT_FOUND_FETCHES = %w[NOT_FOUND SOFT_404].freeze
   SERVER_ERROR_FETCHES = %w[SERVER_ERROR ACCESS_DENIED ACCESS_FORBIDDEN].freeze
   ERROR_FETCHES = [*NOT_FOUND_FETCHES, *SERVER_ERROR_FETCHES, "BLOCKED_4XX", "INTERNAL_CRAWL_ERROR", "INVALID_URL"].freeze
   NOINDEX_STATES = %w[BLOCKED_BY_META_TAG BLOCKED_BY_HTTP_HEADER].freeze
 
-  # Bing Site Explorer's filters, less "guidelines issues", which neither
+  # Bing Site Explorer's filters, less "guidelines issues", which no
   # engine's API reports. A page can go wrong in more than one way, so each
   # filter is a test of its own rather than one label per page.
   ISSUES = {
@@ -41,19 +43,22 @@ class SiteExplorer
     "not_crawled" => "Not crawled by either engine",
     "other" => "Not indexed, for another reason",
     "google_only" => "Indexed by Google, not crawled by Bing",
-    "bing_only" => "Crawled by Bing, not indexed by Google"
+    "bing_only" => "Crawled by Bing, not indexed by Google",
+    "yandex_excluded" => "Indexed by Google, excluded by Yandex",
+    "yandex_only" => "In Yandex search, not indexed by Google"
   }.freeze
   # Listed by name, so "other" can tell a page with a known reason apart.
   REASONS = %w[not_found server_error robots noindex redirecting canonical not_crawled].freeze
 
   CSV_COLUMNS = ["URL", "Google status", "Google verdict", "Google coverage", "Google last crawled", "Bing", "Bing HTTP status", "Bing last crawled",
     "Bing discovered", "Last changed", "Google clicks", "Google impressions", "Google CTR", "Google position", "Bing clicks", "Bing impressions",
-    "Bing CTR", "Bing position"].freeze
+    "Bing CTR", "Bing position", "Yandex", "Yandex excluded for", "Yandex last crawled", "Yandex clicks", "Yandex impressions", "Yandex CTR",
+    "Yandex position"].freeze
 
   # As each engine works them out, so the figures match its own reports and
   # a folder's read as its pages' do.
   module SearchFigures
-    %w[google bing].each do |engine|
+    %w[google bing yandex].each do |engine|
       define_method(:"#{engine}_ctr") do
         impressions = public_send(:"#{engine}_impressions")
         public_send(:"#{engine}_clicks").fdiv(impressions) if impressions.positive?
@@ -64,15 +69,17 @@ class SiteExplorer
   class Page
     include SearchFigures
 
-    attr_reader :sitemap_page, :path, :inspection, :bing
+    attr_reader :sitemap_page, :path, :inspection, :bing, :yandex
 
-    def initialize(sitemap_page:, path:, inspection:, bing:, google_stats:, bing_stats:)
+    def initialize(sitemap_page:, path:, inspection:, bing:, yandex:, google_stats:, bing_stats:, yandex_stats:)
       @sitemap_page = sitemap_page
       @path = path
       @inspection = inspection
       @bing = bing
+      @yandex = yandex
       @google_stats = google_stats
       @bing_stats = bing_stats
+      @yandex_stats = yandex_stats
     end
 
     def url
@@ -111,6 +118,14 @@ class SiteExplorer
       @bing_stats&.impressions.to_i
     end
 
+    def yandex_clicks
+      @yandex_stats&.clicks.to_i
+    end
+
+    def yandex_impressions
+      @yandex_stats&.impressions.to_i
+    end
+
     def google_position
       @google_stats&.position
     end
@@ -119,8 +134,12 @@ class SiteExplorer
       @bing_stats&.position
     end
 
+    def yandex_position
+      @yandex_stats&.position
+    end
+
     def clicks
-      google_clicks + bing_clicks
+      google_clicks + bing_clicks + yandex_clicks
     end
 
     def http_status
@@ -139,12 +158,20 @@ class SiteExplorer
       bing&.discovered_at
     end
 
+    def yandex_crawled_at
+      yandex&.last_crawled_at
+    end
+
     def last_modified_at
       sitemap_page.last_modified_at
     end
 
     def bing_state
       bing&.state || "unchecked"
+    end
+
+    def yandex_state
+      yandex&.state || "unchecked"
     end
 
     # A blank verdict counts as excluded, as IndexCoverage counts it.
@@ -168,6 +195,8 @@ class SiteExplorer
         # been asked about isn't counted as missing from it.
         found << "google_only" if indexed? && bing_state == "not_crawled"
         found << "bing_only" if inspection && !indexed? && bing_state == "crawled"
+        found << "yandex_excluded" if indexed? && yandex_state == "excluded"
+        found << "yandex_only" if inspection && !indexed? && yandex_state == "in_search"
         found
       end
     end
@@ -180,6 +209,7 @@ class SiteExplorer
       case column
       when "status" then STATUSES.keys.index(status)
       when "bing_state" then BING_STATES.keys.index(bing_state)
+      when "yandex_state" then YANDEX_STATES.keys.index(yandex_state)
       else public_send(column)
       end
     end
@@ -187,7 +217,9 @@ class SiteExplorer
     def to_csv_row
       [url, STATUSES.fetch(status), verdict, inspection&.coverage_state, google_crawled_at&.utc&.iso8601, BING_STATES.fetch(bing_state), http_status,
         bing_crawled_at&.utc&.iso8601, bing_discovered_at&.utc&.iso8601, last_modified_at&.utc&.iso8601, google_clicks, google_impressions,
-        google_ctr&.round(4), google_position&.round(1), bing_clicks, bing_impressions, bing_ctr&.round(4), bing_position&.round(1)]
+        google_ctr&.round(4), google_position&.round(1), bing_clicks, bing_impressions, bing_ctr&.round(4), bing_position&.round(1),
+        YANDEX_STATES.fetch(yandex_state), yandex&.reason, yandex_crawled_at&.utc&.iso8601, yandex_clicks, yandex_impressions,
+        yandex_ctr&.round(4), yandex_position&.round(1)]
     end
 
     private
@@ -271,13 +303,13 @@ class SiteExplorer
       all_pages.sum(&:clicks)
     end
 
-    %i[google_clicks google_impressions bing_clicks bing_impressions].each do |figure|
+    %i[google_clicks google_impressions bing_clicks bing_impressions yandex_clicks yandex_impressions].each do |figure|
       define_method(figure) { all_pages.sum(&figure) }
     end
 
     # So a page shown once can't drag the folder about, and one never shown,
     # having no position, can't count as nought.
-    %w[google bing].each do |engine|
+    %w[google bing yandex].each do |engine|
       define_method(:"#{engine}_position") do
         ranked = all_pages.select(&:"#{engine}_position")
         weight = ranked.sum(&:"#{engine}_impressions")
@@ -291,6 +323,10 @@ class SiteExplorer
 
     def bing_crawled
       all_pages.count { |page| page.bing_state == "crawled" }
+    end
+
+    def yandex_in_search
+      all_pages.count { |page| page.yandex_state == "in_search" }
     end
 
     def statuses
@@ -368,14 +404,16 @@ class SiteExplorer
       ids = listed.map(&:id)
       inspections = Google::SearchConsole::UrlInspection.where(:sitemap_page_id.in => ids).index_by(&:sitemap_page_id)
       infos = Bing::UrlInfo.where(:sitemap_page_id.in => ids).index_by(&:sitemap_page_id)
+      statuses = Yandex::UrlStatus.where(:sitemap_page_id.in => ids).index_by(&:sitemap_page_id)
       google = Google::SearchConsole::Summary.new(period).pages
       bing = Bing::Insights.new(period).pages
+      yandex = Yandex::Insights.new(period).pages
       listed.filter_map do |sitemap_page|
         path = IndexCoverage.path_of(sitemap_page.url)
         next unless path
 
         Page.new(sitemap_page: sitemap_page, path: path, inspection: inspections[sitemap_page.id], bing: infos[sitemap_page.id],
-          google_stats: google[path], bing_stats: bing[path])
+          yandex: statuses[sitemap_page.id], google_stats: google[path], bing_stats: bing[path], yandex_stats: yandex[path])
       end.sort_by(&:path)
     end
   end

@@ -3,17 +3,17 @@
 - folder = explorer.folder
 - selected = @selected
 - columns = @layout.visible_keys
-- figure_columns = %w[google_clicks google_impressions bing_clicks bing_impressions]
-- rate_columns = %w[google_ctr google_position bing_ctr bing_position]
-- time_columns = %w[google_crawled_at bing_crawled_at bing_discovered_at last_modified_at]
+- figure_columns = %w[google_clicks google_impressions bing_clicks bing_impressions yandex_clicks yandex_impressions]
+- rate_columns = %w[google_ctr google_position bing_ctr bing_position yandex_ctr yandex_position]
+- time_columns = %w[google_crawled_at bing_crawled_at bing_discovered_at yandex_crawled_at last_modified_at]
 
 %div{class: page_header_class}
   %div
     %h1{class: page_title_class} Site explorer
     %p{class: subtitle_class}
-      The blog's pages by folder, with each one's state in Google and Bing and the clicks each engine sent it.
+      The blog's pages by folder, with each one's state in Google, Bing and Yandex and the clicks each engine sent it.
       The Google column is Google's index verdict for each page. Bing gives no such verdict per page, so its column says whether Bing has
-      crawled it, and with what result.
+      crawled it, and with what result. Yandex's says whether the page is in its search.
   %div{class: toolbar_class}
     = columns_button(@layout)
     = link_to site_explorer_url(format: :csv), class: outline_button_class, title: "Every page matching the filter in this folder and those under it" do
@@ -64,7 +64,12 @@
               ["Bing clicks", number_with_delimiter(folder.bing_clicks)],
               ["Bing impressions", number_with_delimiter(folder.bing_impressions)],
               ["Bing CTR", site_explorer_figure(folder, "bing_ctr")],
-              ["Bing position", site_explorer_figure(folder, "bing_position")]]
+              ["Bing position", site_explorer_figure(folder, "bing_position")],
+              ["In Yandex search", "#{number_with_delimiter(folder.yandex_in_search)} of #{number_with_delimiter(folder.all_pages.size)}"],
+              ["Yandex clicks", number_with_delimiter(folder.yandex_clicks)],
+              ["Yandex impressions", number_with_delimiter(folder.yandex_impressions)],
+              ["Yandex CTR", site_explorer_figure(folder, "yandex_ctr")],
+              ["Yandex position", site_explorer_figure(folder, "yandex_position")]]
 
         - if selected
           = render "site_explorer_reports/page", page: selected
@@ -87,6 +92,8 @@
                     %td{class: muted_cell_class}= pluralize(number_with_delimiter(explorer.matching_count(child)), "URL")
                   - when "bing_state"
                     %td{class: muted_cell_class}= "#{number_with_delimiter(child.bing_crawled)} crawled"
+                  - when "yandex_state"
+                    %td{class: muted_cell_class}= "#{number_with_delimiter(child.yandex_in_search)} in search"
                   - when *figure_columns
                     %td{class: "px-3 py-2 text-right tabular-nums"}= number_with_delimiter(child.public_send(column))
                   - when *rate_columns
@@ -107,6 +114,8 @@
                     %td{class: "px-3 py-2"}= site_explorer_status_badge(page.status)
                   - when "bing_state"
                     %td{class: "px-3 py-2"}= site_explorer_bing_badge(page)
+                  - when "yandex_state"
+                    %td{class: "px-3 py-2 whitespace-nowrap", title: page.yandex&.reason}= site_explorer_yandex_badge(page)
                   - when *figure_columns
                     %td{class: "px-3 py-2 text-right tabular-nums"}= number_with_delimiter(page.public_send(column))
                   - when *rate_columns

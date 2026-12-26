@@ -168,7 +168,7 @@
                 %span{class: ["h-4 flex-1 rounded-sm hover:ring-2 hover:ring-slate-900 data-active:ring-2 data-active:ring-slate-900", DataQualityReportsHelper::COVERAGE_SHADES.fetch(source.state(date))],
                   data: chart_tip(l(date, format: "%a, %-d %b, %Y"), [{value: source.label(date), name: name}])}
     %p{class: footnote_class}
-      Search Console and Bing fill in the last two or three days late, so they read as missing until the next sync. The palest days
+      Search Console, Bing and Yandex fill in the last two or three days late, so they read as missing until the next sync. The palest days
       came before that source or tally began, so they aren't missing; automation is only written on a day something is
       flagged, so a day without it had none.
 

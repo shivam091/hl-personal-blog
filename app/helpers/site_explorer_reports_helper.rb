@@ -39,9 +39,17 @@ module SiteExplorerReportsHelper
       class: ["rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", BING_STATE_CLASSES.fetch(page.bing_state)])
   end
 
+  def site_explorer_yandex_badge(page)
+    return yandex_url_status_badge(page.yandex) if page.yandex
+
+    tag.span(SiteExplorer::YANDEX_STATES.fetch("unchecked"),
+      class: ["rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", BING_STATE_CLASSES.fetch("unchecked")])
+  end
+
   def site_explorer_status_dot(page)
     tag.span(class: ["size-2 shrink-0 rounded-full", STATUS_DOT_CLASSES.fetch(page.status)],
-      title: "Google: #{SiteExplorer::STATUSES.fetch(page.status)} · Bing: #{SiteExplorer::BING_STATES.fetch(page.bing_state)}")
+      title: "Google: #{SiteExplorer::STATUSES.fetch(page.status)} · Bing: #{SiteExplorer::BING_STATES.fetch(page.bing_state)} · " \
+        "Yandex: #{SiteExplorer::YANDEX_STATES.fetch(page.yandex_state)}")
   end
 
   # How much of the folder Google has, so a section falling out of the index
@@ -88,6 +96,8 @@ module SiteExplorerReportsHelper
       ["Bing discovered", time_or_dash(info&.discovered_at)],
       ["Document size", info&.document_size ? number_to_human_size(info.document_size) : "—"],
       ["Anchors", info&.anchor_count ? number_with_delimiter(info.anchor_count) : "—"],
+      ["Yandex", safe_join([site_explorer_yandex_badge(page), (" #{page.yandex.reason}" if page.yandex&.reason)].compact)],
+      ["Yandex last crawled", time_or_dash(page.yandex_crawled_at)],
       ["Last changed", time_or_dash(page.sitemap_page.last_modified_at)],
       ["Google clicks", number_with_delimiter(page.google_clicks)],
       ["Google impressions", number_with_delimiter(page.google_impressions)],
@@ -96,7 +106,11 @@ module SiteExplorerReportsHelper
       ["Bing clicks", number_with_delimiter(page.bing_clicks)],
       ["Bing impressions", number_with_delimiter(page.bing_impressions)],
       ["Bing CTR", site_explorer_figure(page, "bing_ctr")],
-      ["Bing position", site_explorer_figure(page, "bing_position")]
+      ["Bing position", site_explorer_figure(page, "bing_position")],
+      ["Yandex clicks", number_with_delimiter(page.yandex_clicks)],
+      ["Yandex impressions", number_with_delimiter(page.yandex_impressions)],
+      ["Yandex CTR", site_explorer_figure(page, "yandex_ctr")],
+      ["Yandex position", site_explorer_figure(page, "yandex_position")]
     ]
   end
 

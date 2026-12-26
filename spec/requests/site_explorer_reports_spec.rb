@@ -63,6 +63,17 @@ RSpec.describe "Site explorer", type: :request do
     expect(information).to include("Crawled by Bing 0 of 2")
   end
 
+  it "shows whether each page is in Yandex search, and why the page picked isn't" do
+    Yandex::UrlStatus.create!(sitemap_page: grid, url: grid.url, state: "excluded", excluded_reason: "LOW_QUALITY")
+
+    get site_explorer_report_path(folder: "post/css", issue: "yandex_excluded", path: "/post/css/grid")
+
+    expect(document.css("table tbody tr").map { |row| row.text.squish }).to contain_exactly(a_string_including("grid", "Indexed", "Excluded"))
+    expect(document.at_css("section[aria-labelledby=picked-page]").text.squish).to include("Yandex Excluded Low quality")
+    information = document.css("section[aria-labelledby=folder-information] dl > div").map { |row| row.text.squish }
+    expect(information).to include("In Yandex search 0 of 2")
+  end
+
   it "shows the page picked, with what can be done for it" do
     get site_explorer_report_path(folder: "post/css", path: "/post/css/flex")
 

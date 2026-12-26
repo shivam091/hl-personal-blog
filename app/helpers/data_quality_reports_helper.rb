@@ -26,10 +26,12 @@ module DataQualityReportsHelper
 
   def coverage_sources(search, within, blog_daily)
     bing = Bing::Stat.site_totals
+    yandex = Yandex::Stat.site_totals
     [DayCoverage.new("Blog views", blog_daily.each_with_index.filter_map { |count, index| (within.from + index) if count&.positive? }),
      DayCoverage.new("Search Console", search.days_with_data(within)),
-     # Bing has nothing from before the site was added there, so those days aren't missing.
+     # Neither has anything from before the site was added there, so those days aren't missing.
      DayCoverage.new("Bing", within.apply(bing).distinct(:date).map(&:to_date), tally: true, since: bing.min(:date)&.to_date),
+     DayCoverage.new("Yandex", within.apply(yandex).distinct(:date).map(&:to_date), tally: true, since: yandex.min(:date)&.to_date),
      DayCoverage.new("reCAPTCHA", within.apply(Google::Recaptcha::Stat).distinct(:date).map(&:to_date)),
      *DayCoverage.tallies(within)]
   end
