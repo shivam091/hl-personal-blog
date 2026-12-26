@@ -1,0 +1,69 @@
+- content_for :title, "Yandex insights"
+- search = @search
+- totals = search.totals
+- previous = search.previous_totals
+- compared = @period.previous
+- metrics = yandex_search_metrics
+- clicks_by, impressions_by, branded_by, share_by, visits_by = @card_granularities.values_at(*YandexInsightReportsController::CHARTS)
+
+%div{class: "mb-6"}
+  %h1{class: page_title_class} Yandex insights
+  %p{class: subtitle_class}
+    Yandex search: what to rank higher, what people search for there and don't find the blog, and where Yandex and Google disagree.
+  = last_sync_status(Yandex::PerformanceController::SYNC_KIND)
+
+= render "shared/period_bar", period: @period, keep: @card_granularities.values, filtering: @filtering
+
+- if !search.any?
+  = render "shared/empty_state", message: "No Yandex figures yet. Sync them from Yandex's Search performance."
+- else
+  %p{class: "mb-4 text-sm text-slate-600"}
+    Clicks and impressions are the site's daily totals, in Moscow time. Yandex leaves rare queries out, so theirs add up to less.
+    - if search.details_start
+      Its pages and queries begin on #{l(search.details_start)}, so the cards on them cover only part of this period.
+
+  %dl{class: "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"}
+    - metrics.each do |metric|
+      = render "dashboard/tile", label: metric.label, tile_icon: metric.icon, hint: metric.hint,
+        value: metric_value(totals.value(metric.field), metric.format),
+        spark: (search.daily(metric.field).map(&:to_i) if %i[clicks impressions].include?(metric.field)),
+        change: metric_change(totals.value(metric.field), previous&.value(metric.field), metric), compared_with: compared
+
+  - unsynced = @period.compare? ? "No earlier figures to compare with yet." : "Pick a comparison in the Compare menu to see what's trending."
+  %div{class: split_grid_class}
+    = render "search_insight_reports/movers", id: "your-content", title: "Your content", card_icon: "file-text", kind: :page, search: search,
+      more_url: yandex_performance_breakdown_path("pages", **@period.query),
+      tabs: [["top", "Top", search.top_pages, "No clicks in this period."],
+        ["up", "Trending up", search.trending_pages(:up), search.previous_pages? ? "No page gained clicks." : unsynced],
+        ["down", "Trending down", search.trending_pages(:down), search.previous_pages? ? "No page lost clicks." : unsynced]]
+    = render "search_insight_reports/movers", id: "queries-to-site", title: "Queries leading to your site", card_icon: "search", kind: :query,
+      search: search, more_url: yandex_performance_breakdown_path("queries", **@period.query),
+      tabs: [["top", "Top", search.top_query_movers, "No clicks in this period."],
+        ["up", "Trending up", search.trending_queries(:up), search.compared? ? "No query gained clicks." : unsynced],
+        ["down", "Trending down", search.trending_queries(:down), search.compared? ? "No query lost clicks." : unsynced]]
+
+  = render "search_insight_reports/traffic_charts", search: search, compared: compared, clicks_by: clicks_by, impressions_by: impressions_by,
+    noun: "Yandex", unsettled: nil
+
+  = render "yandex_insight_reports/demand", search: search
+
+  = render "search_insight_reports/engines", engines: @engines, search: search, share_by: share_by, compared: compared, noun: "Yandex",
+    note: "Google's figures cover every search type, images and video included."
+
+  = render "search_insight_reports/visits", visits: @visits, search: search, visits_by: visits_by, noun: "Yandex",
+    note: "Mixpanel doesn't name Yandex as a search engine, so they're known by the site that referred them."
+
+  = render "search_insight_reports/weekday_clicks", search: search, noun: "Yandex", metrics: metrics
+
+  = render "search_insight_reports/top_queries", search: search, compared: compared, metrics: metrics
+
+  = render "search_insight_reports/query_kinds", query_groups: @query_groups, previous_query_groups: @previous_query_groups, compared: compared,
+    branded_by: branded_by, noun: "Yandex", source: "Yandex", unsettled: nil
+
+  = render "search_insight_reports/quick_wins", search: search, metrics: metrics
+
+  = render "search_insight_reports/ctr_position", search: search
+
+  = render "search_insight_reports/new_lost", search: search, compared: compared, source: "Yandex"
+
+  = render "search_insight_reports/positions", search: search, metrics: metrics

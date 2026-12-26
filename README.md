@@ -359,6 +359,19 @@ site totals can't be split by country, so the first is left out while a
 country is picked. Each page view shows the page's own Yandex figures, top
 queries and status.
 
+### Yandex insights
+
+**Reports → Yandex insights** reads Yandex's figures with the same cards as
+[Bing insights](#bing-insights), Yandex against Google and against the visits
+that arrived included. Mixpanel doesn't name Yandex as a search engine, so its
+visits are known by the referring site. **Searched for, ranked low** is
+Yandex's alone: the queries people search most there that the blog ranks past
+the first page for. Clicks and impressions are the site's daily totals; pages
+and queries go back only two weeks before the first sync, and the report says
+so when a period starts before they do.
+
+### Yandex syncs
+
 All four syncs run at 00:00, 08:00 and 16:00 UTC with the
 [scheduled sync](#scheduled-sync), and on demand with **Sync** on each
 page. A newly added site has no data until

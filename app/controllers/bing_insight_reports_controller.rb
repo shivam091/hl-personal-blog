@@ -11,7 +11,7 @@ class BingInsightReportsController < ApplicationController
     @filtering = Filtering.new(params)
     @card_granularities = CHARTS.index_with { |card| ChartGranularity.new(params, period: @period, param: :"#{card}_by") }
     @search = Bing::Insights.new(@period)
-    @engines = Bing::EngineComparison.new(@period, bing: @search, google: Google::SearchConsole::Summary.new(@period))
+    @engines = EngineComparison.new(@period, engine: @search, google: Google::SearchConsole::Summary.new(@period))
     @visits = Bing::Visits.new(@period)
     @ai = Bing::AiSearch.new(@period)
     @query_groups = Bing::QueryGroups.new(@period)

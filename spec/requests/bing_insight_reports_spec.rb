@@ -32,7 +32,7 @@ RSpec.describe "Bing insights report", type: :request do
       expect(page.css("#top-queries ~ div tbody tr td:first-child").map(&:text)).to eq(["git rebase", "css grid"])
       expect(page.css("#opportunities ~ div table tbody td:first-child").map(&:text)).to eq(["css grid"])
       expect(page.at_css("[aria-labelledby=engines]").text).to include("Bing brought 12 of the", "16 clicks")
-      expect(page.at_css("#engines-panel-bing").text).to include("css grid")
+      expect(page.at_css("#engines-panel-engine").text).to include("css grid")
       expect(page.text).to include("No AI Performance uploads yet")
     end
 

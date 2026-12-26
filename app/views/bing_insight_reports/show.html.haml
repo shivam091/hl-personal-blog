@@ -47,9 +47,11 @@
   = render "search_insight_reports/traffic_charts", search: search, compared: compared, clicks_by: clicks_by, impressions_by: impressions_by,
     noun: "Bing", unsettled: nil
 
-  = render "bing_insight_reports/engines", engines: @engines, search: search, share_by: share_by, compared: compared
+  = render "search_insight_reports/engines", engines: @engines, search: search, share_by: share_by, compared: compared, noun: "Bing",
+    note: "Google's figures cover every search type, as Bing's totals take in web, chat, news and images."
 
-  = render "bing_insight_reports/visits", visits: @visits, search: search, visits_by: visits_by
+  = render "search_insight_reports/visits", visits: @visits, search: search, visits_by: visits_by, noun: "Bing",
+    note: "Bing's page clicks come a week at a time, so a page's figures can lag its visits."
 
   = render "search_insight_reports/weekday_clicks", search: search, noun: "Bing", metrics: bing_metrics
 

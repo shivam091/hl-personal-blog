@@ -1,6 +1,6 @@
 - dates = (@period.from..@period.to).to_a
 %div{class: "mb-6"}
-  = render layout: "shared/card", locals: {id: "visits", title: "Bing clicks and visits from Bing", icon: "mouse-pointer",
+  = render layout: "shared/card", locals: {id: "visits", title: "#{noun} clicks and visits from #{noun}", icon: "mouse-pointer",
     actions: (chart_granularity_picker(visits_by, "Clicks and visits", "visits-by", param: visits_by.param) if visits.any?)} do
     - if !visits.any?
       %p{class: empty_note_class} No Mixpanel figures for #{@period} yet. Sync them from Mixpanel.
@@ -8,18 +8,18 @@
       - clicks = search.totals.clicks
       - arrived = visits.total
       %p{class: lead_note_class}
-        Bing counted #{pluralize(number_with_delimiter(clicks), "click")} and Mixpanel #{pluralize(number_with_delimiter(arrived), "visit")}
-        from Bing search#{" (#{number_to_percentage(arrived * 100.0 / clicks, precision: 0)} of the clicks)" if clicks.positive?}.
+        #{noun} counted #{pluralize(number_with_delimiter(clicks), "click")} and Mixpanel #{pluralize(number_with_delimiter(arrived), "visit")}
+        from #{noun} search#{" (#{number_to_percentage(arrived * 100.0 / clicks, precision: 0)} of the clicks)" if clicks.positive?}.
         They never match exactly, as a blocked tracker loses a visit, but a gap that keeps growing says one of them stopped counting.
       %div{class: "border-b border-slate-200 px-4 py-3"}
-        = line_chart(visits_by.dates(dates), [ChartsHelper::Series.new(name: "Bing clicks", values: visits_by.sums(dates, search.daily(:clicks))),
-          ChartsHelper::Series.new(name: "Visits from Bing", values: visits_by.sums(dates, visits.daily), dashed: true)],
-          y_title: "Clicks and visits", per: visits_by.per, label: "Bing clicks and Mixpanel visits from Bing search per #{visits_by.by}")
+        = line_chart(visits_by.dates(dates), [ChartsHelper::Series.new(name: "#{noun} clicks", values: visits_by.sums(dates, search.daily(:clicks))),
+          ChartsHelper::Series.new(name: "Visits from #{noun}", values: visits_by.sums(dates, visits.daily), dashed: true)],
+          y_title: "Clicks and visits", per: visits_by.per, label: "#{noun} clicks and Mixpanel visits from #{noun} search per #{visits_by.by}")
       - landed = visits.by_page
       - pages = search.pages
-      - paths = bing_visit_paths(pages, landed)
+      - paths = engine_visit_paths(pages, landed)
       - if paths.any?
-        = report_table([report_th("Page"), report_th("Bing clicks", :right), report_th("Visits from Bing", :right)]) do
+        = report_table([report_th("Page"), report_th("#{noun} clicks", :right), report_th("Visits from #{noun}", :right)]) do
           - paths.each do |path|
             %tr{class: table_row_class}
               %td{class: title_cell_class}
@@ -27,6 +27,5 @@
               %td{class: cell_class}= number_with_delimiter(pages[path]&.clicks.to_i)
               %td{class: cell_class}= number_with_delimiter(landed.fetch(path, 0))
       %p{class: footnote_class}
-        Visits are Mixpanel sessions it read as coming from Bing search, by the page each began on. Bing's page clicks come a week at
-        a time, so a page's figures can lag its visits.
+        Visits are Mixpanel sessions that came from #{noun} search, by the page each began on. #{note}
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "visits"), "Day by day as CSV")

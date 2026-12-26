@@ -29,4 +29,23 @@ RSpec.describe Yandex::Insights do
     expect(insights.previous_synced?).to be(false)
     expect(insights.new_queries).to be_empty
   end
+
+  it "lists the most searched queries the blog ranks past the first page for" do
+    day = Date.new(2026, 12, 13)
+    stat(report: "query", date: day, query: "css grid", impressions: 3, position: 14.0, demand: 900)
+    stat(report: "query", date: day, query: "flexbox", impressions: 9, position: 25.0, demand: 4000)
+    stat(report: "query", date: day, query: "git rebase", impressions: 9, position: 3.0, demand: 9000)
+    stat(report: "query", date: day, query: "svg icons", impressions: 9, position: 30.0)
+
+    expect(insights.unmet_demand.map { |row| row[:query] }).to eq(["flexbox", "css grid"])
+  end
+
+  it "names the day the pages and queries begin only when the period starts before it" do
+    expect(insights.details_start).to be_nil
+
+    stat(report: "query", date: Date.new(2026, 12, 13), query: "css grid", impressions: 1)
+
+    expect(described_class.new(period).details_start).to eq(Date.new(2026, 12, 13))
+    expect(described_class.new(Period.new({from: "2026-12-13", to: "2026-12-18"})).details_start).to be_nil
+  end
 end

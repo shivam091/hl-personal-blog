@@ -1,0 +1,113 @@
+# encoding: UTF-8
+
+# Another engine beside Google over the same days, page by page and query by
+# query, so where one ranks the blog better than the other shows. Google's
+# every search type, as the engine's totals don't say which they cover.
+class EngineComparison
+  # A position on fewer impressions than this is mostly noise.
+  MIN_IMPRESSIONS = 10
+  # An average position moves a place or two from week to week, so a smaller
+  # gap says nothing about either engine.
+  POSITION_GAP = 3
+
+  Row = Struct.new(:key, :engine_clicks, :google_clicks, :engine_impressions, :google_impressions, :engine_position, :google_position,
+    keyword_init: true) do
+    def clicks
+      engine_clicks + google_clicks
+    end
+
+    def engine_share
+      engine_clicks.fdiv(clicks) if clicks.positive?
+    end
+
+    # Positive where the other engine ranks it higher, so the sign says which
+    # is ahead. Only where both saw it often enough to judge.
+    def gap
+      return unless engine_impressions >= MIN_IMPRESSIONS && google_impressions >= MIN_IMPRESSIONS && engine_position && google_position
+
+      google_position - engine_position
+    end
+
+    def leader
+      return unless gap&.abs&.>=(POSITION_GAP)
+
+      gap.positive? ? :engine : :google
+    end
+  end
+
+  attr_reader :period
+
+  def initialize(period, engine:, google:)
+    @period = period
+    @engine = engine
+    @google = google
+  end
+
+  def any?
+    @engine.any? && @google.any?
+  end
+
+  # Both engines synced from before the period compared with, so one that
+  # wasn't yet doesn't hand the other every click.
+  def compared?
+    @engine.compared? && @google.compared?
+  end
+
+  def engine_clicks(within = period)
+    @engine.totals(within).clicks
+  end
+
+  def google_clicks(within = period)
+    @google.totals(within).clicks
+  end
+
+  def engine_share(within = period)
+    total = engine_clicks(within) + google_clicks(within)
+    engine_clicks(within).fdiv(total) if total.positive?
+  end
+
+  # As a percentage of each bucket's clicks, worked out from the bucket's
+  # own sums rather than averaged over its days. A day either engine wasn't
+  # synced for is left out of both, so a gap isn't read as one engine
+  # taking every click.
+  def share(granularity, within = period)
+    pairs = @engine.daily(:clicks, within).zip(@google.daily(:clicks, within)).map { |other, google| other && google ? [other, google] : [nil, nil] }
+    other, google = pairs.transpose.map { |values| granularity.sums_for(within, values) }
+    other.zip(google).map { |found, seen| (found.to_f / (found + seen) * 100).round(1) if found && seen && (found + seen).positive? }
+  end
+
+  # Most clicked first, since that's where a difference costs most readers.
+  def pages(limit: 10)
+    joined(@engine.pages.values, @google.pages.values, :page_path, limit)
+  end
+
+  # Joined on the words, whatever their case, as the two engines don't
+  # always report a query the same way.
+  def queries(limit: 10)
+    joined(@engine.queries, @google.queries, :query, limit) { |query| query.to_s.downcase.squish }
+  end
+
+  # The queries one engine ranks clearly higher than the other, most seen
+  # first, so the gap worth closing is the one at the top.
+  def leaders(engine, limit: 10)
+    queries(limit: nil)
+      .select { |row| row.leader == engine }
+      .sort_by { |row| [-(row.engine_impressions + row.google_impressions), row.key.to_s] }
+      .first(limit)
+  end
+
+  private
+
+  def joined(engine_rows, google_rows, key, limit)
+    normal = block_given? ? ->(value) { yield value } : :itself.to_proc
+    other = engine_rows.index_by { |row| normal.(row[key]) }
+    google = google_rows.index_by { |row| normal.(row[key]) }
+    rows = (other.keys | google.keys).compact.map do |name|
+      found, seen = other[name], google[name]
+      Row.new(key: (found || seen)[key], engine_clicks: found&.clicks || 0, google_clicks: seen&.clicks || 0,
+        engine_impressions: found&.impressions || 0, google_impressions: seen&.impressions || 0,
+        engine_position: found&.position, google_position: seen&.position)
+    end
+    rows.sort_by { |row| [-row.clicks, -(row.engine_impressions + row.google_impressions), row.key.to_s] }.first(limit || rows.size)
+  end
+end

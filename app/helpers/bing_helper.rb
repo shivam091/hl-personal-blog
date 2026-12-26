@@ -97,10 +97,4 @@ module BingHelper
       ChartsHelper::Measure.new(name: "Indexed pages", values: days.map(&:in_index), color: Bing::CrawlController::INDEXED_COLOR, dashed: true, **counted)
     ]
   end
-
-  # The pages either counted most, so a page with clicks but no visits, or
-  # the reverse, shows where the two part.
-  def bing_visit_paths(pages, landed)
-    (pages.keys | landed.keys).compact.sort_by { |path| [-[pages[path]&.clicks.to_i, landed.fetch(path, 0)].max, path] }.first(10)
-  end
 end

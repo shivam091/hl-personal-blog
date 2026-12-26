@@ -105,8 +105,8 @@ module Bing
         when "engines"
           csv << ["Page", "Bing clicks", "Google clicks", "Bing share of clicks", "Bing impressions", "Google impressions", "Bing position", "Google position"]
           engines.pages(limit: nil).each do |row|
-            csv << [row.key, row.bing_clicks, row.google_clicks, row.bing_share&.round(4), row.bing_impressions, row.google_impressions,
-              row.bing_position&.round(1), row.google_position&.round(1)]
+            csv << [row.key, row.engine_clicks, row.google_clicks, row.engine_share&.round(4), row.engine_impressions, row.google_impressions,
+              row.engine_position&.round(1), row.google_position&.round(1)]
           end
         when "visits"
           csv << ["Date", "Bing clicks", "Visits from Bing"]

@@ -125,6 +125,9 @@ shared:
         - label: Bing insights
           icon: telescope
           route: bing_insight_report
+        - label: Yandex insights
+          icon: satellite-dish
+          route: yandex_insight_report
         - label: Site explorer
           icon: folder-tree
           route: site_explorer_report

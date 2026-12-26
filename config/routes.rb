@@ -27,12 +27,13 @@ Rails.application.routes.draw do
     patch :review, on: :member
   end
 
-  # Reports join the blog's own figures with Google's and Bing's, so they sit
+  # Reports join the blog's own figures with the search engines', so they sit
   # apart from the pages of any one source.
   scope "reports" do
     resource :country_report, only: :show, path: "countries"
     resource :search_insight_report, only: :show, path: "search-insights"
     resource :bing_insight_report, only: :show, path: "bing-insights"
+    resource :yandex_insight_report, only: :show, path: "yandex-insights"
     resource :ranking_opportunity_report, only: :show, path: "ranking-opportunities"
     resource :mixpanel_insight_report, only: :show, path: "mixpanel"
     resource :content_report, only: :show, path: "content"

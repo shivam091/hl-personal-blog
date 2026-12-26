@@ -6,6 +6,20 @@ module Yandex
   class Insights
     include SearchSummary
 
+    # Past the first page, where being searched for often brings no readers.
+    OUT_OF_SIGHT = (10.5..)
+    EXPORTS = {
+      "queries" => "Queries",
+      "opportunities" => "Opportunities",
+      "demand" => "Searched for, ranked low",
+      "new" => "New queries",
+      "lost" => "Lost queries",
+      "pages" => "Low-CTR pages",
+      "ctr" => "CTR by position",
+      "engines" => "Yandex and Google, page by page",
+      "visits" => "Yandex clicks and visits from Yandex"
+    }.freeze
+
     attr_reader :period
 
     def initialize(period)
@@ -56,6 +70,43 @@ module Yandex
       return @previous_synced if defined?(@previous_synced)
 
       @previous_synced = reaches_back?(Stat.where(:report.in => %w[page query]))
+    end
+
+    # Yandex alone says how often a query is searched whether or not the blog
+    # was seen, so these are the topics readers want and can't find it for.
+    def unmet_demand(limit: 10)
+      wanted = queries.select { |row| row[:demand].to_i.positive? && row.position && OUT_OF_SIGHT.cover?(row.position) }
+      wanted.sort_by { |row| [-row[:demand], -row.impressions, row[:query].to_s] }.first(limit || wanted.size)
+    end
+
+    # The day the pages and queries begin, when that's after the period does,
+    # so fewer of them than clicks isn't read as figures gone missing.
+    def details_start
+      return @details_start if defined?(@details_start)
+
+      first = Stat.where(:report.in => %w[page query]).min(:date)&.to_date
+      @details_start = (first if first && first > period.from)
+    end
+
+    def to_csv(export, engines:, visits:)
+      CSV.generate do |csv|
+        next if write_csv(csv, export)
+
+        case export
+        when "demand"
+          csv << ["Query", "Searches on Yandex", "Clicks", "Impressions", "Position"]
+          unmet_demand(limit: nil).each { |row| csv << [row[:query], row[:demand], row.clicks, row.impressions, row.position.round(1)] }
+        when "engines"
+          csv << ["Page", "Yandex clicks", "Google clicks", "Yandex share of clicks", "Yandex impressions", "Google impressions", "Yandex position", "Google position"]
+          engines.pages(limit: nil).each do |row|
+            csv << [row.key, row.engine_clicks, row.google_clicks, row.engine_share&.round(4), row.engine_impressions, row.google_impressions,
+              row.engine_position&.round(1), row.google_position&.round(1)]
+          end
+        when "visits"
+          csv << ["Date", "Yandex clicks", "Visits from Yandex"]
+          (period.from..period.to).zip(daily(:clicks), visits.daily).each { |date, clicks, sessions| csv << [date.iso8601, clicks, sessions] if period.covers?(date) }
+        end
+      end
     end
 
     private
