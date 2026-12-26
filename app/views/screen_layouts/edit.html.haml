@@ -1,4 +1,4 @@
-- content_for :title, "#{@layout.label} columns"
+- content_for :title, "#{@layout.label} #{layout_item_name(@layout).pluralize}"
 
 = turbo_frame_tag "modal" do
   = render "dialog", layout: @layout

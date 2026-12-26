@@ -1,0 +1,33 @@
+- pages = ranked_counts(stats.by_page(:views)).first(10)
+- likes = stats.by_page(:likes)
+- engaged_pages = engaged.by_page if engaged.any?
+- engaged_before = engaged.previous&.by_page
+- trends = stats.daily_by(:views, :slug)
+- before = (stats.by_page(:views, stats.period.previous) if stats.period.compare?)
+- before_likes = (stats.by_page(:likes, stats.period.previous) if before)
+= render layout: "shared/card", locals: {id: "top-pages", title: "Top pages", icon: "file"} do
+  - if pages.empty?
+    %p{class: empty_note_class} No views in this period.
+  - else
+    = report_table([card_th("Page", edge: true),
+      card_th("Views"),
+      (card_th("Engaged", title: engaged_views_hint) if engaged_pages),
+      card_th("Likes"),
+      card_th("Trend", edge: true)].compact) do
+      - pages.each do |slug, count|
+        - liked = likes.fetch(slug, 0)
+        %tr{class: table_row_class}
+          %td{class: "w-full px-4 py-1.5"}
+            = blog_page_link(slug, page_view_path(slug))
+          %td{class: "px-2 py-1.5 tabular-nums whitespace-nowrap"}
+            = number_with_delimiter(count)
+            = row_change(count, before.fetch(slug, 0), DashboardHelper::HIGHER_IS_BETTER) if before
+          - if engaged_pages
+            %td{class: "px-2 py-1.5 tabular-nums whitespace-nowrap"}
+              = count_figure(engaged_pages.fetch(slug, 0), engaged_before&.fetch(slug, 0), compared: engaged_before)
+          %td{class: "px-2 py-1.5 tabular-nums whitespace-nowrap"}
+            = number_with_delimiter(liked)
+            = row_change(liked, before_likes.fetch(slug, 0), DashboardHelper::HIGHER_IS_BETTER) if before_likes
+          %td{class: "px-4 py-1.5"}
+            %div{class: "flex"}
+              = sparkline(trends[slug], label: "Views of #{slug} by day")

@@ -4,7 +4,7 @@
 # was built.
 class ScreenLayoutsController < ApplicationController
   CHOICES = [
-    :period, :compare, :exclude,
+    :period, :compare, :exclude, :granularity,
     :sort, :direction, :per_page, :tab, :density, :row_numbers, :sticky_header,
     {shown: [], hidden: []}
   ].freeze
@@ -24,14 +24,14 @@ class ScreenLayoutsController < ApplicationController
   def update
     @layout.save(params.permit(*CHOICES))
     redirect_back_or_to screen_layouts_path,
-                        notice: "Saved the layout of #{@layout.label.downcase_first}.",
+                        notice: "Saved the layout of #{layout_name}.",
                         status: :see_other
   end
 
   def destroy
     @layout.reset!
     redirect_back_or_to screen_layouts_path,
-                        notice: "Reset #{@layout.label.downcase_first} to its default layout.",
+                        notice: "Reset #{layout_name} to its default layout.",
                         status: :see_other
   end
 
@@ -39,5 +39,13 @@ class ScreenLayoutsController < ApplicationController
 
   def set_layout
     @layout = ScreenLayout.find(params[:screen])
+  end
+
+  def layout_name
+    if @layout.is_a?(DashboardLayout)
+      "the dashboard"
+    else
+      @layout.label.downcase_first
+    end
   end
 end
