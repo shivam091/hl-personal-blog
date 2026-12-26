@@ -1,0 +1,6 @@
+- before = stats.period.previous if stats.period.compare?
+= render layout: "shared/card", locals: {id: "messages-over-time", title: "Messages by #{granularity.by}", icon: "message-square",
+  actions: chart_granularity_picker(granularity, "Messages", "messages-by", param: granularity.param)} do
+  %div{class: "px-4 py-3"}
+    = compared_bars(granularity.dates((stats.period.from..stats.period.to).to_a), granularity.sums_for(stats.period, stats.daily(:messages)), previous_name: before.to_s,
+      label: "Contact messages by #{granularity.by}", y_title: "Messages", previous: (granularity.sums_for(before, stats.daily(:messages, before)) if before), per: granularity.per)

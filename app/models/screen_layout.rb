@@ -16,7 +16,7 @@ class ScreenLayout
     # Read on every request rather than at boot, so editing the file shows up
     # without a restart; it's tiny, so this costs nothing.
     def definitions
-      Rails.application.config_for(:list_layouts).stringify_keys
+      Rails.application.config_for(:list_layouts).stringify_keys.select { |_, definition| kind(definition) <= self }
     end
 
     def keys
@@ -26,13 +26,19 @@ class ScreenLayout
     def find(key)
       key = key.to_s
       definition = definitions.fetch(key) { raise Mongoid::Errors::DocumentNotFound.new(ScreenSetting, screen: key) }
-      ListLayout.new(key, definition, ScreenSetting.where(screen: key).first)
+      kind(definition).new(key, definition, ScreenSetting.where(screen: key).first)
     end
 
     # One query for every screen's setting, rather than one per screen.
     def all
       settings = ScreenSetting.where(:screen.in => keys).index_by(&:screen)
-      definitions.map { |key, definition| ListLayout.new(key, definition, settings[key]) }
+      definitions.map { |key, definition| kind(definition).new(key, definition, settings[key]) }
+    end
+
+    private
+
+    def kind(definition)
+      definition.key?(:cards) ? DashboardLayout : ListLayout
     end
   end
 

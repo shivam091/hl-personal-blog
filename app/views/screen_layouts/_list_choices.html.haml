@@ -1,0 +1,38 @@
+- sort_column, sort_direction = layout.default_sort
+- if layout.sortable? || layout.paged?
+  %div{class: "grid gap-4 sm:grid-cols-3"}
+    - if layout.sortable?
+      %div{class: "sm:col-span-2"}
+        = label_tag :sort, "Default sort", class: label_class
+        %div{class: "flex gap-2"}
+          = picker_select_tag :sort, options_for_select(layout_sort_options(layout), sort_column), class: select_class
+          = picker_select_tag :direction, options_for_select([["Descending", "desc"], ["Ascending", "asc"]], sort_direction),
+            class: select_class.sub("w-full", "w-36 shrink-0"), aria: {label: "Default sort direction"}
+    - if layout.paged?
+      %div
+        = label_tag :per_page, "Rows per page", class: label_class
+        = picker_select_tag :per_page, options_for_select(Pagination::DEFAULT_PER_PAGE_OPTIONS, layout.default_per_page), class: select_class
+
+%div{class: "grid gap-4 sm:grid-cols-2"}
+  - if layout.tabs
+    %div
+      = label_tag :tab, "Opens on", class: label_class
+      = picker_select_tag :tab, options_for_select(layout_tab_options(layout), layout.default_tab.to_s), class: select_class
+  %fieldset
+    %legend{class: label_class} Row density
+    %div{class: "flex h-9 items-center gap-4"}
+      - ListLayout::DENSITIES.each do |density|
+        %label{class: "inline-flex items-center gap-2 text-sm text-slate-700"}
+          = radio_button_tag :density, density, layout.density == density, class: "size-4 accent-slate-900"
+          = density.capitalize
+
+%fieldset
+  %legend{class: label_class} Table
+  %div{class: "flex flex-wrap gap-x-6 gap-y-2"}
+    -# Hidden zeros, since an unticked box posts nothing and would read
+    -# as left alone.
+    - [[:row_numbers, layout.row_numbers?, "Row numbers"], [:sticky_header, layout.sticky_header?, "Keep the header in view"]].each do |name, checked, text|
+      %label{class: "inline-flex items-center gap-2 text-sm text-slate-700"}
+        = hidden_field_tag name, "0", id: nil
+        = check_box_tag name, "1", checked, class: "size-4 rounded border-slate-300 accent-slate-900"
+        = text

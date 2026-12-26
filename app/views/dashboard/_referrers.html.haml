@@ -1,0 +1,13 @@
+-# Until the frontend dates them only all-time totals exist, so those stand in
+-# rather than leaving the card empty.
+- dated = stats.breakdowns_tracked_since.present?
+- referrers = dated ? stats.referrers : lifetime_totals(page_views, :referrers)
+- scope = dated ? "" : " · all time"
+= render layout: "shared/card", locals: {id: "referrers", title: "Referrers#{scope}", icon: "log-in"} do
+  %div{class: "px-4 py-3"}
+    -# Only once dated, since all-time totals have no earlier period.
+    - previous = (referrer_groups(stats.referrers(stats.period.previous)) if dated && stats.period.compare?)
+    = render "shared/breakdown", counts: referrer_groups(referrers), previous: previous,
+      heading: "Source", count_heading: "Views", empty: "No referrer data #{dated ? "in this period" : "yet"}."
+  - if dated && stats.country
+    %p{class: footnote_class} Every country.

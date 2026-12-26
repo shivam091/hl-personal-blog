@@ -1,0 +1,30 @@
+-# Not dated by the period, since Yandex says how pages stand only as of now.
+= render layout: "shared/card", locals: {id: "yandex-index", title: "Yandex index · now", icon: "search-check"} do
+  - if !standing.any?
+    = empty_sync_note("No pages checked with Yandex yet.", "Check them", yandex_url_statuses_path)
+  - else
+    %div{class: "space-y-3 px-4 py-3"}
+      - if standing.checked.positive?
+        = count_meter(standing.in_search, standing.checked, of: "sitemap pages in Yandex search", label: "Sitemap pages in Yandex search")
+      %dl{class: "grid grid-cols-2 gap-3"}
+        - {quality_index: "Site quality index", excluded_pages: "Excluded pages"}.each do |field, label|
+          - day = standing.latest(field)
+          %div
+            %dt{class: "text-xs font-medium text-slate-500"}= label
+            %dd{class: "text-lg font-semibold tabular-nums", title: (day && "On #{l(day.date)}")}= day ? number_with_delimiter(day[field]) : "—"
+      - if standing.exclusions.any?
+        %div
+          %h3{class: "mb-1 text-xs font-medium text-slate-500"} Why sitemap pages are excluded
+          = ranking_chart(standing.exclusions.first(5).map { |reason, count| [reason, count, "bg-slate-600", ChartsHelper::BAR_COLOR] },
+            total: standing.exclusions.sum(&:last), x_title: "Pages", y_title: "Reason", label: "Sitemap pages by why Yandex excluded them")
+      - if standing.problems.any?
+        %div
+          %h3{class: "mb-1 text-xs font-medium text-slate-500"} Problems Yandex finds, most serious first
+          %ul{class: "space-y-1 text-sm"}
+            - standing.problems.first(5).each do |problem|
+              %li{class: "flex items-start justify-between gap-3"}
+                %span= problem.label
+                %span{class: "shrink-0"}= yandex_severity_badge(problem)
+  %p{class: "#{card_footer_class} flex flex-wrap gap-x-4 text-xs"}
+    = more_link("URL status", yandex_url_statuses_path)
+    = more_link("Site health", yandex_site_health_path)
