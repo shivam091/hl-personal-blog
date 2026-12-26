@@ -1,0 +1,86 @@
+# encoding: UTF-8
+
+require "rails_helper"
+
+RSpec.describe Yandex::PerformanceSyncService do
+  let(:client) { instance_double(Yandex::ApiClient, setup_problem: nil) }
+
+  def figures(date, **values)
+    values.map { |field, value| {"date" => date, "field" => field.to_s, "value" => value} }
+  end
+
+  def analytics(indicator, value, statistics)
+    allow(client).to receive(:post).with("query-analytics/list", hash_including(text_indicator: indicator))
+      .and_return("count" => 1, "text_indicator_to_statistics" => [{"text_indicator" => {"type" => indicator, "value" => value}, "statistics" => statistics}])
+  end
+
+  def analytics_for(filter, indicator, value, statistics)
+    allow(client).to receive(:post).with("query-analytics/list", hash_including(text_indicator: indicator, **filter))
+      .and_return("count" => 1, "text_indicator_to_statistics" => [{"text_indicator" => {"type" => indicator, "value" => value}, "statistics" => statistics}])
+  end
+
+  def sync
+    described_class.call(client: client, today: Date.new(2026, 12, 26))
+  end
+
+  before do
+    allow(Blog).to receive(:url).and_return("https://blog.example.com")
+    allow(client).to receive(:get).with("search-queries/all/history", hash_including(:device_type_indicator)).and_return("indicators" => {})
+    allow(client).to receive(:get).with("search-queries/all/history", hash_excluding(:device_type_indicator).and(hash_including(date_from: "2026-11-28", date_to: "2026-12-26")))
+      .and_return("indicators" => {
+        "TOTAL_SHOWS" => [{"date" => "2026-12-20T00:00:00.000+03:00", "value" => 12.0}],
+        "TOTAL_CLICKS" => [{"date" => "2026-12-20T00:00:00.000+03:00", "value" => 2.0}],
+        "AVG_SHOW_POSITION" => [{"date" => "2026-12-20T00:00:00.000+03:00", "value" => 8.5}]
+      })
+    analytics("URL", "/posts/grid", figures("2026-12-20", IMPRESSIONS: 9, CLICKS: 2, POSITION: 6.5, DEMAND: 40))
+    analytics("QUERY", "css grid", figures("2026-12-20", IMPRESSIONS: 5, CLICKS: 0, POSITION: 9, DEMAND: 30) +
+      figures("2026-12-21", IMPRESSIONS: 0, CLICKS: 0, DEMAND: 30))
+    none = {"count" => 0, "text_indicator_to_statistics" => []}
+    allow(client).to receive(:post).with("query-analytics/list", hash_including(:region_ids)).and_return(none)
+    allow(client).to receive(:post).with("query-analytics/list", hash_including(:filters)).and_return(none)
+  end
+
+  it "stores totals, pages and queries by day, leaving out days nothing was shown" do
+    expect(sync.summary).to eq("3 created, 0 updated, 0 unchanged, 0 failed")
+
+    expect(Yandex::Stat.site_totals.sole).to have_attributes(date: Date.new(2026, 12, 20), clicks: 2, impressions: 12, position: 8.5, click_position: nil)
+    expect(Yandex::Stat.pages.sole).to have_attributes(page: "https://blog.example.com/posts/grid", page_path: "/posts/grid", position: 6.5)
+    expect(Yandex::Stat.queries.sole).to have_attributes(query: "css grid", impressions: 5, demand: 30)
+  end
+
+  it "updates figures Yandex revised and leaves the rest" do
+    sync
+    analytics("QUERY", "css grid", figures("2026-12-20", IMPRESSIONS: 6, CLICKS: 1, POSITION: 9, DEMAND: 30))
+
+    expect(sync.summary).to eq("0 created, 1 updated, 2 unchanged, 0 failed")
+  end
+
+  it "keeps the reports Yandex answered when one is refused" do
+    allow(client).to receive(:get).with("search-queries/all/history", anything).and_raise(Yandex::ApiClient::Error, "nope")
+
+    result = sync
+
+    expect(result.errors).to eq(["Yandex site stats: nope"])
+    expect(result.created).to eq(2)
+  end
+
+  it "stores each device's totals, each country's pages, and the queries of the pages shown most" do
+    allow(client).to receive(:get).with("search-queries/all/history", hash_including(device_type_indicator: "MOBILE"))
+      .and_return("indicators" => {"TOTAL_SHOWS" => [{"date" => "2026-12-20", "value" => 4.0}]})
+    analytics_for({region_ids: [994]}, "URL", "/posts/grid", figures("2026-12-20", IMPRESSIONS: 3, CLICKS: 1))
+    analytics_for({filters: {text_filters: [{text_indicator: "URL", operation: "TEXT_MATCH", value: "/posts/grid"}]}}, "QUERY", "css grid",
+      figures("2026-12-20", IMPRESSIONS: 2, CLICKS: 0))
+
+    sync
+
+    expect(Yandex::Stat.devices.sole).to have_attributes(device: "Mobile", impressions: 4)
+    expect(Yandex::Stat.countries.sole).to have_attributes(country: "IN", page_path: "/posts/grid", impressions: 3)
+    expect(Yandex::Stat.query_pages.sole).to have_attributes(query: "css grid", page_path: "/posts/grid", impressions: 2)
+  end
+
+  it "says what setup is missing" do
+    allow(client).to receive(:setup_problem).and_return("not connected")
+
+    expect(sync).to be_failed
+  end
+end

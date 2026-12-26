@@ -301,6 +301,62 @@ It adds what only Bing's figures, set beside the blog's others, can say:
 - **Since Bing last crawled** and **Changed since Bing's last visit,** from
   URL inspection, with a button that sends the changed pages to IndexNow.
 
+## Yandex Webmaster
+
+The **Yandex** menu reads
+[Yandex Webmaster](https://webmaster.yandex.com) through its API, with its
+copies on a database of their own (credentials `mongodb.yandex`). The site is the one in the Yandex account
+whose host matches `blog.url`, and it must be verified there.
+
+One-time setup, for each environment:
+
+1. Register an app at [oauth.yandex.com](https://oauth.yandex.com) for web
+   services, with the redirect URI
+   `https://oauth.yandex.com/verification_code` and the permissions
+   `webmaster:hostinfo` and `webmaster:verify`. One app serves every
+   environment.
+2. Put its ID and secret in credentials `yandex.client_id` and
+   `yandex.client_secret`.
+3. Run `bin/rails yandex:connect` (with `RAILS_ENV=production` for the live
+   one) and open the address it prints, signed in to the account the site is
+   verified in.
+4. Within 10 minutes, run `bin/rails 'yandex:connect[code]'` with the code
+   shown.
+
+Yandex may also ask to verify the account with Gosuslugi. That's about the
+app's standing with other people and isn't needed to read your own figures.
+
+The token is kept in the database, encrypted with that environment's
+`secret_key_base`, and the syncs renew it every three months.
+`bin/copy-db-to-dev` empties the local database, so development has to be
+connected again after it.
+
+- **Yandex → Search performance** (`yandex:sync`) reads like Bing's: the
+  site's daily totals (Days), the same by device, and pages and queries with
+  their position and demand. Yandex gives pages and queries for the last two
+  weeks only. It takes a country or a page as a filter without naming it in
+  its answer, so **Countries** covers those listed in
+  [`PerformanceSyncService`](app/services/yandex/performance_sync_service.rb),
+  and **Query pages** the 25 pages shown most.
+- **Yandex → URL status** (`yandex:sync_url_statuses`): Yandex can't be asked about one URL, so each sitemap page is looked up in its
+  lists of pages in search, pages that came or went, and pages crawled. A
+  page is in search, excluded (with Yandex's reason), crawled but not in
+  search, or not found.
+- **Yandex → Site health** (`yandex:sync_site_health`) shows pages in search,
+  crawling by HTTP answer, the site quality index, the problems Yandex finds
+  and examples of links from other sites. Excluded pages have no history at
+  Yandex, so theirs builds up a day per sync.
+- **Yandex → Sitemaps** (`yandex:sync_sitemaps`) lists each sitemap as
+  Yandex last read it, and says when the blog's has changed since. **Submit
+  sitemap** (or `bin/rails yandex:submit_sitemap`) adds it, or asks for a
+  priority re-crawl if Yandex already has it. Yandex allows ten of those a
+  month and reads sitemaps again by itself, so it's on demand only.
+
+All four syncs run at 00:00, 08:00 and 16:00 UTC with the
+[scheduled sync](#scheduled-sync), and on demand with **Sync** on each
+page. A newly added site has no data until
+Yandex has gathered it, and the syncs fail saying so until then.
+
 ## Feed entries
 
 `/feed-entries` lists everything the blog's Atom feed publishes
@@ -463,6 +519,10 @@ which runs these rake tasks, each even if one before it failed:
 | `bing:sync_crawl_issues` | Today's copy of Bing's crawl issues, blocked URLs and crawl settings (credentials `bing.api_key`) |
 | `bing:sync_query_details` | Daily traffic and query-page figures of the top 10 Bing queries and pages (credentials `bing.api_key`) |
 | `bing:sync_keywords` | Weekly Bing search volume of the top 10 Bing queries (credentials `bing.api_key`) |
+| `yandex:sync` | Yandex daily totals, last 28 days, and pages, queries and countries, last two weeks (credentials `yandex`) |
+| `yandex:sync_url_statuses` | Whether each sitemap page is in Yandex search (credentials `yandex`) |
+| `yandex:sync_site_health` | Pages in Yandex search, its crawling, problems and links (credentials `yandex`) |
+| `yandex:sync_sitemaps` | Sitemaps as Yandex last read them (credentials `yandex`) |
 | `google:recaptcha:sync` | reCAPTCHA scores, every day Google still holds |
 | `google:safe_browsing:sync` | Every outbound link readers have clicked, against Google Safe Browsing (credentials `google.api_key`) |
 
@@ -680,6 +740,12 @@ mongodb:
   bing:
     uri: mongodb+srv://user:password@cluster.mongodb.net
     database: bing
+  # Yandex's copies and its OAuth token. Same optional keys as blog; the
+  # database defaults to yandex (personal-blog-yandex-dev in development).
+  # bin/copy-db-to-dev, bin/dump-db and bin/restore-db follow it.
+  yandex:
+    uri: mongodb+srv://user:password@cluster.mongodb.net
+    database: yandex
 
 admin:
   username: ...
@@ -708,6 +774,11 @@ blog:
 bing:
   api_key: ...
   # site_url: https://harshal-ladhe.in/   # optional, as Webmaster Tools names the site
+
+# Yandex's OAuth app; see Yandex Webmaster above for registering it.
+yandex:
+  client_id: ...
+  client_secret: ...
 
 # Mixpanel's raw export and app APIs, through a service account
 # (Organization settings → Service accounts) with access to the project.

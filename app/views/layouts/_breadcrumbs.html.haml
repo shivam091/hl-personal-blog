@@ -2,7 +2,7 @@
 -# Menus are plain text since they aren't pages.
 - crumbs = breadcrumb_trail
 - if crumbs.any?
-  %nav{aria: {label: "Breadcrumb"}, class: "mb-4 hidden min-[60rem]:block"}
+  %nav{aria: {label: "Breadcrumb"}, class: "mb-4 hidden min-[75rem]:block"}
     %ol{class: "flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-slate-500"}
       %li
         = link_to "Dashboard", root_path, class: "hover:text-slate-900 hover:underline"

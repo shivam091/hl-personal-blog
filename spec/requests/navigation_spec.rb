@@ -104,7 +104,7 @@ RSpec.describe "Navigation", type: :request do
     end
 
     it "says where you are and opens only the current page's section" do
-      expect(page.at_css("nav[aria-label=Main] p[class~='min-[60rem]:hidden']").text.squish).to eq("Reports › Content")
+      expect(page.at_css("nav[aria-label=Main] p[class~='min-[75rem]:hidden']").text.squish).to eq("Reports › Content")
       open = page.css("#mobile-nav details[open] summary").map { |summary| summary.text.squish }
       expect(open).to eq(["Reports"])
       expect(page.css("#mobile-nav details").map { |details| details["name"] }.uniq).to eq(["mobile-nav-section"])
@@ -113,13 +113,13 @@ RSpec.describe "Navigation", type: :request do
 
     it "doesn't mark a page current on another whose path merely starts with its own" do
       get content_decay_report_path
-      expect(page.css("#mobile-nav a[aria-current=page], .hidden[class~='min-[60rem]:flex'] a[aria-current=page]").map { |link| link.text.squish }.uniq)
+      expect(page.css("#mobile-nav a[aria-current=page], .hidden[class~='min-[75rem]:flex'] a[aria-current=page]").map { |link| link.text.squish }.uniq)
         .to eq(["Content decay"])
     end
 
     it "names every menu a submenu's page is under" do
       get google_search_console_sitemaps_path
-      expect(page.at_css("nav[aria-label=Main] p[class~='min-[60rem]:hidden']").text.squish).to eq("Google › Search Console › Sitemaps")
+      expect(page.at_css("nav[aria-label=Main] p[class~='min-[75rem]:hidden']").text.squish).to eq("Google › Search Console › Sitemaps")
     end
 
     it "lists a submenu's pages under its heading and offers sign out" do

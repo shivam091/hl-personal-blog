@@ -17,12 +17,12 @@
           -# Every Mixpanel tab is under the menu's one link, so the tab is named after it.
           - tab = mixpanel_current_tab if controller_path.start_with?("mixpanel/")
           - sections, page_label = [*sections, page_label], tab if tab
-          %p{class: "-ml-3 min-w-0 flex-1 truncate text-sm min-[60rem]:hidden"}
+          %p{class: "-ml-3 min-w-0 flex-1 truncate text-sm min-[75rem]:hidden"}
             - sections.each do |section|
               %span{class: "text-slate-400"} #{section} ›
             %span{class: "font-medium text-slate-900"}= page_label
 
-        %div{class: "hidden min-[60rem]:flex min-[60rem]:items-center min-[60rem]:gap-x-5"}
+        %div{class: "hidden min-[75rem]:flex min-[75rem]:items-center min-[75rem]:gap-x-5"}
           - entries.each do |entry|
             - if entry.is_a?(NavigationHelper::NavMenu)
               - menu_id = "nav-#{entry.label.parameterize}"
@@ -62,14 +62,14 @@
                 = icon(entry.icon, class: "text-slate-400") if entry.icon
                 = entry.label
 
-        = button_to session_path, method: :delete, form_class: "ml-auto hidden min-[60rem]:block",
+        = button_to session_path, method: :delete, form_class: "ml-auto hidden min-[75rem]:block",
           class: "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900" do
           = icon("log-out")
           Sign out
 
         %button{type: "button",
           class: ["group ml-auto inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 shadow-sm",
-            "hover:bg-slate-100 aria-expanded:border-slate-900 aria-expanded:bg-slate-900 aria-expanded:text-white min-[60rem]:hidden", focus_ring],
+            "hover:bg-slate-100 aria-expanded:border-slate-900 aria-expanded:bg-slate-900 aria-expanded:text-white min-[75rem]:hidden", focus_ring],
           aria: {expanded: "false", controls: "mobile-nav", label: "Menu"},
           data: {action: "mobile-nav#toggle", mobile_nav_target: "button"}}
           = icon("menu", size: 20, class: "group-aria-expanded:hidden")
@@ -77,7 +77,7 @@
 
     - if authenticated?
       %div{id: "mobile-nav", hidden: true, data: {mobile_nav_target: "panel"},
-        class: "max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-white shadow-lg min-[60rem]:hidden"}
+        class: "max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-slate-200 bg-white shadow-lg min-[75rem]:hidden"}
         %ul{class: "space-y-1 px-4 py-3 sm:px-6"}
           - entries.each do |entry|
             - if entry.is_a?(NavigationHelper::NavMenu)

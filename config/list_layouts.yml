@@ -242,6 +242,37 @@ shared:
       last_crawled_at: {label: Last crawled}
       url_count: {label: URLs, align: right}
       file_size: {label: Size, align: right}
+  yandex_performance:
+    label: Yandex search performance
+    period: true
+    route: yandex_performance
+    columns_from: Yandex::PerformanceController
+  yandex_url_statuses:
+    label: Yandex URL status
+    route: yandex_url_statuses
+    sort: event_at
+    tabs: Yandex::UrlStatusesController::STATE_TABS
+    columns:
+      url: {label: URL, sort: asc, required: true}
+      state: {label: State, sort: asc}
+      excluded_reason: {label: Reason, sort: asc}
+      title: {label: Title, sort: asc}
+      last_crawled_at: {label: Last crawled, sort: desc}
+      event_at: {label: Came or went, sort: desc}
+      fetched_at: {label: Checked, sort: desc}
+  yandex_sitemaps:
+    label: Yandex sitemaps
+    route: yandex_sitemaps
+    paged: false
+    tabs: Yandex::SitemapsController::STATUS_TABS
+    columns:
+      url: {label: URL, required: true}
+      sources: {label: Known from}
+      added_at: {label: Added}
+      last_crawled_at: {label: Last read}
+      url_count: {label: URLs, align: right}
+      error_count: {label: Errors, align: right}
+      recrawl_requested_at: {label: Re-crawl asked for}
   recaptcha_scores:
     label: reCAPTCHA scores
     period: true

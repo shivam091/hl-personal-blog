@@ -94,6 +94,22 @@ shared:
           icon: network
           route: bing_sitemaps
 
+    - label: Yandex
+      icon: orbit
+      items:
+        - label: Search performance
+          icon: chart-area
+          route: yandex_performance
+        - label: URL status
+          icon: file-check
+          route: yandex_url_statuses
+        - label: Site health
+          icon: heart-pulse
+          route: yandex_site_health
+        - label: Sitemaps
+          icon: waypoints
+          route: yandex_sitemaps
+
     - label: Reports
       icon: bar-chart
       items:

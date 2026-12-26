@@ -12,7 +12,7 @@ export default class extends Controller {
       Widening past the narrow layout swaps in the full bar, which a
       panel left open would sit on top of.
     */
-    this.wide = window.matchMedia("(min-width: 60rem)");
+    this.wide = window.matchMedia("(min-width: 75rem)");
     this.closeWhenWide = (event) => { if (event.matches) this.close(); };
     this.wide.addEventListener("change", this.closeWhenWide);
   }

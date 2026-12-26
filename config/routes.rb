@@ -166,6 +166,22 @@ Rails.application.routes.draw do
     end
   end
 
+  namespace :yandex do
+    get "performance", to: "performance#index", defaults: {breakdown: "pages"}, as: :performance
+    get "performance/:breakdown", to: "performance#index", as: :performance_breakdown
+    post "performance/:breakdown/sync", to: "performance#sync", as: :performance_sync
+    resources :url_statuses, only: :index, path: "url-status" do
+      post :sync, on: :collection
+    end
+    resource :site_health, only: :show, path: "site-health", controller: "site_health" do
+      post :sync
+    end
+    resources :sitemaps, only: :index do
+      post :sync, on: :collection
+      post :submit, on: :collection
+    end
+  end
+
   # Reports on the app's own running, apart from the lists they read, so a
   # report's path can't be taken for a record's id.
   scope "monitoring" do

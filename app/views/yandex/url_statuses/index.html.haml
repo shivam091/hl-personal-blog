@@ -1,0 +1,57 @@
+- content_for :title, "Yandex URL status"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} URL status
+    %p{class: subtitle_class}
+      Whether each page in the blog's sitemap is in Yandex search, and why not when it was excluded.
+      Read off Yandex's lists of pages in search, pages that came or went, and pages it crawled.
+    = last_sync_status("yandex_url_statuses")
+  %div{class: toolbar_class}
+    = columns_button(@layout)
+    = link_to list_url(@filtering, @sorting, format: :csv), class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+    = button_to sync_yandex_url_statuses_path, form_class: "inline-flex", class: primary_button_class,
+      title: "Checks every page in the sitemap at once" do
+      = icon("refresh", size: 14)
+      Sync
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = empty_list_state(@filtering, match: "No pages match.", none: "No pages checked yet. Sync to see how each stands with Yandex.")
+- else
+  - columns = @layout.visible_keys
+  = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: [@filtering, @pagination])) do
+    - @url_statuses.each.with_index(@pagination.first_item) do |status, number|
+      %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - case column
+          - when "url"
+            %td{class: "px-3 py-2 whitespace-nowrap"}
+              %span{class: "flex items-center gap-1.5"}
+                = blog_page_link(status.url, nil)
+                = yandex_index_link(status.url)
+          - when "state"
+            %td{class: "px-3 py-2 whitespace-nowrap"}= yandex_url_status_badge(status)
+          - when "excluded_reason"
+            %td{class: "px-3 py-2"}
+              = status.reason || "—"
+              - if status.target_url.present?
+                %span{class: "mt-1 block max-w-xs truncate text-xs text-slate-500", title: status.target_url} Leads to #{status.target_url}
+          - when "title"
+            %td{class: "px-3 py-2 text-slate-500"}
+              %span{class: "block max-w-xs truncate", title: status.title}= status.title || "—"
+          - when "last_crawled_at"
+            %td{class: muted_cell_class}= time_or_dash(status.last_crawled_at)
+          - when "event_at"
+            %td{class: muted_cell_class}= time_or_dash(status.event_at)
+          - when "fetched_at"
+            %td{class: muted_cell_class}= time_or_dash(status.fetched_at)
+
+  = pagination_nav @pagination, keep: [@filtering, @sorting]
+
+= turbo_frame_tag "modal"
