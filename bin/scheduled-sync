@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Grouped by when each source has something new, going by what past sync
+# requests brought in, so a run isn't spent on figures that can't have changed.
+set -euo pipefail
+
+# Mixpanel takes events days late, so a week catches those the shorter syncs
+# through the day miss. Search Console takes no window: it says which days
+# are final, and a week would redo settled ones.
+DAYS="${DAYS:-7}"
+
+cd "$(dirname "$0")/.."
+
+# Google revises these through the day.
+search_console=(
+  "google:search_console:sync"
+)
+
+# New once a day, overnight in India. Sitemaps are synced on their own too:
+# the copy made just after a submission catches Google before it has read the
+# sitemap, so it would stay pending.
+morning=(
+  "google:search_console:sync_sitemaps"
+  "bing:sync"
+  "bing:sync_sitemaps"
+  "bing:sync_crawl"
+  "bing:sync_crawl_issues"
+  "bing:sync_query_details"
+  "yandex:sync"
+  "yandex:sync_url_statuses"
+  "yandex:sync_site_health"
+  "yandex:sync_sitemaps"
+  "yandex:sync_history"
+  "seznam:sync_indexing"
+  "mixpanel:sync[$DAYS]"
+)
+
+# New during India's day. reCAPTCHA takes no window; Google returns
+# everything it still holds.
+evening=(
+  "yandex:sync_recrawls"
+  "google:recaptcha:sync"
+)
+
+# Rarely anything new: Bing counts keywords by the week, and a link readers
+# click is seldom listed as unsafe.
+weekly=(
+  "bing:sync_keywords"
+  "google:safe_browsing:sync"
+)
+
+group="${1:-all}"
+case "$group" in
+  search-console) tasks=("${search_console[@]}") ;;
+  morning) tasks=("${morning[@]}") ;;
+  evening) tasks=("${evening[@]}") ;;
+  weekly) tasks=("${weekly[@]}") ;;
+  all) tasks=("${search_console[@]}" "${morning[@]}" "${evening[@]}" "${weekly[@]}") ;;
+  *)
+    echo "Unknown group '$group': use search-console, morning, evening, weekly or all." >&2
+    exit 1
+    ;;
+esac
+
+exec bin/run-tasks "Scheduled sync ($group)" "${tasks[@]}"
