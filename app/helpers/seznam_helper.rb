@@ -23,6 +23,17 @@ module SeznamHelper
     tag.span(request.state_label, class: "#{BingHelper::BADGE_CLASS} #{REINDEX_BADGES.fetch(request.state)}")
   end
 
+  def seznam_states_chart(states)
+    names = Seznam::UrlStatus::STATES
+    ranking_chart(kind_rows(states.map do |state, count|
+      [names.fetch(state), count]
+    end),
+      total: states.values.sum, x_title: "Pages", y_title: "State", label: "Sitemap pages by how they stand with Seznam",
+      links: states.keys.to_h do |state|
+        [names.fetch(state), seznam_url_statuses_path(state: state)]
+      end)
+  end
+
   # A sync can bring some figures without the others, so the last day alone
   # could leave a tile empty.
   def seznam_index_tiles(days)

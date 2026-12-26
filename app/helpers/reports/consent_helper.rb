@@ -13,6 +13,8 @@ module Reports
     BANNER_ANSWER_PARTS = [
       ["Accepted", ChartsHelper::SHARE_COLORS[0]], ["Declined", ChartsHelper::SHARE_COLORS[1]], ["No answer", ChartsHelper::SHARE_OTHER_COLOR]
     ].freeze
+    # Shares read as percentages; banners per view is a plain rate, so it keeps its decimals.
+    PERCENT_FLAG_FIELDS = %i[mixpanel_ratio no_answer_share].freeze
 
     # The change leads, as it's what a comparison is opened for; what the figure
     # is a share of follows as context.
@@ -50,6 +52,16 @@ module Reports
 
     def banner_counts_by_country(rows, field)
       rows&.to_h { |row| [row.country, row.public_send(field)] }
+    end
+
+    def percent_flag_measure?(measure)
+      PERCENT_FLAG_FIELDS.include?(measure.field)
+    end
+
+    def flag_measure_values(values, percent)
+      values.map do |value|
+        (percent ? (value * 100).round(1) : value.round(2)) unless value.nil?
+      end
     end
 
     # Only days Mixpanel has figures for, so a day it hasn't synced doesn't read

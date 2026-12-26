@@ -1,0 +1,11 @@
+= render layout: "shared/card", locals: {id: "search", title: "Google search", icon: "search",
+  actions: (chart_granularity_picker(granularity, "Search clicks", "search-by", param: granularity.param) if search.any?)} do
+  - if !search.any?
+    = empty_sync_note("No Search Console figures yet.", "Sync them", google_search_console_performance_path)
+  - else
+    = search_metric_tiles(search, google_search_metrics)
+    = render "dashboard/ai_impressions", ai: ai, country: country
+    %div{class: "px-4 py-3"}
+      %p{class: "mb-1 text-xs font-medium text-slate-500"} Clicks per #{granularity.by}
+      = search_clicks_chart(search, granularity, noun: "Search", events: granularity.events(published), event_name: "Published", unsettled: search_unsettled_from)
+  = card_more_footer("Google insights", reports_google_insights_path(**@period.query_for, **@filtering.query))
