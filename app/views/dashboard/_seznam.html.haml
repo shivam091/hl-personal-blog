@@ -1,0 +1,26 @@
+-# Seznam gives no clicks, so Mixpanel's visits are the nearest there is, and
+-# they aren't split by country here.
+- period = search.period
+- shown = search.any? && !country
+= render layout: "shared/card", locals: {id: "seznam", title: "Seznam visits", icon: "search",
+  actions: (chart_granularity_picker(granularity, "Visits from Seznam", "seznam-by", param: granularity.param) if shown)} do
+  - if country
+    %p{class: "flex items-start gap-2 px-4 py-3 text-sm text-slate-500"}
+      = icon("info", size: 14, class: "mt-0.5 shrink-0 text-slate-400")
+      Visits from Seznam are counted for every country together, so they're left out while one is picked or excluded.
+  - elsif !search.any?
+    %p{class: empty_note_class} Mixpanel hasn't synced any days in #{period}.
+  - else
+    - compared = period.compare? && search.any?(period.previous)
+    %dl{class: "grid grid-cols-2 gap-3 px-4 pt-3"}
+      - [["From search", "search", search, "Mixpanel sessions that came from Seznam's search results."],
+        ["From its assistant", "sparkles", assistant, "Mixpanel sessions that came from Seznam Asistent, its AI assistant."]].each do |label, tile_icon, visits, hint|
+        = render "dashboard/tile", label: label, tile_icon: tile_icon, hint: hint, value: short_count(visits.total), spark: visits.daily.map(&:to_i),
+          change: metric_change(visits.total, (visits.total(period.previous) if compared), DashboardHelper::HIGHER_IS_BETTER), compared_with: period.previous
+    %div{class: "px-4 py-3"}
+      %p{class: "mb-1 text-xs font-medium text-slate-500"} Visits per #{granularity.by}
+      - dates = (period.from..period.to).to_a
+      = line_chart(granularity.dates(dates), [ChartsHelper::Series.new(name: "Seznam search", values: granularity.sums(dates, search.daily)),
+        ChartsHelper::Series.new(name: "Seznam Asistent", values: granularity.sums(dates, assistant.daily), dashed: true)],
+        y_title: "Visits", label: "Visits from Seznam search and Seznam Asistent per #{granularity.by}", per: granularity.per)
+  = card_more_footer("Visits by page", seznam_indexing_path(anchor: "seznam-visits"))

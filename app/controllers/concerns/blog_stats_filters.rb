@@ -7,8 +7,8 @@ module BlogStatsFilters
 
   private
 
-  def load_blog_stats
-    @period = Period.new(params, countries: true)
+  def load_blog_stats(period: Period.new(params, countries: true))
+    @period = period
     stats = BlogStats.new(@period)
     @filtering = Filtering.new(params, fields: [country_field(stats)])
     @stats = stats.for_country(@filtering.country)

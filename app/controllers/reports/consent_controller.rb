@@ -36,6 +36,8 @@ module Reports
         @published = FeedEntry.published_names(@period)
       end
       @health = @consent.banner_health
+      # Every day of the period and every country, as the morning check judges single days for the whole site.
+      @flag_measures = ConsentDays.new(@period.from..@period.to).measures(@period)
     end
 
     # The banner is split by country, so its answers can be set against another country's; views aren't, so

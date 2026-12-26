@@ -11,6 +11,14 @@ module SharedChartsHelper
     search_figure_chart(search, granularity, :impressions, noun: noun, previous_name: previous_name, style: :line, **options)
   end
 
+  def search_chart(search, granularity, figure, **options)
+    if figure.field == :impressions
+      search_impressions_chart(search, granularity, **options)
+    else
+      search_clicks_chart(search, granularity, **options)
+    end
+  end
+
   def chart_figure_picker(figure, label)
     chart_param_picker(
       figure.param,

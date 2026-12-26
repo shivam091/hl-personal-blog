@@ -1,0 +1,22 @@
+-# Not dated by the period, since Seznam says how pages stand only as of now.
+= render layout: "shared/card", locals: {id: "seznam-index", title: "Seznam index · now", icon: "search-check"} do
+  - if !standing.any?
+    = empty_sync_note("No pages checked with Seznam yet.", "Check them", seznam_url_statuses_path)
+  - else
+    %div{class: "space-y-3 px-4 py-3"}
+      - if standing.checked.positive?
+        = count_meter(standing.indexed, standing.checked, of: "sitemap pages in Seznam's index", label: "Sitemap pages in Seznam's index")
+      %dl{class: "grid grid-cols-2 gap-3"}
+        - Seznam::IndexDay::LABELS.each do |field, label|
+          - day = standing.latest(field)
+          %div{title: (day && "On #{l(day.date)}")}
+            %dt{class: "text-xs font-medium text-slate-500"}= label
+            %dd{class: "text-lg font-semibold tabular-nums"}= day ? short_count(day[field]) : "—"
+      - if standing.checked.positive?
+        %div
+          %h3{class: "mb-1 text-xs font-medium text-slate-500"} How sitemap pages stand
+          = seznam_states_chart(standing.states)
+  %p{class: "#{card_footer_class} flex flex-wrap gap-x-4 text-xs"}
+    = more_link("URL status", seznam_url_statuses_path)
+    = more_link("Crawl and indexing", seznam_indexing_path)
+    = more_link("Reindex requests", seznam_reindex_requests_path)

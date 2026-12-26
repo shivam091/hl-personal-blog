@@ -386,7 +386,12 @@ connected again after it.
   demand only, there or with `bin/rails yandex:submit_recrawls`. A chart
   shows how many were asked for each day, by what came of them.
 
-Each page view shows the page's own Yandex figures, top queries and status.
+The dashboard has two cards from these copies: **Yandex search**, with the
+period's figures and clicks, and **Yandex index**, with the sitemap pages in
+search, why the rest are excluded, and the problems found, as of now. Yandex's
+site totals can't be split by country, so the first is left out while a
+country is picked. Each page view shows the page's own Yandex figures, top
+queries and status.
 
 ### Yandex insights
 
@@ -432,6 +437,11 @@ Webmaster stops the old one working.
   as done once URL status sees a later crawl. IndexNow already tells Seznam of
   every change, so sending is on demand only, there or with
   `bin/rails seznam:submit_reindex`.
+
+The dashboard has two cards from these: **Seznam visits**, with the period's
+visits from its search and its assistant, and **Seznam index**, with how the
+sitemap pages stand as of now. The visits are left out while a country is
+picked.
 
 Both sync on demand with **Sync** on each page. A newly added site has no
 data until Seznam has gathered it, and both fail saying so until then.
@@ -543,8 +553,8 @@ Sessions (each opening onto its pages, and each page onto its events),
 Visitors and Events. **Monitoring → Mixpanel** has Quota (API calls against
 Mixpanel's hourly limits) and Usage (the
 month's events and replays against the plan's allowance, counted from each
-day's whole export, since Mixpanel has no API for its billing). Page view scorecards and the
-country, consent and content reports read the same events.
+day's whole export, since Mixpanel has no API for its billing). The dashboard, page view scorecards, country, consent and
+content reports read the same events.
 
 ```bash
 bin/rails 'mixpanel:sync[7]'          # the last 7 days (default 3, at most 45)
@@ -561,11 +571,12 @@ The blog counts a view as engaged when it stayed open for five seconds while a
 mouse, touch or keyboard was used. Bots that pass for readers rarely get that
 far, so views rising without these are most likely bots.
 
-They're counted per page and day since 7 December 2026, and shown on **Page
-views** and each page's own view, the content report and the data quality
-report. Days before that show a dash rather than zero, and a change is shown
-only when both periods were counted throughout. The blog counts them without a
-country, so the reports leave them out while a country is picked.
+They're counted per page and day since 7 December 2026, and shown on the
+dashboard (its tile, **Audience** and **Top pages**), **Page views** and each
+page's own view, the content report and the data quality report. Days before
+that show a dash rather than zero, and a change is shown only when both periods
+were counted throughout. The blog counts them without a country, so the
+dashboard and reports leave them out while a country is picked.
 
 ## Domain move
 

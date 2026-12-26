@@ -1,0 +1,23 @@
+-# A country Yandex isn't asked about has figures nobody knows, which zeros
+-# would read as none.
+- shown = yandex.any? && yandex.splits?(country)
+= render layout: "shared/card", locals: {id: "yandex", title: "Yandex search", icon: "search",
+  actions: (chart_pickers(chart_figure_picker(figure, "Yandex"),
+    chart_granularity_picker(granularity, "Yandex #{figure.key}", "yandex-by", param: granularity.param)) if shown)} do
+  - if !yandex.any?
+    = empty_sync_note("No Yandex figures yet.", "Sync them", yandex_performance_path)
+  - elsif !shown
+    %p{class: "flex items-start gap-2 px-4 py-3 text-sm text-slate-500"}
+      = icon("info", size: 14, class: "mt-0.5 shrink-0 text-slate-400")
+      Yandex has to be asked for each country by name, and #{country_label(country)} isn't one of the #{Yandex::PerformanceSyncService::COUNTRIES.size} it's asked about.
+  - else
+    = search_metric_tiles(yandex, yandex_search_metrics)
+    %div{class: "px-4 py-3"}
+      %p{class: "mb-1 text-xs font-medium text-slate-500"} #{figure.label} per #{granularity.by}
+      = search_chart(yandex, granularity, figure, noun: "Yandex")
+    - if country
+      %p{class: footnote_class}
+        Added up from Yandex's figures for each page, so they can be lower than its totals.
+        - if country.is_a?(CountryCodes::Except)
+          Only the #{Yandex::PerformanceSyncService::COUNTRIES.size} countries Yandex is asked about are counted.
+  = card_more_footer("Yandex insights", reports_yandex_insights_path(**yandex.period.query_for))
