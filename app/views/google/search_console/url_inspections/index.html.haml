@@ -48,8 +48,7 @@
     = render layout: "shared/card", locals: {id: "new-entries", title: "New entries not indexed yet", icon: "clock"} do
       %p{class: lead_note_class}
         Published in the last #{Google::SearchConsole::NewEntries::DAYS} days and not indexed. Each is inspected the day
-        it's synced, then every #{Google::SearchConsole::NewEntries::RECHECK_AFTER.in_days.to_i} days until Google indexes
-        it.
+        it's synced, then daily with every other page in the sitemap.
       = report_table(["Entry", "Type", "Published", "Status", "Inspected"].map { |heading| report_th(heading) }) do
         - @new_entries.each do |row|
           %tr{class: table_row_class}

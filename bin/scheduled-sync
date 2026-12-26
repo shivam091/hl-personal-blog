@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Google revises the last two or three days, so a run over a week
+# catches every day again once it has settled. Search Console takes no
+# window: it says which days are final, and a week would redo settled ones.
+DAYS="${DAYS:-7}"
+
+cd "$(dirname "$0")/.."
+
+# reCAPTCHA takes no window; Google returns everything it still holds.
+# Sitemaps are synced on their own too: the copy made just after a submission
+# catches Google before it has read the sitemap, so it would stay pending.
+tasks=(
+  "google:search_console:sync"
+  "google:search_console:sync_sitemaps"
+  "bing:sync"
+  "bing:sync_sitemaps"
+  "bing:sync_crawl"
+  "bing:sync_crawl_issues"
+  "bing:sync_query_details"
+  "bing:sync_keywords"
+  "yandex:sync"
+  "yandex:sync_url_statuses"
+  "yandex:sync_site_health"
+  "yandex:sync_sitemaps"
+  "yandex:sync_recrawls"
+  "yandex:sync_history"
+  "seznam:sync_indexing"
+  "mixpanel:sync[$DAYS]"
+  "google:recaptcha:sync"
+  "google:safe_browsing:sync"
+)
+
+exec bin/run-tasks "Scheduled sync, Mixpanel events for the last $DAYS days" "${tasks[@]}"
