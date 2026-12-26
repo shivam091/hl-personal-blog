@@ -268,6 +268,15 @@ shared:
       last_crawled_at: {label: Last crawled, sort: desc}
       event_at: {label: Came or went, sort: desc}
       fetched_at: {label: Checked, sort: desc}
+  yandex_recrawl_requests:
+    label: Yandex re-crawl requests
+    route: yandex_recrawl_requests
+    sort: requested_at
+    tabs: Yandex::RecrawlRequestsController::STATE_TABS
+    columns:
+      url: {label: URL, sort: asc, required: true}
+      state: {label: State, sort: asc}
+      requested_at: {label: Requested, sort: desc}
   yandex_sitemaps:
     label: Yandex sitemaps
     route: yandex_sitemaps

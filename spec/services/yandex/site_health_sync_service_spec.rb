@@ -13,11 +13,20 @@ RSpec.describe Yandex::SiteHealthSyncService do
       "links/external/history" => {"indicators" => {"LINKS_TOTAL_COUNT" => []}},
       "summary" => {"sqi" => 20, "searchable_pages_count" => 41, "excluded_pages_count" => 7},
       "diagnostics" => {"problems" => {"NO_REGIONS" => {"severity" => "RECOMMENDATION", "state" => "PRESENT", "last_state_update" => nil}}},
-      "links/external/samples" => {"links" => [{"source_url" => "https://a.example/x", "destination_url" => "https://blog.example.com/", "discovery_date" => "2026-12-01"}]}
+      "links/external/samples" => {"links" => [{"source_url" => "https://a.example/x", "destination_url" => "https://blog.example.com/", "discovery_date" => "2026-12-01"}]},
+      "links/internal/broken/history" => {"indicators" => {"SITE_ERROR" => [{"date" => "2026-12-24", "value" => 2}], "DISALLOWED_BY_USER" => [{"date" => "2026-12-24", "value" => 3}]}}
     }
   end
 
-  before { allow(client).to receive(:get) { |path, **| answers.fetch(path) } }
+  let(:broken) do
+    {"SITE_ERROR" => [{"source_url" => "https://blog.example.com/post/a", "destination_url" => "https://blog.example.com/gone", "discovery_date" => "2026-12-02"}]}
+  end
+
+  before do
+    allow(client).to receive(:get) do |path, **params|
+      path == "links/internal/broken/samples" ? {"links" => broken.fetch(params[:indicator], [])} : answers.fetch(path)
+    end
+  end
 
   def sync
     described_class.call(client: client, today: Date.new(2026, 12, 26))
@@ -26,7 +35,7 @@ RSpec.describe Yandex::SiteHealthSyncService do
   it "gathers each day's figures, leaving empty what Yandex didn't give" do
     expect(sync.errors).to be_empty
 
-    expect(Yandex::HealthDay.find_by(date: Date.new(2026, 12, 24))).to have_attributes(in_search: 40, appeared: 3, removed: nil, crawled: 10)
+    expect(Yandex::HealthDay.find_by(date: Date.new(2026, 12, 24))).to have_attributes(in_search: 40, appeared: 3, removed: nil, crawled: 10, broken_links: 5)
     expect(Yandex::HealthDay.find_by(date: Date.new(2026, 12, 20))).to have_attributes(quality_index: 10, in_search: nil, crawled: nil)
     expect(Yandex::HealthDay.find_by(date: Date.new(2026, 12, 26))).to have_attributes(in_search: 41, excluded_pages: 7)
   end
@@ -37,7 +46,17 @@ RSpec.describe Yandex::SiteHealthSyncService do
 
     expect(Yandex::SiteProblem.all.sole).to have_attributes(code: "NO_REGIONS", found?: true)
     expect(Yandex::Backlink.all.sole).to have_attributes(source_url: "https://a.example/x", discovered_on: Date.new(2026, 12, 1))
-    expect(sync.summary).to eq("0 created, 0 updated, 5 unchanged, 0 failed")
+    expect(sync.summary).to eq("0 created, 0 updated, 6 unchanged, 0 failed")
+  end
+
+  it "keeps broken links with what's wrong, and drops them once Yandex lists none" do
+    sync
+    expect(Yandex::BrokenLink.all.sole).to have_attributes(destination_url: "https://blog.example.com/gone", reason_label: "The page answers with an error",
+      discovered_on: Date.new(2026, 12, 2))
+
+    broken.clear
+    sync
+    expect(Yandex::BrokenLink.count).to eq(0)
   end
 
   it "keeps what Yandex answered when the rest has no data yet, saying so once" do

@@ -21,6 +21,15 @@ RSpec.describe "Yandex site health", type: :request do
     expect(CGI.unescapeHTML(response.body)).not_to include("Missing pages don't answer with a 404")
   end
 
+  it "lists the broken links within the blog with what's wrong" do
+    Yandex::BrokenLink.create!(source_url: "https://blog.example.com/post/a", destination_url: "https://blog.example.com/gone", reason: "DISALLOWED_BY_USER")
+
+    get yandex_site_health_path
+
+    card = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby=broken-links]").text
+    expect(card).to include("/post/a", "/gone", "Missing, or kept from indexing")
+  end
+
   it "exports the days" do
     Yandex::HealthDay.create!(date: Date.current, in_search: 5)
 

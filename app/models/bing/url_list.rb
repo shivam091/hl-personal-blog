@@ -29,7 +29,7 @@ module Bing
       errors.add(:urls, "can't be blank") if list.empty?
     end
 
-    # Bing takes only URLs on the site the key is for.
+    # The engines take only URLs on the site they were asked about.
     def urls_must_be_on_the_blog
       host = Blog.host
       off = list.reject do |url|
@@ -42,8 +42,11 @@ module Bing
     end
 
     def urls_must_fit_a_batch
-      limit = UrlSubmitService::BATCH_SIZE
       errors.add(:urls, "can't be more than #{limit} at once") if list.size > limit
+    end
+
+    def limit
+      UrlSubmitService::BATCH_SIZE
     end
   end
 end

@@ -7,7 +7,8 @@ module Yandex
       "performance" => ["Yandex performance sync", "yandex_performance", -> { PerformanceSyncService.call }],
       "url_statuses" => ["Yandex URL status sync", "yandex_url_statuses", -> { UrlStatusSyncService.call }],
       "site_health" => ["Yandex site health sync", "yandex_site_health", -> { SiteHealthSyncService.call }],
-      "sitemaps" => ["Yandex sitemaps sync", "yandex_sitemaps", -> { SitemapSyncService.call }]
+      "sitemaps" => ["Yandex sitemaps sync", "yandex_sitemaps", -> { SitemapSyncService.call }],
+      "recrawls" => ["Yandex re-crawl requests sync", "yandex_recrawls", -> { RecrawlSyncService.call }]
     }.freeze
 
     queue_as :default

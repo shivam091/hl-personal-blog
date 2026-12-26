@@ -36,10 +36,12 @@ module Yandex
         attempt("external links", result) do
           add_all({"LINKS_TOTAL_COUNT" => :external_links}, @client.get("links/external/history", indicator: "LINKS_TOTAL_COUNT"))
         end
+        attempt("broken link counts", result) { add_broken_links(@client.get("links/internal/broken/history", **range)) }
         attempt("summary", result) { add_summary(@client.get("summary")) }
         HealthDay.sync(@days.values, result)
         attempt("problems", result) { sync_problems(result) }
         attempt("backlinks", result) { sync_backlinks(result) }
+        attempt("broken links", result) { sync_broken_links(result) }
       end
       result.errors << "Yandex site health: another sync is already running, so this one was skipped" unless synced
       # A new site has no data under most of these; one line says it.
@@ -71,6 +73,15 @@ module Yandex
       fields.each { |indicator, field| add(field, answer.dig("indicators", indicator)) }
     end
 
+    # Yandex counts them apart by what's wrong; one figure a day says whether
+    # there are more to mend.
+    def add_broken_links(answer)
+      points = (answer["indicators"] || {}).values_at(*BrokenLink::REASONS.keys).flatten.compact
+      points.group_by { |point| ApiClient.parse_date(point["date"]) }.each do |date, found|
+        @days[date][:broken_links] = found.sum { |point| point["value"].to_i } if date
+      end
+    end
+
     # Dated today, as Yandex gives it only as it stands.
     def add_summary(summary)
       figures = {in_search: "searchable_pages_count", excluded_pages: "excluded_pages_count", quality_index: "sqi"}
@@ -96,6 +107,21 @@ module Yandex
         found.id
       end
       Backlink.where(:_id.nin => kept).delete_all if kept.any?
+    end
+
+    # A list each, since a link doesn't say what's wrong with it. An empty
+    # answer does clear them, unlike the backlinks', as mending every link is
+    # what empties it, and a site with no data yet is refused instead.
+    def sync_broken_links(result)
+      listed = BrokenLink::REASONS.keys.index_with { |reason| Array(@client.get("links/internal/broken/samples", indicator: reason, limit: MAX_LINKS)["links"]) }
+      kept = listed.flat_map do |reason, links|
+        links.map do |link|
+          found = BrokenLink.find_or_initialize_by(source_url: link["source_url"], destination_url: link["destination_url"], reason: reason)
+          save(found, result, discovered_on: ApiClient.parse_date(link["discovery_date"]), last_crawled_on: ApiClient.parse_date(link["source_last_access_date"]))
+          found.id
+        end
+      end
+      BrokenLink.where(:_id.nin => kept).delete_all
     end
 
     def save(record, result, attributes)

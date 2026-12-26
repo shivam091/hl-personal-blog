@@ -26,6 +26,7 @@ tasks=(
   "yandex:sync_url_statuses"
   "yandex:sync_site_health"
   "yandex:sync_sitemaps"
+  "yandex:sync_recrawls"
   "mixpanel:sync[$DAYS]"
   "google:recaptcha:sync"
   "google:safe_browsing:sync"

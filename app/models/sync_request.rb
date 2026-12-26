@@ -59,6 +59,10 @@ class SyncRequest
       enqueue: ->(request) { Yandex::SyncJob.perform_later(only: ["sitemaps"], request_id: request.id.to_s) }),
     Kind.new(key: "yandex_sitemap_submission", section: "Yandex sitemap submission", source: "Yandex Webmaster", page: :yandex_sitemaps_path,
       enqueue: ->(request) { Yandex::SitemapSubmitJob.perform_later(request_id: request.id.to_s) }),
+    Kind.new(key: "yandex_recrawls", section: "Yandex re-crawl requests", source: "Yandex Webmaster", page: :yandex_recrawl_requests_path,
+      enqueue: ->(request) { Yandex::SyncJob.perform_later(only: ["recrawls"], request_id: request.id.to_s) }),
+    Kind.new(key: "yandex_recrawl_submission", section: "Yandex re-crawl submission", source: "Yandex Webmaster", page: :yandex_recrawl_requests_path,
+      enqueue: ->(request) { Yandex::RecrawlSubmitJob.perform_later(request_id: request.id.to_s) }),
     Kind.new(key: "url_inspections", section: "URL inspection", source: "Search Console", page: :google_search_console_url_inspections_path,
       enqueue: ->(request) {
         Google::SearchConsole::SyncJob.perform_later(only: ["url_inspections"],

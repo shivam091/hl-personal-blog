@@ -5,7 +5,7 @@
   %div
     %h1{class: page_title_class} Site health
     %p{class: subtitle_class}
-      How many of the blog's pages Yandex has in search, how its crawling went, what it finds wrong with the site, and who links to it.
+      How many of the blog's pages Yandex has in search, how its crawling went, what it finds wrong with the site and its links, and who links to it.
     = last_sync_status("yandex_site_health")
   %div{class: toolbar_class}
     - if @days.any?
@@ -16,7 +16,7 @@
       = icon("refresh", size: 14)
       Sync
 
-- if @days.empty? && @problems.empty? && @backlinks.empty?
+- if @days.empty? && @problems.empty? && @backlinks.empty? && @broken_links.empty?
   = render "shared/empty_state", icon: "inbox", message: "No site health yet. Sync to fetch it from Yandex."
 - else
   - if @days.any?
@@ -57,6 +57,30 @@
       - if @problems.any?
         %p{class: footnote_class}
           = "#{pluralize(passed, "check")} passed; #{rest.size - passed} had too little data or didn't apply."
+
+  %div{class: "mb-6"}
+    = render layout: "shared/card", locals: {id: "broken-links", title: "Broken links within the blog", icon: "alert-circle"} do
+      - if @broken_links.empty?
+        %p{class: empty_note_class} Yandex hasn't listed any broken links.
+      - else
+        %div{class: "overflow-x-auto"}
+          %table{class: "min-w-full text-sm"}
+            %thead{class: table_head_class}
+              %tr
+                %th{scope: "col", class: "#{cell} text-left font-semibold"} On page
+                %th{scope: "col", class: "#{cell} text-left font-semibold"} Leads to
+                %th{scope: "col", class: "#{cell} text-left font-semibold"} What's wrong
+                %th{scope: "col", class: "#{cell} text-left font-semibold"} Found on
+            %tbody
+              - @broken_links.each do |link|
+                %tr{class: "border-b border-slate-100 last:border-b-0"}
+                  %td{class: "#{cell} break-all"}= link.source_url
+                  %td{class: "#{cell} break-all"}= link.destination_url
+                  %td{class: cell}= link.reason_label
+                  %td{class: "#{cell} whitespace-nowrap"}= link.discovered_on ? l(link.discovered_on) : "—"
+        %p{class: footnote_class}
+          Yandex gives examples rather than every link, and a link mended since stays until it crawls the page again.
+          = "The newest #{@broken_links.size} of #{number_with_delimiter(@broken_link_count)} are shown." if @broken_link_count > @broken_links.size
 
   %div{class: "mb-6"}
     = render layout: "shared/card", locals: {id: "backlinks", title: "Links from other sites", icon: "link"} do

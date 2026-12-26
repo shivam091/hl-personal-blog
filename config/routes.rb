@@ -177,6 +177,9 @@ Rails.application.routes.draw do
     resource :site_health, only: :show, path: "site-health", controller: "site_health" do
       post :sync
     end
+    resources :recrawl_requests, only: %i[index create], path: "recrawl-requests" do
+      post :sync, on: :collection
+    end
     resources :sitemaps, only: :index do
       post :sync, on: :collection
       post :submit, on: :collection

@@ -15,7 +15,7 @@ module Yandex
              other_codes: "No usable answer"}.freeze
     LABELS = {
       in_search: "Pages in search", excluded_pages: "Excluded pages", appeared: "Came into search", removed: "Left search",
-      quality_index: "Site quality index", external_links: "External links",
+      quality_index: "Site quality index", external_links: "External links", broken_links: "Broken internal links",
       **CODES.transform_values { |label| "Crawled: #{label}" }
     }.transform_keys(&:to_s).freeze
 
@@ -31,6 +31,7 @@ module Yandex
     field :other_codes, type: Integer
     field :quality_index, type: Integer
     field :external_links, type: Integer
+    field :broken_links, type: Integer
 
     key_fields
 

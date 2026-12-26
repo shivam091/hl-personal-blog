@@ -18,6 +18,8 @@ module Yandex
           @problems = SiteProblem.by_severity
           @backlinks = Backlink.order(discovered_on: :desc, source_url: :asc).limit(LINKS_SHOWN).to_a
           @backlink_count = Backlink.count
+          @broken_links = BrokenLink.order(discovered_on: :desc, source_url: :asc).limit(LINKS_SHOWN).to_a
+          @broken_link_count = BrokenLink.count
         end
         format.csv do
           send_csv HealthDay.to_csv(HealthDay.order(date: :desc)), filename: "yandex-site-health-#{Date.current.iso8601}.csv"

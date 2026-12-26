@@ -11,6 +11,11 @@ module YandexHelper
     "POSSIBLE_PROBLEM" => "bg-amber-100 text-amber-800", "RECOMMENDATION" => "bg-slate-100 text-slate-700"
   }.freeze
 
+  RECRAWL_BADGES = {
+    "IN_PROGRESS" => "bg-sky-100 text-sky-800", "DONE" => "bg-emerald-100 text-emerald-800",
+    "FAILED" => "bg-red-100 text-red-800", "REFUSED" => "bg-red-100 text-red-800"
+  }.freeze
+
   # A search with url: lists only that address, so whether Yandex has the
   # page now shows without signing in to Webmaster.
   def yandex_index_link(url)
@@ -23,6 +28,10 @@ module YandexHelper
     tag.span(class: "#{BingHelper::BADGE_CLASS} #{URL_STATUS_BADGES.fetch(status.state)}") do
       safe_join([Yandex::UrlStatus::STATES.fetch(status.state), (tag.span(status.http_status, class: "tabular-nums") if status.http_status)].compact, "\n")
     end
+  end
+
+  def yandex_recrawl_badge(request)
+    tag.span(request.state_label, class: "#{BingHelper::BADGE_CLASS} #{RECRAWL_BADGES.fetch(request.state, "bg-slate-100 text-slate-700")}")
   end
 
   def yandex_severity_badge(problem)

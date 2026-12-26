@@ -57,6 +57,20 @@ namespace :yandex do
     end)
   end
 
+  desc "Copy what came of each page Yandex was asked to crawl again (run yandex:connect first)"
+  task sync_recrawls: :environment do
+    report_yandex_sync.call("Yandex re-crawl requests sync", SyncRequest.track("yandex_recrawls", trigger: "rake") do
+      Yandex::RecrawlSyncService.call
+    end)
+  end
+
+  desc "Ask Yandex to crawl the pages changed since it last did, as many as the day's quota allows, at most 100 (run yandex:connect first)"
+  task submit_recrawls: :environment do
+    report_yandex_sync.call("Yandex re-crawl submission", SyncRequest.track("yandex_recrawl_submission", trigger: "rake") do
+      Yandex::RecrawlSubmitService.call
+    end)
+  end
+
   desc "Add the blog's sitemap to Yandex Webmaster, or ask for a priority re-crawl of it, at most ten a month (credentials blog.url; run yandex:connect first)"
   task submit_sitemap: :environment do
     report_yandex_sync.call("Yandex sitemap submission", SyncRequest.track("yandex_sitemap_submission", trigger: "rake") do

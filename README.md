@@ -343,14 +343,20 @@ connected again after it.
   page is in search, excluded (with Yandex's reason), crawled but not in
   search, or not found.
 - **Yandex → Site health** (`yandex:sync_site_health`) shows pages in search,
-  crawling by HTTP answer, the site quality index, the problems Yandex finds
-  and examples of links from other sites. Excluded pages have no history at
+  crawling by HTTP answer, the site quality index, the problems Yandex finds,
+  and examples of broken links within the blog and of links from other sites. Excluded pages have no history at
   Yandex, so theirs builds up a day per sync.
 - **Yandex → Sitemaps** (`yandex:sync_sitemaps`) lists each sitemap as
   Yandex last read it, and says when the blog's has changed since. **Submit
   sitemap** (or `bin/rails yandex:submit_sitemap`) adds it, or asks for a
   priority re-crawl if Yandex already has it. Yandex allows ten of those a
   month and reads sitemaps again by itself, so it's on demand only.
+- **Yandex → Re-crawl requests** (`yandex:sync_recrawls`) asks Yandex to crawl
+  pages again and shows what came of each: paste URLs, or fill in the waiting
+  pages (changed since Yandex last crawled them or was asked to, or never
+  crawled), at most 100 at once. Only as many as the day's quota has left are
+  sent. IndexNow already tells Yandex of every change, so sending is on
+  demand only, there or with `bin/rails yandex:submit_recrawls`.
 
 The dashboard has two cards from these copies: **Yandex search**, with the
 period's figures and clicks, and **Yandex index**, with the sitemap pages in
@@ -372,7 +378,7 @@ so when a period starts before they do.
 
 ### Yandex syncs
 
-All four syncs run at 00:00, 08:00 and 16:00 UTC with the
+All five syncs run at 00:00, 08:00 and 16:00 UTC with the
 [scheduled sync](#scheduled-sync), and on demand with **Sync** on each
 page. A newly added site has no data until
 Yandex has gathered it, and the syncs fail saying so until then.
@@ -541,8 +547,9 @@ which runs these rake tasks, each even if one before it failed:
 | `bing:sync_keywords` | Weekly Bing search volume of the top 10 Bing queries (credentials `bing.api_key`) |
 | `yandex:sync` | Yandex daily totals, last 28 days, and pages, queries and countries, last two weeks (credentials `yandex`) |
 | `yandex:sync_url_statuses` | Whether each sitemap page is in Yandex search (credentials `yandex`) |
-| `yandex:sync_site_health` | Pages in Yandex search, its crawling, problems and links (credentials `yandex`) |
+| `yandex:sync_site_health` | Pages in Yandex search, its crawling, problems, broken links and backlinks (credentials `yandex`) |
 | `yandex:sync_sitemaps` | Sitemaps as Yandex last read them (credentials `yandex`) |
+| `yandex:sync_recrawls` | What came of the pages Yandex was asked to crawl again (credentials `yandex`) |
 | `google:recaptcha:sync` | reCAPTCHA scores, every day Google still holds |
 | `google:safe_browsing:sync` | Every outbound link readers have clicked, against Google Safe Browsing (credentials `google.api_key`) |
 

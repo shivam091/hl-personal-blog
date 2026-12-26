@@ -106,6 +106,9 @@ shared:
         - label: Site health
           icon: heart-pulse
           route: yandex_site_health
+        - label: Re-crawl requests
+          icon: rotate-cw
+          route: yandex_recrawl_requests
         - label: Sitemaps
           icon: waypoints
           route: yandex_sitemaps
