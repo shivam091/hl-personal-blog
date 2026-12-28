@@ -25,7 +25,7 @@ class LaunchCurve
   end
 
   def typical
-    curves = others.map do |page_view, published|
+    curves = peers.map do |page_view, published|
       running_totals(page_view.views_by_day, published)
     end
     return if curves.size < MIN_POSTS
@@ -34,15 +34,15 @@ class LaunchCurve
   end
 
   def typical_count
-    others.size
+    peers.size
   end
 
-  private
-
-  # Only posts with a full first month, published once views were being
-  # counted, since earlier ones would read as weeks of nothing.
-  def others
-    @others ||= begin
+  # Each earlier entry's page and publishing day, so another measure can be
+  # judged against the same entries views are. Only posts with a full first
+  # month, published once views were being counted, since earlier ones would
+  # read as weeks of nothing.
+  def peers
+    @peers ||= begin
       entries = FeedEntry.where(:published_at.lte => (@today - DAYS).end_of_day).only(:_id, :published_at)
       published = entries.to_h do |entry|
         [path_of(entry.url), entry.published_at.to_date]
@@ -57,6 +57,8 @@ class LaunchCurve
       end
     end
   end
+
+  private
 
   def running_totals(by_day, from = @published)
     total = 0
