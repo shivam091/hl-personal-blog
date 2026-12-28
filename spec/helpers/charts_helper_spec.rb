@@ -142,7 +142,7 @@ RSpec.describe ChartsHelper, type: :helper do
 
     it "stacks each bucket to the full height with Other at the base" do
       chart = html(helper.share_chart(shares, y_title: "Share of views", label: "Shares"))
-      segments = chart.css("svg[role=img] > rect:not([data-chart-tooltip-target])").first(3)
+      segments = chart.css("svg[role=img] > g > rect:not([data-chart-tooltip-target])").first(3)
 
       expect(segments.map { |rect| rect["class"][/fill-\[#\h+\]/] }).to eq(%w[fill-[#a8a7a1] fill-[#2a78d6] fill-[#eb6834]])
       expect(segments.sum { |rect| rect["height"].to_f }).to be_within(0.05).of(ChartsHelper::CHART_HEIGHT)
@@ -156,6 +156,17 @@ RSpec.describe ChartsHelper, type: :helper do
       expect(tip["rows"].map { |row| [row["value"], row["name"], row["color"]] }).to eq([
         ["60.0% · 6", "🇮🇳 IN", "#2a78d6"], ["20.0% · 2", "🇺🇸 US", "#eb6834"], ["20.0% · 2", "Other", "#a8a7a1"]
       ])
+    end
+
+    it "names its bars after their figures, so they all grow together when those change" do
+      id = lambda do |drawn|
+        # Or the second drawing would count as a repeat on the same page.
+        helper.instance_variable_set(:@chart_mark_ids, nil)
+        html(helper.share_chart(drawn, y_title: "Share of views", label: "Shares")).at_css("svg[role=img] > g")["id"]
+      end
+
+      expect(id.(shares)).to eq(id.(shares.deep_dup))
+      expect(id.(shares.merge(buckets: shares[:buckets].first(1).to_h))).not_to eq(id.(shares))
     end
 
     it "says so when there's nothing to split" do

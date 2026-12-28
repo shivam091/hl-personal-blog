@@ -806,6 +806,8 @@ module ChartsHelper
         data: chart_tip(chart_point_label(start, shares[:unit]), rows))
       safe_join([*segments, hit])
     end
+    # Or a morph would keep some segments and add others, and only those added would grow.
+    marks = tag.g(safe_join(bars), id: chart_mark_id("share", shares[:unit], named, buckets.to_a))
     tag.figure(class: "min-w-0") do
       safe_join([
         share_legend(named, key_label),
@@ -814,7 +816,7 @@ module ChartsHelper
             safe_join([
               y_axis_block(y_title, %w[100% 50% 0%]),
               tag.svg(viewBox: "0 0 #{CHART_WIDTH} #{CHART_HEIGHT}", preserveAspectRatio: "none", role: "img", aria: {label: label},
-                class: "h-32 min-w-0 flex-1") { safe_join(bars) }
+                class: "h-32 min-w-0 flex-1") { marks }
             ])
           end
         end,
