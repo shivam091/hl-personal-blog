@@ -4,7 +4,7 @@
   %h1{class: page_title_class} Sync requests
   %p{class: subtitle_class}
     Every sync, whether started from a page, a background job or a scheduled rake task. Resync runs one again over
-    the same range.
+    the same range. Older ones are cleared every Monday, except each kind's last completed run and any after it.
 
 = search_panel @filtering, keep: [@sorting, @pagination]
 = filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]

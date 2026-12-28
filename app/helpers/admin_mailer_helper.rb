@@ -28,4 +28,13 @@ module AdminMailerHelper
   def launch_page_url(report)
     page_view_url(report.path.chomp("/").presence || "/")
   end
+
+  # Shared by the mail's HTML and text parts, so both count the same things.
+  def monitoring_review_lines(review)
+    [
+      "#{pluralize(review.requests.count, "request")} in the last 7 days, #{review.server_errors.count} with a server error",
+      "#{pluralize(review.external_calls.count, "external call")}, #{review.failed_external_calls.count} failed",
+      "#{pluralize(review.syncs.count, "sync")}, #{review.problem_syncs.count} failed or with errors"
+    ]
+  end
 end

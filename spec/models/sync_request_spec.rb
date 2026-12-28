@@ -70,6 +70,23 @@ RSpec.describe SyncRequest do
     end
   end
 
+  describe ".redact_stored" do
+    it "masks keys in errors stored before they were masked, and counts the requests changed" do
+      leaked = described_class.create!(
+        kind: "posts",
+        error_messages: ["for GET https://api.example.com/v1?key=secret-key", "plain"]
+      )
+      clean = described_class.create!(
+        kind: "pages",
+        error_messages: ["for GET https://api.example.com/v1?page=2"]
+      )
+
+      expect(described_class.redact_stored).to eq(1)
+      expect(leaked.reload.error_messages).to eq(["for GET https://api.example.com/v1?key=%5BFILTERED%5D", "plain"])
+      expect(clean.reload.error_messages).to eq(["for GET https://api.example.com/v1?page=2"])
+    end
+  end
+
   describe ".enqueue and #resync" do
     it "queues the kind's job for the request" do
       request = described_class.enqueue("posts")

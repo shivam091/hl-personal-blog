@@ -4,7 +4,7 @@
   %h1{class: page_title_class} External calls
   %p{class: subtitle_class}
     Every request the app made to another service: Google, Bing, Yandex, Mixpanel, IndexNow, the blog's feed and sitemap, and IP lookups.
-    Keys and tokens in URLs are filtered out.
+    Keys and tokens in URLs are filtered out. Calls from before the week are cleared every Monday.
 
 = search_panel @filtering, keep: [@sorting, @pagination]
 = filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
