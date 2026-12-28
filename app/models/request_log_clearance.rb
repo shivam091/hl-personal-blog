@@ -1,7 +1,7 @@
 # encoding: UTF-8
 
-# Logs share the blog's live database and its storage quota, so old ones are
-# cleared on demand rather than on a fixed schedule.
+# Logs share the blog's live database and its storage quota, so a sudden rush
+# of them can't always wait for Monday's clear.
 class RequestLogClearance
   include DateRangeForm
 
