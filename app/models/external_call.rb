@@ -94,6 +94,15 @@ class ExternalCall
       end
     end
 
+    # For calls recorded before errors were redacted, and other collections
+    # that keep an error of their own.
+    def redact_stored(model = self)
+      model.where(error: %r{https?://}).only(:error).each.count do |record|
+        redacted = redact_urls(record.error)
+        record.set(error: redacted) if redacted != record.error
+      end
+    end
+
     def redact(url)
       uri = URI.parse(url)
       return url if uri.query.blank?
