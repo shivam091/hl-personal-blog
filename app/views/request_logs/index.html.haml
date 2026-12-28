@@ -5,7 +5,7 @@
     %h1{class: page_title_class} Request logs
     %p{class: subtitle_class}
       Every request made to this admin, with who made it, from where and how it was answered, so what was done and when can be traced.
-      Health checks and assets aren't logged, and credentials never are.
+      Health checks and assets aren't logged, and credentials never are. Logs from before the week are cleared every Monday.
   %div{class: toolbar_class,
     data: {controller: "modal", modal_open_value: @clearance.errors.any?.to_s, action: "turbo:before-cache@document->modal#close"}}
     = link_to list_url(@filtering, @sorting, format: :csv),
