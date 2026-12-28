@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec "$(dirname "$0")/run-tasks" "Scheduled mail" "admin_mail:launch_reports" "admin_mail:attention"

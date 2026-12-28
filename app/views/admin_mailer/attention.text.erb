@@ -1,0 +1,9 @@
+Needs attention
+
+What's out of the ordinary on the blog today, checked against the last few weeks.
+<% @flags.each do |flag| %>
+- <%= flag.title %>: <%= flag.detail %>
+  <%= flag_url(flag) %>
+<% end %>
+
+Dashboard: <%= root_url %>
