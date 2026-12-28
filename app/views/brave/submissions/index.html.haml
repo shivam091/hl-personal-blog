@@ -1,0 +1,76 @@
+- content_for :title, "Brave URL submission"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} URL submission
+    %p{class: subtitle_class}
+      Brave takes pages only through its own form: copy a URL, submit it there, then mark it here. A page changed or removed
+      after that comes up again.
+  %div{class: toolbar_class}
+    = columns_button(@layout)
+    = link_to list_url(@filtering, @sorting, format: :csv), class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+    = link_to BraveHelper::SUBMIT_URL, target: "_blank", rel: "noopener", class: primary_button_class do
+      = icon("external-link", size: 14)
+      Open Brave's form
+
+%div{class: "mb-6"}
+  = render layout: "shared/card", locals: {id: "submit-next", title: "Submit next", icon: "file-plus"} do
+    - if @next_pages.empty?
+      %p{class: empty_note_class} Nothing to submit: every page is in Brave or already submitted.
+    - else
+      = report_table([report_th("Page"), report_th("Views", :right), report_th("Submit")]) do
+        - @next_pages.each do |page, views|
+          %tr{class: table_row_class}
+            %td{class: title_cell_class}
+              = blog_page_link(IndexCoverage.path_of(page.url) || page.url, nil, live: page.url, truncate: true)
+            %td{class: cell_class}= number_with_delimiter(views)
+            %td{class: "px-3 py-1"}
+              %span{class: "flex items-center gap-1"}
+                = copy_button(page.url, "Copy URL")
+                = button_to brave_submissions_path, params: {ids: [page.id.to_s]}, form_class: "inline-flex", class: DailyReportHelper::ROW_ACTION_CLASS,
+                  aria: {label: "Mark as submitted"} do
+                  = icon("check", size: 15)
+      %p{class: footnote_class} The most read pages Brave doesn't have, or has an old copy of, first.
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = empty_list_state(@filtering, match: "No pages match.", none: "No pages yet. They come from the blog's sitemap, synced each day.")
+- else
+  = bing_bulk_pages(brave_submissions_path, id: "bulk-submitted", button_icon: "check", label: "Mark as submitted") do
+    - columns = @layout.visible_keys
+    = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: [@filtering, @pagination], leading: select_all_heading("pages"))) do
+      - @pages.each.with_index(@pagination.first_item) do |page, number|
+        - status = @statuses[page.id]
+        - path = IndexCoverage.path_of(page.url)
+        %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50 has-checked:bg-slate-100"}
+          = select_page_cell(page.id, page.url, form: "bulk-submitted")
+          = layout_row_number(@layout, number)
+          - columns.each do |column|
+            - case column
+            - when "url"
+              %td{class: "max-w-sm px-3 py-2"}
+                %span{class: "flex min-w-0 items-center gap-1.5"}
+                  = copy_button(page.url, "Copy URL")
+                  = blog_page_link(path || page.url, (page_view_path(path) if @viewed_paths.include?(path)), live: page.url, truncate: true)
+            - when "status"
+              %td{class: "px-3 py-2 whitespace-nowrap"}= brave_submission_badge(page, status)
+            - when "last_modified_at"
+              %td{class: muted_cell_class}= time_or_dash(page.last_modified_at)
+            - when "submitted_at"
+              %td{class: muted_cell_class}
+                - if status&.submitted_at
+                  %span{class: "flex items-center gap-1"}
+                    = time_or_dash(status.submitted_at)
+                    = button_to brave_submission_path(page), method: :delete, form_class: "inline-flex", class: DailyReportHelper::ROW_ACTION_CLASS,
+                      aria: {label: "Undo"} do
+                      = icon("rotate-ccw", size: 15)
+                - else
+                  —
+
+  = pagination_nav @pagination, keep: [@filtering, @sorting]
+
+= turbo_frame_tag "modal"

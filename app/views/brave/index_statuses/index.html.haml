@@ -1,0 +1,75 @@
+- content_for :title, "Brave index status"
+
+%div{class: page_header_class}
+  %div
+    %h1{class: page_title_class} Index status
+    %p{class: subtitle_class}
+      Whether a Brave search for each page in the blog's sitemap turned it up. Brave has no list of the pages it holds, so
+      Not found means the search didn't return the page, not that Brave surely lacks it.
+    = last_sync_status("brave_index")
+  %div{class: toolbar_class}
+    = columns_button(@layout)
+    = link_to list_url(@filtering, @sorting, format: :csv), class: outline_button_class do
+      = icon("download", size: 14)
+      Export CSV
+    = button_to sync_brave_index_statuses_path, form_class: "inline-flex", class: primary_button_class,
+      title: "Looks for the pages not checked in the last week" do
+      = icon("refresh", size: 14)
+      Sync
+
+%section{class: "mb-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm", aria: {labelledby: "quota"}}
+  %div{class: "flex flex-wrap items-start justify-between gap-3"}
+    %div
+      %h2{id: "quota", class: "text-sm font-semibold text-slate-900"} Searches left this month
+      %p{class: "mt-2 text-sm text-slate-500"}
+        %span{class: "text-2xl font-semibold tabular-nums text-slate-900"}= number_with_delimiter(@quota.left)
+        of #{number_with_delimiter(@quota.plan_limit || Brave::Quota.allowance)}
+    %div{class: "flex flex-wrap items-center gap-2"}
+      = link_to BraveHelper::DASHBOARD_URL, target: "_blank", rel: "noopener", class: outline_button_class do
+        = icon("external-link", size: 14)
+        Brave's dashboard
+      = button_to check_quota_brave_index_statuses_path, form_class: "inline-flex", class: outline_button_class,
+        title: "Makes one search, which counts like any other" do
+        = icon("gauge", size: 14)
+        Check quota
+  %p{class: "mt-3 text-xs text-slate-500"}
+    #{number_with_delimiter(@quota.searches)} made from here since the month began; the count starts again on #{l(@quota.renews_at)}.
+    Brave doesn't say how much credit is left, so searches made elsewhere with the same key show only on its dashboard.
+  - if @quota.checked_at
+    - if @quota.problem
+      %p{class: "mt-2 text-sm text-red-700"} Checked #{l(@quota.checked_at)}: #{@quota.problem}
+    - else
+      %p{class: "mt-2 text-sm text-emerald-700"} Checked #{l(@quota.checked_at)}: Brave accepted the key and answered.
+
+= search_panel @filtering, keep: [@sorting, @pagination]
+= filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
+
+- if @pagination.total_count.zero?
+  = empty_list_state(@filtering, match: "No pages match.", none: "No pages yet. They come from the blog's sitemap, synced each day.")
+- else
+  - columns = @layout.visible_keys
+  = list_table(@layout, heads: layout_heads(@layout, @sorting, keep: [@filtering, @pagination])) do
+    - @pages.each.with_index(@pagination.first_item) do |page, number|
+      - status = @statuses[page.id]
+      - path = IndexCoverage.path_of(page.url)
+      %tr{class: "border-b border-slate-100 last:border-b-0 hover:bg-slate-50"}
+        = layout_row_number(@layout, number)
+        - columns.each do |column|
+          - case column
+          - when "url"
+            %td{class: "max-w-sm px-3 py-2"}
+              %span{class: "flex min-w-0 items-center gap-1.5"}
+                = blog_page_link(path || page.url, (page_view_path(path) if @viewed_paths.include?(path)), live: page.url, truncate: true)
+                = brave_index_link(page.url)
+          - when "state"
+            %td{class: "px-3 py-2 whitespace-nowrap"}= brave_found_badge(status)
+          - when "last_modified_at"
+            %td{class: muted_cell_class}= time_or_dash(page.last_modified_at)
+          - when "checked_at"
+            %td{class: muted_cell_class}= time_or_dash(status&.checked_at)
+          - when "submitted_at"
+            %td{class: muted_cell_class}= time_or_dash(status&.submitted_at)
+
+  = pagination_nav @pagination, keep: [@filtering, @sorting]
+
+= turbo_frame_tag "modal"

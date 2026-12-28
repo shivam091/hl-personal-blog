@@ -1,0 +1,29 @@
+- content_for :title, "Visits from Brave"
+- visits = @visits
+
+%div{class: "mb-6"}
+  %h1{class: page_title_class} Visits from Brave
+  %p{class: subtitle_class}
+    Visits Mixpanel saw arrive from Brave search. Brave gives sites no clicks, impressions or queries, so these are the only figures there are.
+  = last_sync_status("mixpanel")
+
+= render "shared/period_bar", period: @period, keep: [@granularity], compare: false
+
+= render layout: "shared/card", locals: {id: "visits", title: "Visits", icon: "footprints",
+  actions: (chart_granularity_picker(@granularity, "Visits", "visits-by") if visits.any?)} do
+  - if !visits.any?
+    %p{class: empty_note_class} No Mixpanel figures for #{@period} yet. Sync them from Mixpanel.
+  - else
+    %p{class: lead_note_class} #{pluralize(number_with_delimiter(visits.total), "visit")} from Brave search. A reader whose browser blocks Mixpanel, as Brave's own can, isn't counted.
+    - dates = (@period.from..@period.to).to_a
+    %div{class: "border-b border-slate-200 px-4 py-3"}
+      = line_chart(@granularity.dates(dates), [ChartsHelper::Series.new(name: "Visits from Brave", values: @granularity.sums(dates, visits.daily))],
+        y_title: "Visits", per: @granularity.per, label: "Visits from Brave search per #{@granularity.by}")
+    - landed = visits.by_page.sort_by { |path, count| [-count, path.to_s] }.first(20)
+    - if landed.any?
+      = report_table([report_th("Landing page"), report_th("Visits", :right)]) do
+        - landed.each do |path, count|
+          %tr{class: table_row_class}
+            %td{class: title_cell_class}= path ? blog_page_link(path, page_view_path(path), live: path, truncate: true) : "Unknown"
+            %td{class: cell_class}= number_with_delimiter(count)
+    = csv_footer(list_url(@period, format: :csv), "Day by day as CSV")

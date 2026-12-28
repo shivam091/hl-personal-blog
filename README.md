@@ -389,6 +389,44 @@ All five syncs run at 00:00, 08:00 and 16:00 UTC with the
 page. A newly added site has no data until
 Yandex has gathered it, and the syncs fail saying so until then.
 
+## Brave Search
+
+Brave has no webmaster tools. Its crawler sends no name of its own and
+[crawls only what Googlebot can](https://search.brave.com/help/brave-search-crawler),
+so the blog needs nothing special, but Cloudflare can't let it through by
+name: a rule that blocks unknown bots would block it too. The **Brave** menu
+covers the rest, with its few fields in the blog's own database.
+
+One-time setup, for each environment:
+
+1. Subscribe to the **Search** plan at
+   [api-dashboard.search.brave.com](https://api-dashboard.search.brave.com).
+   It asks for a card, and gives $5 of free credit a month, which is 1,000
+   searches. Set a usage limit there so it can never charge more.
+2. Put the API key in credentials `brave.api_key`.
+
+- **Brave → Index status** (`brave:sync_index`) says whether Brave returned
+  each sitemap page. [`IndexSyncService`](app/services/brave/index_sync_service.rb)
+  searches the blog for the words of a page's address, and every page a
+  search turns up is settled by it, so a sync takes at most one search a page.
+  Pages checked in the last week are left out, and a sync stops when the
+  month's searches are used up. **Not found** means the search didn't return
+  the page, not that Brave surely lacks it.
+- **Check quota,** on the same page, makes one search to see whether the key
+  and credit still work. Brave has no way to ask for the credit left, so the
+  searches made from here are counted, from the start of each month in UTC.
+- **Brave → URL submission** lists what to submit, most read first: pages
+  Brave didn't return, and submitted ones changed or removed since. Brave
+  takes pages only through [its form](https://search.brave.com/submit-url), so copy
+  each URL there and mark it as submitted here.
+- **Brave → Visits** shows the visits that arrived from Brave search and the
+  pages they began on, from Mixpanel.
+
+Brave's API terms forbid storing search results, so only the yes or no and
+its date are kept. The sync runs on the 1st of each month at 04:00 UTC
+([workflow](.github/workflows/scheduled-brave-index.yml), with the same setup
+as the [scheduled sync](#scheduled-sync)), and on demand with **Sync**.
+
 ## Feed entries
 
 `/feed-entries` lists everything the blog's Atom feed publishes
@@ -819,6 +857,11 @@ bing:
 yandex:
   client_id: ...
   client_secret: ...
+
+# Brave Search API (api-dashboard.search.brave.com → API keys).
+brave:
+  api_key: ...
+  # monthly_searches: 1000   # optional, what a sync may use; more than the free 1,000 costs money
 
 # Mixpanel's raw export and app APIs, through a service account
 # (Organization settings → Service accounts) with access to the project.

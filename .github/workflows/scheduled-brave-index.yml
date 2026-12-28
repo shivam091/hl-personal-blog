@@ -1,0 +1,36 @@
+name: Scheduled Brave index
+
+# Apart from the syncs because each page can cost a search, and the month's
+# free ones cover the sitemap only about once or twice.
+on:
+  schedule:
+    # Early in the month, once Brave has renewed the free credit, and clear of
+    # the other syncs.
+    - cron: "0 4 1 * *"
+  workflow_dispatch:
+
+# Two runs at once would only pay to look for the same pages twice.
+concurrency:
+  group: scheduled-brave-index
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    # A search takes a second or so, but one Brave never answers takes 15.
+    timeout-minutes: 60
+    env:
+      RAILS_ENV: production
+      RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Look for every page in Brave
+        run: bin/rails brave:sync_index

@@ -291,6 +291,27 @@ shared:
       url_count: {label: URLs, align: right}
       error_count: {label: Errors, align: right}
       recrawl_requested_at: {label: Re-crawl asked for}
+  brave_index_statuses:
+    label: Brave index status
+    route: brave_index_statuses
+    sort: last_modified_at
+    tabs: Brave::IndexStatusesController::STATE_TABS
+    columns:
+      url: {label: Page, sort: asc, required: true}
+      state: {label: In Brave}
+      last_modified_at: {label: Last modified, sort: desc}
+      checked_at: {label: Checked}
+      submitted_at: {label: Submitted}
+  brave_submissions:
+    label: Brave URL submission
+    route: brave_submissions
+    sort: last_modified_at
+    tabs: Brave::SubmissionsController::STATUS_TABS
+    columns:
+      url: {label: Page, sort: asc, required: true}
+      status: {label: Status}
+      last_modified_at: {label: Last modified, sort: desc}
+      submitted_at: {label: Submitted}
   recaptcha_scores:
     label: reCAPTCHA scores
     period: true

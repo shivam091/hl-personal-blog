@@ -113,6 +113,20 @@ shared:
           icon: waypoints
           route: yandex_sitemaps
 
+    - label: Brave
+      icon: paw-print
+      items:
+        - label: Index status
+          icon: list-checks
+          route: brave_index_statuses
+        - label: URL submission
+          icon: file-plus
+          route: brave_submissions
+        - label: Visits
+          full_label: Visits from Brave
+          icon: footprints
+          route: brave_visits
+
     - label: Reports
       icon: bar-chart
       items:
