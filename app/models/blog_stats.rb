@@ -254,8 +254,9 @@ class BlogStats
 
   private
 
+  # Kept, as most cards read the same few cuts of the period.
   def facts(metric, within, country)
-    @facts.fetch(metric).select do |fact|
+    (@cuts ||= {})[[metric, within.key, country]] ||= @facts.fetch(metric).select do |fact|
       within.covers?(fact.date) && (country.nil? || fact.country == country)
     end
   end
@@ -364,11 +365,14 @@ class BlogStats
   end
 
   # A day the frontend wrote oddly is left out rather than breaking every
-  # figure.
+  # figure. Kept, as every page and country has the same days.
   def parse_day(day)
-    Date.iso8601(day.to_s)
-  rescue Date::Error
-    nil
+    @days ||= Hash.new do |days, text|
+      days[text] = Date.iso8601(text)
+    rescue Date::Error
+      days[text] = nil
+    end
+    @days[day.to_s]
   end
 
   def country_code(code)

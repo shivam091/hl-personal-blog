@@ -6,7 +6,7 @@ class MessageReportsController < ApplicationController
   def show
     load_blog_stats
     @granularity = ChartGranularity.new(params, period: @period, since: ChartGranularity::NEW_SOURCES_SINCE)
-    @messages = MessageStats.new(@period, country: @stats.country, by: @granularity.by)
+    @messages = MessageStats.new(@period, country: @stats.country)
 
     respond_to do |format|
       format.html

@@ -1,5 +1,4 @@
 -# Always every country, since a share is of all of them.
-- shares = stats.country_shares(by: granularity.by)
-= render "shared/shares", id: "country-shares", title: "Country share by #{shares[:unit]}", icon: "bar-chart", shares: shares, granularity: granularity,
-  split: "country", y_title: "Share of views",
+= render "shared/shares", id: "country-shares", title: "Country share", icon: "bar-chart", granularity: granularity,
+  shares: ->(by) { stats.country_shares(by: by) }, split: "country", y_title: "Share of views",
   note: "The period's five busiest countries keep the same colour in every bar; Unknown is counted in Other."

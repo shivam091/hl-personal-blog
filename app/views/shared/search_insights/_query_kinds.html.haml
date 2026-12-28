@@ -4,9 +4,10 @@
     actions: chart_granularity_picker(branded_by, "Branded and non-branded clicks", "branded-by", param: branded_by.param)} do
     - daily = query_groups.daily_brand_clicks
     %div{class: "border-b border-slate-200 px-4 py-3"}
-      = line_chart(branded_by.dates(dates), [ChartsHelper::Series.new(name: "Non-branded", values: branded_by.sums(dates, daily[Google::SearchConsole::QueryGroups::NON_BRANDED])),
-        ChartsHelper::Series.new(name: "Branded", values: branded_by.sums(dates, daily[Google::SearchConsole::QueryGroups::BRANDED]), dashed: true)],
-        y_title: "Clicks", label: "#{noun} clicks per #{branded_by.by} from branded and non-branded queries", per: branded_by.per, unsettled: unsettled)
+      = in_place_buckets(branded_by) do |bucket|
+        = line_chart(bucket.dates(dates), [ChartsHelper::Series.new(name: "Non-branded", values: bucket.sums(dates, daily[Google::SearchConsole::QueryGroups::NON_BRANDED])),
+          ChartsHelper::Series.new(name: "Branded", values: bucket.sums(dates, daily[Google::SearchConsole::QueryGroups::BRANDED]), dashed: true)],
+          y_title: "Clicks", label: "#{noun} clicks per #{bucket.by} from branded and non-branded queries", per: bucket.per, unsettled: unsettled)
     = render "shared/search_insights/query_groups", groups: query_groups.brand_split, heading: "Queries",
       previous: previous_query_groups&.brand_split
     %p{class: footnote_class}

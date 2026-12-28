@@ -17,7 +17,7 @@
     = icon("download", size: 14)
     Export CSV
 
-= render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering, keep: []
+= render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering, keep: [@picks]
 
 - if !content.any?
   = render "shared/empty_state", message: "No feed entries yet. Sync them from Feed entries."
@@ -169,29 +169,29 @@
               %td{class: "px-3 py-1.5 whitespace-nowrap text-slate-500"}= row.stop ? "##{row.stop}" : "—"
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "reading"), "Every entry as CSV")
 
-  - decay_months = params[:decay_months].to_i.presence_in(ContentStats::DECAY_SPANS) || ContentStats::DECAY_MONTHS
-  - decay_picker = chart_param_picker(:decay_months, "Age against views span", ContentStats::DECAY_SPANS.map { |months| ["#{months} months", months] }, decay_months)
+  - decay_picker = chart_param_picker(:decay_months, "Age against views span", ContentStats::DECAY_SPANS.map { |months| ["#{months} months", months] }, @picks.decay_months)
   %div{class: "mb-6"}
     = render layout: "shared/card", locals: {id: "decay", title: "Age against views", icon: "clock", actions: decay_picker} do
-      - points = content.decay_points(months: decay_months)
-      %p{class: lead_note_class}
-        Each entry's views in the period against how long it had been out by the period's end, over its first
-        #{decay_months} months. High on the right are holding up; low on the right have faded.
-      - if points.empty? || points.all? { |point| point.item.views.zero? }
-        %p{class: empty_note_class} No entry in its first #{decay_months} months was read in this period.
-      - else
-        - colors = FeedEntry::TYPES.zip(ChartsHelper::SHARE_COLORS).to_h
-        -# Always the whole span, so entries of the same age sit in the same
-        -# place whichever period is picked.
-        - x_max = decay_months
-        %div{class: "px-4 py-3"}
-          = scatter_chart(points.map { |point| ChartsHelper::ScatterPoint.new(x: point.age_months, y: point.item.views, color: colors[point.item.type],
-              tip: chart_tip(point.item.entry.name, [{value: number_with_delimiter(point.item.views), name: "Views", color: colors[point.item.type]},
-                {value: l(point.item.entry.published_at.to_date), name: "Published"}, {value: point.item.type.capitalize, name: "Type"}])) },
-            x_min: 0, x_max: x_max, x_ticks: [0, x_max / 4.0, x_max / 2.0, x_max * 3 / 4.0, x_max],
-            x_tick: ->(months) { number_with_precision(months, precision: 1, strip_insignificant_zeros: true) }, y_tick: ->(views) { compact_number(views) },
-            x_title: "Months since publishing", y_title: "Views", label: "Views in the period against each entry's age",
-            key: colors.map { |type, color| [type.pluralize.capitalize, color] })
+      = in_place(:decay_months, ContentStats::DECAY_SPANS, picked: @picks.decay_months, usual: ContentStats::DECAY_MONTHS) do |decay_months|
+        - points = content.decay_points(months: decay_months)
+        %p{class: lead_note_class}
+          Each entry's views in the period against how long it had been out by the period's end, over its first
+          #{decay_months} months. High on the right are holding up; low on the right have faded.
+        - if points.empty? || points.all? { |point| point.item.views.zero? }
+          %p{class: empty_note_class} No entry in its first #{decay_months} months was read in this period.
+        - else
+          - colors = FeedEntry::TYPES.zip(ChartsHelper::SHARE_COLORS).to_h
+          -# Always the whole span, so entries of the same age sit in the same
+          -# place whichever period is picked.
+          - x_max = decay_months
+          %div{class: "px-4 py-3"}
+            = scatter_chart(points.map { |point| ChartsHelper::ScatterPoint.new(x: point.age_months, y: point.item.views, color: colors[point.item.type],
+                tip: chart_tip(point.item.entry.name, [{value: number_with_delimiter(point.item.views), name: "Views", color: colors[point.item.type]},
+                  {value: l(point.item.entry.published_at.to_date), name: "Published"}, {value: point.item.type.capitalize, name: "Type"}])) },
+              x_min: 0, x_max: x_max, x_ticks: [0, x_max / 4.0, x_max / 2.0, x_max * 3 / 4.0, x_max],
+              x_tick: ->(months) { number_with_precision(months, precision: 1, strip_insignificant_zeros: true) }, y_tick: ->(views) { compact_number(views) },
+              x_title: "Months since publishing", y_title: "Views", label: "Views in the period against each entry's age",
+              key: colors.map { |type, color| [type.pluralize.capitalize, color] })
 
   %div{class: split_grid_class}
     = render layout: "shared/card", locals: {id: "refresh", title: "Worth refreshing", icon: "refresh"} do
@@ -283,81 +283,83 @@
         %p{class: footnote_class}
           An entry in several categories counts in each, so the rows can add up to more than the site's total.
 
-  - calendar_type = params[:calendar_type].presence_in(FeedEntry::TYPES)
-  - weeks = content.calendar(type: calendar_type)
-  - days = weeks.flatten.compact
-  - type_picker = chart_param_picker(:calendar_type, "Publishing calendar entry type", feed_type_choices, calendar_type, include_blank: "All entries")
+  - type_picker = chart_param_picker(:calendar_type, "Publishing calendar entry type", feed_type_choices, @picks.calendar_type, include_blank: "All entries")
   %div{class: "mb-6"}
     = render layout: "shared/card", locals: {id: "calendar", title: "Publishing calendar", icon: "calendar", actions: type_picker} do
-      - max = days.map { |day| day.entries.size }.max.to_i
-      %div{class: "px-4 py-3"}
-        = chart_tooltip(label: "#{(calendar_type || "entry").pluralize.capitalize} published each day over the last year") do
-          %div{class: "relative overflow-x-auto pb-1"}
-            -# Shared out across the card, so a wide screen isn't left with a
-            -# band of empty card, and a narrow one scrolls rather than
-            -# shrinking the squares unreadably.
-            %div{class: "grid min-w-max gap-0.5 text-xs text-slate-400 sm:min-w-0", style: "grid-template-columns: auto repeat(#{weeks.size}, minmax(0.75rem, 1fr))"}
-              %span
-              - weeks.each do |week|
-                - first = week.find { |day| day&.date&.day == 1 }
-                %span{class: "h-4 whitespace-nowrap", aria: {hidden: true}}= l(first.date, format: "%b") if first
-              - %w[Mon Tue Wed Thu Fri Sat Sun].each_with_index do |weekday, row|
-                %span{class: "flex items-center pr-1.5", aria: {hidden: true}}= weekday if row.even?
+      = in_place(:calendar_type, ["", *FeedEntry::TYPES], picked: @picks.calendar_type.to_s, usual: "") do |picked|
+        - calendar_type = picked.presence
+        - weeks = content.calendar(type: calendar_type)
+        - days = weeks.flatten.compact
+        - max = days.map { |day| day.entries.size }.max.to_i
+        %div{class: "px-4 py-3"}
+          = chart_tooltip(label: "#{(calendar_type || "entry").pluralize.capitalize} published each day over the last year") do
+            %div{class: "relative overflow-x-auto pb-1"}
+              -# Shared out across the card, so a wide screen isn't left with a
+              -# band of empty card, and a narrow one scrolls rather than
+              -# shrinking the squares unreadably.
+              %div{class: "grid min-w-max gap-0.5 text-xs text-slate-400 sm:min-w-0", style: "grid-template-columns: auto repeat(#{weeks.size}, minmax(0.75rem, 1fr))"}
+                %span
                 - weeks.each do |week|
-                  - day = week[row]
-                  - if day.nil?
-                    %span
-                  - else
-                    - count = day.entries.size
-                    = heat_cell(nil, count, max, height: nil, class: "aspect-square !p-0", empty: "bg-slate-100", rounded: "rounded-sm",
-                      tip: chart_tip(l(day.date, format: "%a, %-d %b, %Y"),
-                        [{value: count.to_s, name: "entry".pluralize(count).upcase_first}, *day.entries.map { |entry| {value: entry.type.capitalize, name: entry.name} }]))
-        %div{class: "mt-2 flex items-center gap-1.5 text-xs text-slate-500", aria: {hidden: true}}
-          None
-          %span{class: "size-3 rounded-sm bg-slate-100"}
-          %span{class: "ml-2"} Fewer
-          - ChartsHelper::HEAT_CLASSES.drop(1).each do |heat|
-            %span{class: "size-3 rounded-sm #{heat}"}
-          More
-      - published = days.reject { |day| day.entries.empty? }
-      %p{class: footnote_class}
-        #{pluralize(published.sum { |day| day.entries.size }, calendar_type || "entry")} on #{pluralize(published.size, "day")} since
-        #{l(days.first.date)}. #{calendar_type ? "Only #{calendar_type.pluralize}" : "Every entry"}, whatever the period.
+                  - first = week.find { |day| day&.date&.day == 1 }
+                  %span{class: "h-4 whitespace-nowrap", aria: {hidden: true}}= l(first.date, format: "%b") if first
+                - %w[Mon Tue Wed Thu Fri Sat Sun].each_with_index do |weekday, row|
+                  %span{class: "flex items-center pr-1.5", aria: {hidden: true}}= weekday if row.even?
+                  - weeks.each do |week|
+                    - day = week[row]
+                    - if day.nil?
+                      %span
+                    - else
+                      - count = day.entries.size
+                      = heat_cell(nil, count, max, height: nil, class: "aspect-square !p-0", empty: "bg-slate-100", rounded: "rounded-sm",
+                        tip: chart_tip(l(day.date, format: "%a, %-d %b, %Y"),
+                          [{value: count.to_s, name: "entry".pluralize(count).upcase_first}, *day.entries.map { |entry| {value: entry.type.capitalize, name: entry.name} }]))
+          %div{class: "mt-2 flex items-center gap-1.5 text-xs text-slate-500", aria: {hidden: true}}
+            None
+            %span{class: "size-3 rounded-sm bg-slate-100"}
+            %span{class: "ml-2"} Fewer
+            - ChartsHelper::HEAT_CLASSES.drop(1).each do |heat|
+              %span{class: "size-3 rounded-sm #{heat}"}
+            More
+        - published = days.reject { |day| day.entries.empty? }
+        %p{class: footnote_class}
+          #{pluralize(published.sum { |day| day.entries.size }, calendar_type || "entry")} on #{pluralize(published.size, "day")} since
+          #{l(days.first.date)}. #{calendar_type ? "Only #{calendar_type.pluralize}" : "Every entry"}, whatever the period.
 
-  - gaps_type = params[:gaps_type].presence_in(FeedEntry::TYPES)
-  - gaps_type_picker = chart_param_picker(:gaps_type, "Days between entries entry type", feed_type_choices, gaps_type, include_blank: "All entries")
+  - gaps_type_picker = chart_param_picker(:gaps_type, "Days between entries entry type", feed_type_choices, @picks.gaps_type, include_blank: "All entries")
   %div{class: "mb-6"}
     = render layout: "shared/card", locals: {id: "gaps", title: "Days between entries", icon: "timer", actions: gaps_type_picker} do
-      - rhythm = content.rhythm(type: gaps_type)
-      - if rhythm.nil?
-        %p{class: empty_note_class}= gaps_type ? "No #{gaps_type.pluralize} published yet." : "Nothing published yet."
-      - else
-        - figure_class = "text-lg font-semibold tabular-nums text-slate-900"
-        - note_class = "text-xs text-slate-500"
-        - term_class = "flex items-center gap-1.5 text-xs font-medium text-slate-500"
-        -# Relative, so a hint opens under its whole tile rather than off a
-        -# narrow screen.
-        %dl{class: "grid grid-cols-2 gap-x-6 gap-y-3 border-b border-slate-200 px-4 py-3 sm:grid-cols-3 lg:grid-cols-5"}
-          - content_rhythm_tiles(rhythm).each do |term, hint, figure, note|
-            %div{class: "relative"}
-              %dt{class: term_class}
-                = term
-                = render "shared/hint", label: term, text: hint
-              %dd{class: figure_class}= figure
-              - if note
-                %dd{class: note_class}= note
-        - since = (Date.current - 52.weeks).beginning_of_week
-        - recent = content.gaps(type: gaps_type).select { |gap| gap.to >= since }
-        %div{class: "px-4 py-3"}
-          - if recent.empty?
-            %p{class: "text-sm text-slate-500"} No two publishing days in the last year to measure between.
-          - else
-            = time_chart(recent.map { |gap| [gap.to, gap.days] }, y_title: "Days since the one before", x_title: "Publishing day",
-              label: "Days since the publishing day before, for each publishing day in the last year#{" with a #{gaps_type}" if gaps_type}",
-              zoom: false)
-        %p{class: footnote_class}
-          #{gaps_type ? "Only #{gaps_type.pluralize}" : "Every entry"}, whatever the period. A streak is a run of weeks with at least one
-          #{gaps_type || "entry"}; two #{(gaps_type || "entry").pluralize} on one day count as one publishing day.
+      = in_place(:gaps_type, ["", *FeedEntry::TYPES], picked: @picks.gaps_type.to_s, usual: "") do |picked|
+        - gaps_type = picked.presence
+        - rhythm = content.rhythm(type: gaps_type)
+        - if rhythm.nil?
+          %p{class: empty_note_class}= gaps_type ? "No #{gaps_type.pluralize} published yet." : "Nothing published yet."
+        - else
+          - figure_class = "text-lg font-semibold tabular-nums text-slate-900"
+          - note_class = "text-xs text-slate-500"
+          - term_class = "flex items-center gap-1.5 text-xs font-medium text-slate-500"
+          -# Relative, so a hint opens under its whole tile rather than off a
+          -# narrow screen.
+          %dl{class: "grid grid-cols-2 gap-x-6 gap-y-3 border-b border-slate-200 px-4 py-3 sm:grid-cols-3 lg:grid-cols-5"}
+            - content_rhythm_tiles(rhythm).each do |term, hint, figure, note|
+              %div{class: "relative"}
+                %dt{class: term_class}
+                  = term
+                  = render "shared/hint", label: term, text: hint
+                %dd{class: figure_class}= figure
+                - if note
+                  %dd{class: note_class}= note
+          - since = (Date.current - 52.weeks).beginning_of_week
+          - recent = content.gaps(type: gaps_type).select { |gap| gap.to >= since }
+          %div{class: "px-4 py-3"}
+            - if recent.empty?
+              %p{class: "text-sm text-slate-500"} No two publishing days in the last year to measure between.
+            - else
+              = time_chart(recent.map { |gap| [gap.to, gap.days] }, y_title: "Days since the one before", x_title: "Publishing day",
+                label: "Days since the publishing day before, for each publishing day in the last year#{" with a #{gaps_type}" if gaps_type}",
+                zoom: false)
+          %p{class: footnote_class}
+            #{gaps_type ? "Only #{gaps_type.pluralize}" : "Every entry"}, whatever the period. A streak is a run of weeks with at least one
+            #{gaps_type || "entry"}; two #{(gaps_type || "entry").pluralize} on one day count as one publishing day.
 
   = render layout: "shared/card", locals: {id: "cadence", title: "Published per month", icon: "calendar"} do
     - months = content.cadence

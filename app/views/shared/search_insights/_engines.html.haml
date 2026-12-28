@@ -17,17 +17,18 @@
           Against #{metric_value(share_before, :percent)} in #{compared}:
           = metric_change(share * 100, share_before * 100, CompareHelper::MORE_IS_BETTER)
       %div{class: "border-b border-slate-200 px-4 py-3"}
-        - shares = engines.share(share_by)
-        - if shares.compact.any?
-          - share_now = ChartsHelper::Series.new(name: "#{noun}'s share", values: shares)
-          - lines = [share_now]
-          - if share_before
-            - lines << ChartsHelper::Series.new(name: "#{noun}'s share, #{compared}", values: aligned(engines.share(share_by, @period.previous), share_by.dates(dates).size),
-              dotted: true, color: ChartsHelper::LINE_COLORS.first, against: share_now)
-          = line_chart(share_by.dates(dates), lines, y_title: "% of search clicks", unit: "%", per: share_by.per,
-            label: "#{noun}'s clicks as a share of #{noun}'s and Google's together per #{share_by.by}")
-        - else
-          %p{class: "text-sm text-slate-500"} No day in #{@period} has both engines' figures.
+        = in_place_buckets(share_by) do |bucket|
+          - shares = engines.share(bucket)
+          - if shares.compact.any?
+            - share_now = ChartsHelper::Series.new(name: "#{noun}'s share", values: shares)
+            - lines = [share_now]
+            - if share_before
+              - lines << ChartsHelper::Series.new(name: "#{noun}'s share, #{compared}", values: aligned(engines.share(bucket, @period.previous), bucket.dates(dates).size),
+                dotted: true, color: ChartsHelper::LINE_COLORS.first, against: share_now)
+            = line_chart(bucket.dates(dates), lines, y_title: "% of search clicks", unit: "%", per: bucket.per,
+              label: "#{noun}'s clicks as a share of #{noun}'s and Google's together per #{bucket.by}")
+          - else
+            %p{class: "text-sm text-slate-500"} No day in #{@period} has both engines' figures.
 
       - tabs = [["pages", "Pages", engines.pages, "No page was shown on either engine in this period."],
         ["queries", "Queries", engines.queries, "No query in this period."],

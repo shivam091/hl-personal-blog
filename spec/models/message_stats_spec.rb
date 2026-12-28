@@ -87,7 +87,7 @@ RSpec.describe MessageStats do
   end
 
   it "lays them out by the bucket picked" do
-    expect(described_class.new(period, by: "week").timeline.first).to eq([Date.new(2026, 9, 28), Date.new(2026, 10, 5)])
+    expect(described_class.new(period).timeline(by: "week").first).to eq([Date.new(2026, 9, 28), Date.new(2026, 10, 5)])
   end
 
   it "lists unmarked messages oldest first, and people who wrote more than once" do

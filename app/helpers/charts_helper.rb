@@ -402,6 +402,15 @@ module ChartsHelper
     @chart_mark_ids = names
   end
 
+  # Or charts drawn but not shown would take ids another card's marks have on
+  # the page, and the wrong ones would move.
+  def own_chart_marks(scope)
+    outer, @chart_mark_scope = @chart_mark_scope, scope
+    redrawn_chart { yield }
+  ensure
+    @chart_mark_scope = outer
+  end
+
   # Bars across rather than up, so long names stay readable. The readout
   # repeats the name in full because a touch screen never shows a title.
   # Round gridlines so a bar's length can be read off the axis as well as
@@ -620,7 +629,7 @@ module ChartsHelper
   # counted, in this period or the one compared with, only the countries are
   # drawn, with no readouts, shading or key, so the map and globe still show
   # the world rather than a blank card or a tooltip of noughts.
-  def world_map(counts, label:, unit:, previous: nil, previous_name: nil, links: {}, details: {}, also: [])
+  def world_map(counts, label:, unit:, previous: nil, previous_name: nil, links: {}, details: {}, also: [], outlines: true)
     max = counts.values.max.to_i
     counted = max.positive? || previous.to_h.values.any?(&:positive?)
     off_map = counts.reject { |code, count| WorldMap.codes.include?(code) || code == CountryCodes::UNKNOWN || count.zero? }
@@ -634,7 +643,8 @@ module ChartsHelper
               tag.svg(viewBox: "0 0 #{WorldMap.width} #{WorldMap.height}", width: WorldMap.width, height: WorldMap.height,
                 role: "img", aria: {label: label}, class: "h-auto w-full", data: {map_zoom_target: "svg"}) do
                 safe_join(WorldMap.countries.map do |country|
-                  next tag.path(d: country.path, class: [MAP_EMPTY_FILL, "stroke-white"], "stroke-width": 0.5, data: {code: country.code}) unless counted
+                  outline_path = (country.path if outlines)
+                  next tag.path(d: outline_path, class: [MAP_EMPTY_FILL, "stroke-white"], "stroke-width": 0.5, data: {code: country.code}) unless counted
 
                   count = counts.fetch(country.code, 0)
                   rows = [{value: number_with_delimiter(count), name: unit.pluralize(count).upcase_first}]
@@ -648,7 +658,7 @@ module ChartsHelper
                   end
                   rows += also.flat_map { |name, others, earlier| map_reading(name, others.fetch(country.code, 0), earlier&.fetch(country.code, 0), previous_name) }
                   rows += details[country.code].to_a.map { |name, value| {value: number_with_delimiter(value), name: name} }
-                  tag.path(d: country.path, class: [map_fill(count, max), outline, "chart-appear hover:opacity-75 data-active:opacity-75"], "stroke-width": width,
+                  tag.path(d: outline_path, class: [map_fill(count, max), outline, "chart-appear hover:opacity-75 data-active:opacity-75"], "stroke-width": width,
                     style: "--chart-delay: #{map_delay(count, max)}ms",
                     data: chart_tip("#{country_flag(country.code)} #{country.name}", rows, href: links[country.code]).merge(code: country.code, count: count))
                 end)
@@ -1092,7 +1102,7 @@ module ChartsHelper
   # ones grow. Points can't tell them apart, since a shared scale moves them
   # when a line joins it.
   def chart_mark_id(*parts)
-    digest = Digest::MD5.hexdigest(parts.to_json).first(12)
+    digest = Digest::MD5.hexdigest([*@chart_mark_scope, *parts].to_json).first(12)
     @chart_mark_ids ||= Hash.new(0)
     repeat = @chart_mark_ids[digest] += 1
     ["chart", digest, (repeat if repeat > 1)].compact.join("-")

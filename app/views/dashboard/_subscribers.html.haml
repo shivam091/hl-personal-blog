@@ -11,9 +11,10 @@
     %div
       -# Beside the chart it switches, since the list's size stays by day.
       %div{class: "mb-1 flex items-center justify-between gap-3"}
-        %p{class: "text-xs font-medium text-slate-500"} New per #{granularity.by}
+        %p{class: "text-xs font-medium text-slate-500"}= in_place_title(granularity) { |by| "New per #{by}" }
         = chart_granularity_picker(granularity, "New subscribers", "subscribers-by", param: granularity.param)
-      = compared_time_chart(granularity.dates(dates).zip(granularity.sums(dates, stats.daily(:subscribers))), y_title: "New subscribers",
-        label: "New subscribers by #{granularity.by}", per: granularity.per,
-        events: granularity.events(published), event_name: "Published", previous_name: before.to_s,
-        previous: (granularity.sums_for(before, stats.daily(:subscribers, before)) if before))
+      = in_place_buckets(granularity) do |bucket|
+        = compared_time_chart(bucket.dates(dates).zip(bucket.sums(dates, stats.daily(:subscribers))), y_title: "New subscribers",
+          label: "New subscribers by #{bucket.by}", per: bucket.per,
+          events: bucket.events(published), event_name: "Published", previous_name: before.to_s,
+          previous: (bucket.sums_for(before, stats.daily(:subscribers, before)) if before))

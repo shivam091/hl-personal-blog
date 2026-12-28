@@ -22,9 +22,10 @@
             %dd{class: "mt-1 text-lg font-semibold tabular-nums text-slate-900"}= value.nil? ? "—" : number_with_delimiter(value)
       %div{class: "px-4 py-3"}
         - if ai.daily_citations.compact.any?
-          = line_chart(citations_by.dates(dates), [ChartsHelper::Series.new(name: "Citations", values: citations_by.sums(dates, ai.daily_citations)),
-            ChartsHelper::Series.new(name: "Bing clicks", values: citations_by.sums(dates, search.daily(:clicks)), dashed: true)],
-            y_title: "Citations and clicks", per: citations_by.per, label: "AI citations and Bing clicks per #{citations_by.by}")
+          = in_place_buckets(citations_by) do |bucket|
+            = line_chart(bucket.dates(dates), [ChartsHelper::Series.new(name: "Citations", values: bucket.sums(dates, ai.daily_citations)),
+              ChartsHelper::Series.new(name: "Bing clicks", values: bucket.sums(dates, search.daily(:clicks)), dashed: true)],
+              y_title: "Citations and clicks", per: bucket.per, label: "AI citations and Bing clicks per #{bucket.by}")
         - else
           %p{class: "text-sm text-slate-500"} No AI Performance days uploaded for #{@period}.
       %p{class: footnote_class}

@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus";
 import { Turbo } from "@hotwired/turbo-rails";
+import { choose, keepAddress, parse, redraw } from "controllers/in_place";
 
 /*
   Asking the server on every tick would hold the chart up for figures it had
@@ -20,20 +21,15 @@ export default class extends Controller {
     if (!this.redraw()) return Turbo.visit(url.toString(), { action: "replace", refresh: { method: "morph", scroll: "preserve" } });
 
     this.boxTargets.forEach((box) => box.toggleAttribute("checked", box.checked));
-    Turbo.navigator.history.replace(url);
-    // Else Turbo would keep this page for the address it was first opened at.
-    Turbo.session.view.lastRenderedLocation = url;
+    keepAddress(url);
   }
 
   get picked() {
     return this.boxTargets.filter((box) => box.checked).map((box) => box.value);
   }
 
-  // So the usual pair keeps one address, the one without it, as the server's own links have.
   carry(params) {
-    const trend = this.picked.join(",");
-    if (trend === this.usualValue) params.delete("trend");
-    else params.set("trend", trend);
+    choose(params, "trend", this.picked.join(","), this.usualValue);
   }
 
   redraw() {
@@ -55,30 +51,21 @@ export default class extends Controller {
 
   drawChart({ region, full }) {
     clearTimeout(this.pending);
-    const next = this.chart(full);
-    const motions = [ ...region.querySelectorAll("[data-controller~='chart-motion']") ]
-      .map((element) => this.application.getControllerForElementAndIdentifier(element, "chart-motion")).filter(Boolean);
-    const wait = Math.max(0, ...motions.map((motion) => motion.prepare(next, region)));
-    const draw = () => {
-      Turbo.morphChildren(region, next);
-      motions.forEach((motion) => motion.slide());
-    };
-    if (wait) this.pending = setTimeout(draw, wait);
-    else draw();
+    this.pending = redraw(this.application, region, this.chart(full));
   }
 
   // With none ticked the table shows every figure, so it never goes empty.
   columns({ html }) {
-    const part = this.parse(html);
+    const part = parse(html);
     if (this.picked.length) this.prune(part);
     return part;
   }
 
   chart({ html, empty, axes, names }) {
     const { picked } = this;
-    if (!picked.length) return this.parse(empty);
+    if (!picked.length) return parse(empty);
 
-    const part = this.parse(html);
+    const part = parse(html);
     this.prune(part);
     part.querySelectorAll("[data-axes]").forEach((side) => {
       side.innerHTML = side.dataset.axes.split(",").map((place) => axes[picked[place]]?.[place] ?? "").join("");
@@ -93,12 +80,6 @@ export default class extends Controller {
     part.querySelectorAll("[aria-label]").forEach((element) => {
       element.setAttribute("aria-label", element.getAttribute("aria-label").replace(every, sentence(picked)));
     });
-    return part;
-  }
-
-  parse(html) {
-    const part = document.createElement("div");
-    part.innerHTML = html;
     return part;
   }
 

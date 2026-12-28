@@ -39,10 +39,11 @@
     = render layout: "shared/card", locals: {id: "requests-by-status", title: "Requests by status", icon: "bar-chart",
       actions: chart_granularity_picker(@granularity, "Requests", "requests-by")} do
       %div{class: "px-4 py-3"}
-        - buckets = @granularity.dates(requests.dates)
-        = stacked_chart(buckets, request_status_series(requests, @granularity),
-          y_title: "Requests", label: "Requests per #{@granularity.by}, split by status class", per: @granularity.per,
-          previous: (aligned(@granularity.sums(before.dates, before.daily_totals), buckets.size) if before), previous_name: vs)
+        = in_place_buckets(@granularity) do |bucket|
+          - buckets = bucket.dates(requests.dates)
+          = stacked_chart(buckets, request_status_series(requests, bucket),
+            y_title: "Requests", label: "Requests per #{bucket.by}, split by status class", per: bucket.per,
+            previous: (aligned(bucket.sums(before.dates, before.daily_totals), buckets.size) if before), previous_name: vs)
 
     = render layout: "shared/card", locals: {id: "response-times", title: "Response time", icon: "clock"} do
       %div{class: "px-4 py-3"}

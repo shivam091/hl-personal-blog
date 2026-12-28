@@ -12,9 +12,10 @@
         from #{noun} search#{" (#{number_to_percentage(arrived * 100.0 / clicks, precision: 0)} of the clicks)" if clicks.positive?}.
         They never match exactly, as a blocked tracker loses a visit, but a gap that keeps growing says one of them stopped counting.
       %div{class: "border-b border-slate-200 px-4 py-3"}
-        = line_chart(visits_by.dates(dates), [ChartsHelper::Series.new(name: "#{noun} clicks", values: visits_by.sums(dates, search.daily(:clicks))),
-          ChartsHelper::Series.new(name: "Visits from #{noun}", values: visits_by.sums(dates, visits.daily), dashed: true)],
-          y_title: "Clicks and visits", per: visits_by.per, label: "#{noun} clicks and Mixpanel visits from #{noun} search per #{visits_by.by}")
+        = in_place_buckets(visits_by) do |bucket|
+          = line_chart(bucket.dates(dates), [ChartsHelper::Series.new(name: "#{noun} clicks", values: bucket.sums(dates, search.daily(:clicks))),
+            ChartsHelper::Series.new(name: "Visits from #{noun}", values: bucket.sums(dates, visits.daily), dashed: true)],
+            y_title: "Clicks and visits", per: bucket.per, label: "#{noun} clicks and Mixpanel visits from #{noun} search per #{bucket.by}")
       - landed = visits.by_page
       - pages = search.pages
       - paths = engine_visit_paths(pages, landed)

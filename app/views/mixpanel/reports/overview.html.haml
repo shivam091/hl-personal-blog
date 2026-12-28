@@ -50,23 +50,25 @@
     = render layout: "shared/card", locals: {id: "daily", title: "Visitors, sessions and page views", icon: "trending-up",
       actions: chart_granularity_picker(@visitors_by, "Figures", "visitors-by", param: @visitors_by.param)} do
       %div{class: "px-4 py-3"}
-        = line_chart(@visitors_by.dates(report.dates), [ChartsHelper::Series.new(name: "Visitors", values: @visitors_by.sums(report.dates, report.daily(:visitors))),
-          ChartsHelper::Series.new(name: "Sessions", values: @visitors_by.sums(report.dates, report.daily(:sessions))),
-          ChartsHelper::Series.new(name: "Page views", values: @visitors_by.sums(report.dates, report.daily(:page_views)), dashed: true)],
-          y_title: "Count", label: "Mixpanel visitors, sessions and page views per #{@visitors_by.by}", per: @visitors_by.per)
+        = in_place_buckets(@visitors_by) do |bucket|
+          = line_chart(bucket.dates(report.dates), [ChartsHelper::Series.new(name: "Visitors", values: bucket.sums(report.dates, report.daily(:visitors))),
+            ChartsHelper::Series.new(name: "Sessions", values: bucket.sums(report.dates, report.daily(:sessions))),
+            ChartsHelper::Series.new(name: "Page views", values: bucket.sums(report.dates, report.daily(:page_views)), dashed: true)],
+            y_title: "Count", label: "Mixpanel visitors, sessions and page views per #{bucket.by}", per: bucket.per)
         %p{class: footnote_class} A day's visitors are added up over a week or month, so a reader who came on two days counts twice there.
       = csv_footer(mixpanel_export_url("daily"), "CSV by day")
 
     = render layout: "shared/card", locals: {id: "quality", title: "Visit quality", icon: "timer",
       actions: chart_granularity_picker(@quality_by, "Visit quality", "quality-by", param: @quality_by.param)} do
       %div{class: "px-4 py-3"}
-        - sum = ->(measure) { @quality_by.sums(report.dates, report.daily(measure)) }
-        - goals, engaged, sessions = sum.(:goals), sum.(:engaged), sum.(:sessions)
-        - colors = ChartsHelper::SHARE_COLORS
-        = stacked_chart(@quality_by.dates(report.dates), [ChartsHelper::Series.new(name: "Reached a goal", values: goals, color: colors[2]),
-          ChartsHelper::Series.new(name: "Engaged", values: engaged.zip(goals).map { |all, goal| all && all - goal.to_i }, color: colors[0]),
-          ChartsHelper::Series.new(name: "Bounced", values: sessions.zip(engaged).map { |all, kept| all && all - kept.to_i }, color: "#cbd5e1")],
-          per: @quality_by.per, y_title: "Sessions", total_name: "Sessions", label: "Sessions per #{@quality_by.by} that reached a goal, were engaged, or bounced")
+        = in_place_buckets(@quality_by) do |bucket|
+          - sum = ->(measure) { bucket.sums(report.dates, report.daily(measure)) }
+          - goals, engaged, sessions = sum.(:goals), sum.(:engaged), sum.(:sessions)
+          - colors = ChartsHelper::SHARE_COLORS
+          = stacked_chart(bucket.dates(report.dates), [ChartsHelper::Series.new(name: "Reached a goal", values: goals, color: colors[2]),
+            ChartsHelper::Series.new(name: "Engaged", values: engaged.zip(goals).map { |all, goal| all && all - goal.to_i }, color: colors[0]),
+            ChartsHelper::Series.new(name: "Bounced", values: sessions.zip(engaged).map { |all, kept| all && all - kept.to_i }, color: "#cbd5e1")],
+            per: bucket.per, y_title: "Sessions", total_name: "Sessions", label: "Sessions per #{bucket.by} that reached a goal, were engaged, or bounced")
       = csv_footer(mixpanel_export_url("visit-quality"), "CSV by day")
 
   -# Without an earlier period holding data nothing is compared, so a first period's rows don't all read as new.

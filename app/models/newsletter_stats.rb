@@ -68,8 +68,8 @@ class NewsletterStats
 
   # Undelivered is what's still failed, since a resend that gets through
   # clears it. Not split by country, as a send goes to the whole list.
-  def sends(within = period)
-    bucket = ChartGranularity::BUCKETS.fetch(sends_by.to_s)
+  def sends(within = period, by: sends_by)
+    bucket = ChartGranularity::BUCKETS.fetch(by.to_s)
     entries = within.apply_times(FeedEntry, :notified_at)
                 .only(:notified_at, :notified_count, :notification_failures)
                 .to_a

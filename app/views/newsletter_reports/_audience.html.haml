@@ -57,17 +57,18 @@
 
 %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-3"}
   = render layout: "shared/card",
-    locals: {id: "unsubscribes-over-time", title: "Unsubscribes by #{granularity.by}", icon: "log-out",
+    locals: {id: "unsubscribes-over-time", title: in_place_title(granularity) { |by| "Unsubscribes by #{by}" }, icon: "log-out",
       actions: chart_granularity_picker(granularity, "Unsubscribes", "unsubscribes-by", param: granularity.param)} do
     %div{class: "px-4 py-3"}
-      - buckets = audience.unsubscribes_over_time(by: granularity.by)
-      - if buckets.sum { |_, count| count.to_i }.zero?
-        %p{class: "text-sm text-slate-500"} Nobody left in this period.
-      - else
-        - earlier = audience.unsubscribes_over_time(compared, by: granularity.by).map(&:last) if compared && counted_before
-        = compared_bars(buckets.map(&:first), buckets.map(&:last), previous: earlier,
-          previous_name: previous.to_s, label: "Readers who left the list each #{granularity.by}",
-          y_title: "Unsubscribes", per: granularity.per)
+      = in_place_buckets(granularity) do |bucket|
+        - buckets = audience.unsubscribes_over_time(by: bucket.by)
+        - if buckets.sum { |_, count| count.to_i }.zero?
+          %p{class: "text-sm text-slate-500"} Nobody left in this period.
+        - else
+          - earlier = audience.unsubscribes_over_time(compared, by: bucket.by).map(&:last) if compared && counted_before
+          = compared_bars(buckets.map(&:first), buckets.map(&:last), previous: earlier,
+            previous_name: previous.to_s, label: "Readers who left the list each #{bucket.by}",
+            y_title: "Unsubscribes", per: bucket.per)
 
   = render layout: "shared/card",
     locals: {id: "unsubscribe-methods", title: "How they left", icon: "mouse-pointer"} do

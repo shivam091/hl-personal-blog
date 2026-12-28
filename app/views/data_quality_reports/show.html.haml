@@ -33,15 +33,16 @@
           %span{class: "block text-xs text-slate-500"}
             #{vs}: #{number_with_delimiter(earlier_own)} by the blog #{metric_change(own_total, earlier_own, CompareHelper::MORE_IS_BETTER)},
             #{number_with_delimiter(earlier_mixpanel)} by Mixpanel #{metric_change(mixpanel_total, earlier_mixpanel, CompareHelper::MORE_IS_BETTER)}
-      - buckets = @granularity.dates(dates)
-      - own = ChartsHelper::Series.new(name: "Blog's own count", values: @granularity.sums(dates, @stats.daily(:views)))
-      - mixpanel_now = ChartsHelper::Series.new(name: "Mixpanel", values: @granularity.sums(dates, @mixpanel.daily_views), dashed: true)
-      - lines = [own, mixpanel_now]
-      - if vs
-        - lines << ChartsHelper::Series.new(name: "Blog's own count, #{vs}", values: aligned(@granularity.sums_for(earlier_period, @stats.daily(:views, earlier_period)), buckets.size), dotted: true, color: ChartsHelper::LINE_COLORS[0], against: own)
-        - lines << ChartsHelper::Series.new(name: "Mixpanel, #{vs}", values: aligned(@granularity.sums_for(earlier_period, @mixpanel.daily_views(earlier_period)), buckets.size), dotted: true, color: ChartsHelper::LINE_COLORS[1], against: mixpanel_now)
-      = line_chart(buckets, lines, per: @granularity.per,
-        y_title: "Views", label: "The blog's own views against Mixpanel page views, per #{@granularity.by}")
+      = in_place_buckets(@granularity) do |bucket|
+        - buckets = bucket.dates(dates)
+        - own = ChartsHelper::Series.new(name: "Blog's own count", values: bucket.sums(dates, @stats.daily(:views)))
+        - mixpanel_now = ChartsHelper::Series.new(name: "Mixpanel", values: bucket.sums(dates, @mixpanel.daily_views), dashed: true)
+        - lines = [own, mixpanel_now]
+        - if vs
+          - lines << ChartsHelper::Series.new(name: "Blog's own count, #{vs}", values: aligned(bucket.sums_for(earlier_period, @stats.daily(:views, earlier_period)), buckets.size), dotted: true, color: ChartsHelper::LINE_COLORS[0], against: own)
+          - lines << ChartsHelper::Series.new(name: "Mixpanel, #{vs}", values: aligned(bucket.sums_for(earlier_period, @mixpanel.daily_views(earlier_period)), buckets.size), dotted: true, color: ChartsHelper::LINE_COLORS[1], against: mixpanel_now)
+        = line_chart(buckets, lines, per: bucket.per,
+          y_title: "Views", label: "The blog's own views against Mixpanel page views, per #{bucket.by}")
     %p{class: footnote_class}
       Mixpanel misses readers who decline its cookies or block its script, and the blog leaves out hits it takes for bots, so neither count
       is the whole truth; a gap that suddenly widens is the thing to look into.
@@ -60,10 +61,11 @@
           #{number_with_delimiter(@engaged.total)} of #{number_with_delimiter(@engaged.views)} views were engaged, #{@engaged.span}
           - if @engaged.views.positive?
             (#{number_to_percentage(@engaged.total * 100.0 / @engaged.views, precision: 1)})
-        = line_chart(@engaged_by.dates(dates),
-          [ChartsHelper::Series.new(name: "Views", values: @engaged_by.sums(dates, @stats.daily(:views))),
-           ChartsHelper::Series.new(name: "Engaged views", values: @engaged_by.sums(dates, @engaged.daily), dashed: true)],
-          per: @engaged_by.per, y_title: "Views", label: "All views against engaged views, per #{@engaged_by.by}")
+        = in_place_buckets(@engaged_by) do |bucket|
+          = line_chart(bucket.dates(dates),
+            [ChartsHelper::Series.new(name: "Views", values: bucket.sums(dates, @stats.daily(:views))),
+             ChartsHelper::Series.new(name: "Engaged views", values: bucket.sums(dates, @engaged.daily), dashed: true)],
+            per: bucket.per, y_title: "Views", label: "All views against engaged views, per #{bucket.by}")
     -# Before the first flag, a zero would read as no bots rather than nothing checked.
     - if !@stats.country && @suspects_since && @suspects_since <= @period.to
       %p{class: "px-4 py-3 text-sm text-slate-600"}
@@ -81,8 +83,9 @@
     = render layout: "shared/card", locals: {id: "engagement-steps", title: "How far views got", icon: "funnel",
       actions: chart_granularity_picker(@steps_by, "Furthest step", "steps-by", param: @steps_by.param)} do
       %div{class: "px-4 py-3"}
-        = stacked_chart(@steps_by.dates(dates), engagement_step_series(@engaged, @steps_by, dates), per: @steps_by.per, total_name: "Open for 5 seconds or more",
-          y_title: "Views", label: "Views by the furthest step they reached, per #{@steps_by.by}")
+        = in_place_buckets(@steps_by) do |bucket|
+          = stacked_chart(bucket.dates(dates), engagement_step_series(@engaged, bucket, dates), per: bucket.per, total_name: "Open for 5 seconds or more",
+            y_title: "Views", label: "Views by the furthest step they reached, per #{bucket.by}")
       = report_table([report_th("Step"), report_th("Views", :right), report_th("Share", :right)]) do
         - EngagedViews::STEPS.each do |step, name|
           - reached = @engaged.step_total(step)

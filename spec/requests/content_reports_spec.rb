@@ -194,6 +194,12 @@ RSpec.describe "Content report", type: :request do
     expect(gaps_card.text.squish).to include("Every entry, whatever the period.")
   end
 
+  it "keeps what's picked when the period changes" do
+    get content_report_path(decay_months: "12", gaps_type: "snippet")
+
+    expect(page.css("nav[aria-label=Period] a").map { |link| link["href"] }).to all(include("decay_months=12").and(include("gaps_type=snippet")))
+  end
+
   it "ranks categories by views per entry, holding back clicks until Search Console has synced" do
     web = Category.create!(name: "Web")
     FeedEntry.find("https://blog.example.com/post/a").update!(categories: [web])

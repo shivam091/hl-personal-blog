@@ -26,6 +26,10 @@ module Google
         @actions ||= @stats.flat_map { |stat| stat.action_scores.keys }.uniq.sort
       end
 
+      def for(action)
+        self.class.new(@stats, period: period, action: action, previous: @previous)
+      end
+
       def query
         {recaptcha_action: action}.compact
       end

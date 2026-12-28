@@ -92,15 +92,15 @@
       = csv_footer(list_url(@period, @filtering, format: :csv, export: "entries"))
 
 %div{class: split_grid_class}
-  - per = newsletter.sends_by
-  = render layout: "shared/card", locals: {id: "sends", title: "Emails by #{per}", icon: "send",
+  = render layout: "shared/card", locals: {id: "sends", title: in_place_title(@sends_by) { |by| "Emails by #{by}" }, icon: "send",
     actions: chart_granularity_picker(@sends_by, "Emails", "sends-by", param: @sends_by.param)} do
     %div{class: "px-4 py-3"}
       - if (sent + undelivered).zero?
         %p{class: "text-sm text-slate-500"} No new-entry emails sent in #{@period}.
       - else
-        = sends_chart(sends, per: per)
-    = csv_footer(list_url(@period, @filtering, @sends_by, format: :csv, export: "sends"))
+        = in_place_buckets(@sends_by) do |bucket|
+          = sends_chart(newsletter.sends(by: bucket.per), per: bucket.per)
+    = csv_footer(list_url(@period, @filtering, @sends_by, format: :csv, export: "sends"), follow: @sends_by.param)
 
   = render layout: "shared/card",
     locals: {id: "failure-reasons", title: "Why emails failed", icon: "alert-circle"} do

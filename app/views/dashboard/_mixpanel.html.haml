@@ -30,11 +30,12 @@
         change: metric_change(mixpanel.engagement_seconds_per_session, (mixpanel.engagement_seconds_per_session(before) if before), DashboardHelper::HIGHER_IS_BETTER, format: :duration),
         compared_with: previous
     %div{class: "px-4 py-3"}
-      %p{class: "mb-1 text-xs font-medium text-slate-500"} Views per #{granularity.by}
-      - lines = [ChartsHelper::Series.new(name: "Blog's own count", values: granularity.sums(dates, @stats.daily(:views))),
-        ChartsHelper::Series.new(name: "Mixpanel", values: granularity.sums(dates, mixpanel.daily_views), dashed: true)]
-      = line_chart(granularity.dates(dates), lines,
-        y_title: "Views", label: "The blog's own views against Mixpanel page views, per #{granularity.by}", per: granularity.per)
+      = in_place_buckets(granularity) do |bucket|
+        %p{class: "mb-1 text-xs font-medium text-slate-500"} Views per #{bucket.by}
+        - lines = [ChartsHelper::Series.new(name: "Blog's own count", values: bucket.sums(dates, @stats.daily(:views))),
+          ChartsHelper::Series.new(name: "Mixpanel", values: bucket.sums(dates, mixpanel.daily_views), dashed: true)]
+        = line_chart(bucket.dates(dates), lines,
+          y_title: "Views", label: "The blog's own views against Mixpanel page views, per #{bucket.by}", per: bucket.per)
   %p{class: "flex justify-end gap-4 border-t border-slate-200 px-4 py-2 text-xs"}
     = more_link("Overview", mixpanel_overview_path(**@period.query_for))
     = more_link("Acquisition", mixpanel_acquisition_path(**@period.query_for))

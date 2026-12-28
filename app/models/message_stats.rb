@@ -63,18 +63,17 @@ class MessageStats
     end
   end
 
-  attr_reader :period, :country, :by
+  attr_reader :period, :country
 
-  def initialize(period, country: nil, by: "day")
+  def initialize(period, country: nil)
     @period = period
     @country = country
-    @by = by
   end
 
   # Cut the same way, so a figure and the one it's judged against can't
   # differ in anything but the dates.
   def previous
-    @previous ||= self.class.new(period.previous, country: country, by: by)
+    @previous ||= self.class.new(period.previous, country: country)
   end
 
   def rows
@@ -157,13 +156,9 @@ class MessageStats
     rows.filter_map { |row| row.review&.annotated_at }.max
   end
 
-  def per
-    by.to_sym
-  end
-
   # A key per bucket of the period, so empty ones show as gaps in
   # the run rather than being skipped.
-  def timeline
+  def timeline(by: "day")
     bucket = ChartGranularity::BUCKETS.fetch(by)
     keys = (period.from..period.to).map(&bucket).uniq
     open = period.covered.to_set(&bucket)

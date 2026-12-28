@@ -66,10 +66,11 @@
           - if @stats.country
             Every country, since Search Console doesn't split appearances by country.
         %div{class: "px-4 py-3"}
-          = stacked_chart appearances_by.dates(dates), share_series(appearances.transform_values { |values| appearances_by.sums(dates, values) }) { |appearance| humanize_state(appearance) },
-            y_title: "Clicks", label: "Search clicks per #{appearances_by.by} by search appearance", per: appearances_by.per, unsettled: search_unsettled_from,
-            previous: (bucket_align.(appearances_by, appearances_before.map { |values| appearances_by.sums_for(@period.previous, values) }.transpose.map { |parts| parts.compact.sum if parts.any? }) if appearances_before&.any?),
-            previous_name: compared.to_s
+          = in_place_buckets(appearances_by) do |bucket|
+            = stacked_chart bucket.dates(dates), share_series(appearances.transform_values { |values| bucket.sums(dates, values) }) { |appearance| humanize_state(appearance) },
+              y_title: "Clicks", label: "Search clicks per #{bucket.by} by search appearance", per: bucket.per, unsettled: search_unsettled_from,
+              previous: (bucket_align.(bucket, appearances_before.map { |values| bucket.sums_for(@period.previous, values) }.transpose.map { |parts| parts.compact.sum if parts.any? }) if appearances_before&.any?),
+              previous_name: compared.to_s
 
   = render "shared/search_insights/weekday_clicks", search: search, noun: "Search"
 

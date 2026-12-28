@@ -258,7 +258,7 @@
       actions: (chart_granularity_picker(@frustration_by, "Frustration", "frustration-by", param: @frustration_by.param) if totals_now.values.sum.positive?)} do
       - totals_before = insights.issue_totals(@period.previous) if insights.previous?
       %p{class: lead_note_class}
-        Script errors, rage clicks (bursts on one spot) and dead clicks (nothing changed after) per #{@frustration_by.by}: a rise
+        Script errors, rage clicks (bursts on one spot) and dead clicks (nothing changed after) per #{in_place_title(@frustration_by, &:itself)}: a rise
         after a release is the release.
       - if totals_now.values.sum.zero?
         %p{class: empty_note_class} No frustration recorded in this period.
@@ -268,10 +268,11 @@
             = render "dashboard/tile", label: label, tile_icon: (label == "Script errors" ? "alert-circle" : "mouse-pointer"),
               value: number_with_delimiter(count), compared_with: @period.previous,
               change: (metric_change(count, totals_before[label], DashboardHelper::LOWER_IS_BETTER) if totals_before)
-        - starts = @frustration_by.dates((@period.from..@period.to).to_a)
         %div{class: "px-4 py-3"}
-          = stacked_chart(starts, frustration_series(insights, starts), per: @frustration_by.per, total_name: "All", y_title: "Count",
-            label: "Script errors, rage clicks and dead clicks per #{@frustration_by.by}")
+          = in_place_buckets(@frustration_by) do |bucket|
+            - starts = bucket.dates((@period.from..@period.to).to_a)
+            = stacked_chart(starts, frustration_series(insights, starts), per: bucket.per, total_name: "All", y_title: "Count",
+              label: "Script errors, rage clicks and dead clicks per #{bucket.by}")
       = more_footer("Issues", mixpanel_issues_path(**@period.query))
 
     = render layout: "shared/card", locals: {id: "preferences", title: "Reader preferences", icon: "sliders"} do

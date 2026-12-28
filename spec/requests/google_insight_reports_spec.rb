@@ -168,7 +168,8 @@ RSpec.describe "Google insights report", type: :request do
     Google::SearchConsole::AppearanceStat.create!(search_type: "web", date: Date.new(2026, 10, 10), appearance: "VIDEO", clicks: 6, impressions: 20)
     gsc(search_type: "image", clicks: 2, impressions: 90, position: 4.0)
     Google::SearchConsole::DeviceStat.create!(search_type: "web", date: Date.new(2026, 10, 10), device: "DESKTOP", clicks: 10, impressions: 200)
-    card = ->(id) { page.at_css("section[aria-labelledby=#{id}]").text.squish }
+    # Without the charts sent for the other buckets, which nobody reads as text.
+    card = ->(id) { page.at_css("section[aria-labelledby=#{id}]").tap { |section| section.css("script").remove }.text.squish }
 
     get google_insight_report_path
     expect(card.("clicks")).to include("17 Aug, 2026 – 13 Sep, 2026")

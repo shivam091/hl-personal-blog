@@ -14,11 +14,10 @@ class NewsletterSubscribersController < ApplicationController
         @pagination = Pagination.new(subscribers, params)
         @newsletter_subscribers = @pagination.records
         @country_counts = NewsletterSubscriber.country_counts(subscribers)
-        days = NewsletterSubscriber.signup_days(subscribers)
+        @signup_days = NewsletterSubscriber.signup_days(subscribers)
         # Not @period, which the charts would offer to zoom into.
-        @list_span = Period.new({from: (days.first || Date.current).iso8601, to: Date.current.iso8601})
+        @list_span = Period.new({from: (@signup_days.first || Date.current).iso8601, to: Date.current.iso8601})
         @granularity = ChartGranularity.new(params, period: @list_span, param: :list_size_by)
-        @list_sizes = NewsletterSubscriber.running_totals(days, by: @granularity.by)
       end
       format.csv do
         send_csv NewsletterSubscriber.to_csv(filtered_newsletter_subscribers), filename: "newsletter-subscribers-#{Date.current.iso8601}.csv"

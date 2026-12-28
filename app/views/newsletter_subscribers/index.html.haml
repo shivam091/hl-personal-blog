@@ -18,11 +18,13 @@
   = empty_list_state @filtering, match: "No subscribers match.", none: "No subscribers yet."
 - else
   %div{class: split_grid_class}
-    = render layout: "shared/card", locals: {id: "subscriber-growth", title: "List size by #{@granularity.by}", icon: "trending-up",
+    = render layout: "shared/card", locals: {id: "subscriber-growth", title: in_place_title(@granularity) { |by| "List size by #{by}" }, icon: "trending-up",
       actions: chart_granularity_picker(@granularity, "List size", "list-size-by", param: @granularity.param, period: @list_span)} do
       %div{class: "px-4 py-3"}
-        = line_chart(@list_sizes.keys, [ChartsHelper::Series.new(name: "Subscribers", values: @list_sizes.values)], per: @granularity.per,
-          y_title: "Subscribers", label: "Subscribers on the list at the end of each #{@granularity.by}, since the first sign-up")
+        = in_place_buckets(@granularity, period: @list_span) do |bucket|
+          - sizes = NewsletterSubscriber.running_totals(@signup_days, by: bucket.by)
+          = line_chart(sizes.keys, [ChartsHelper::Series.new(name: "Subscribers", values: sizes.values)], per: bucket.per,
+            y_title: "Subscribers", label: "Subscribers on the list at the end of each #{bucket.by}, since the first sign-up")
     = render layout: "shared/card", locals: {id: "subscriber-countries", title: "Subscribers by country", icon: "globe"} do
       %div{class: "px-4 py-3"}
         = world_map(@country_counts, label: "Subscribers by country", unit: "subscriber")

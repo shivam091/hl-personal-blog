@@ -1,0 +1,8 @@
+- counts = stats.by_country(metric.to_sym)
+%div{class: "px-4 py-3"}
+  = world_map(counts, label: "#{metric.humanize} by country", unit: metric.singularize, outlines: outlines)
+%div{class: "border-t border-slate-200 px-4 py-3"}
+  - before = (stats.compared_by_country(metric.to_sym) if stats.period.compare?)
+  - previous = (country_counts(counts.keys.to_h { |code| [code, before[code]] }) if before)
+  = render "shared/breakdown", counts: country_counts(counts), previous: previous,
+    heading: "Country", count_heading: metric.humanize, empty: "None in this period.", limit: 10

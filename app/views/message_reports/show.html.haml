@@ -14,13 +14,12 @@
 
 = render "shared/stats_filters", stats: @stats, period: @period, filtering: @filtering, keep: [@granularity], likes_note: false
 
-- keys, by_verdict = messages.timeline
 - previous = @period.previous
 - before = messages.previous if @period.compare?
 %dl{class: "mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"}
   = render "dashboard/tile", label: "Messages", tile_icon: "message-square", value: number_with_delimiter(messages.total),
     hint: "Messages sent through the contact form in the period, from the country picked.",
-    spark: verdict_totals(by_verdict),
+    spark: verdict_totals(messages.timeline(by: "day").last),
     change: metric_change(messages.total, messages.total(previous), DashboardHelper::HIGHER_IS_BETTER), compared_with: previous
   = render "dashboard/tile", label: "Waiting for a verdict", tile_icon: "inbox", value: number_with_delimiter(messages.unmarked),
     hint: "Messages not yet marked genuine or spam. Each verdict also teaches Google's model, once reported.", change: nil
@@ -44,13 +43,15 @@
 - else
   %div{class: "mb-6 grid items-start gap-6 lg:grid-cols-3"}
     %div{class: "lg:col-span-2"}
-      = render layout: "shared/card", locals: {id: "messages-by-verdict", title: "Messages by #{messages.per}", icon: "message-square",
+      = render layout: "shared/card", locals: {id: "messages-by-verdict", title: in_place_title(@granularity) { |by| "Messages by #{by}" }, icon: "message-square",
         actions: chart_granularity_picker(@granularity, "Messages", "messages-by")} do
         %div{class: "px-4 py-3"}
-          - before_totals = verdict_totals(before.timeline.last) if before
-          = stacked_chart(keys, verdict_series(by_verdict),
-            label: "Contact messages per #{messages.per}, by your verdict#{", against #{previous}" if before_totals}", y_title: "Messages", per: messages.per,
-            previous: (aligned(before_totals, keys.size) if before_totals), previous_name: (previous.to_s if before_totals))
+          = in_place_buckets(@granularity) do |bucket|
+            - keys, by_verdict = messages.timeline(by: bucket.by)
+            - before_totals = verdict_totals(before.timeline(by: bucket.by).last) if before
+            = stacked_chart(keys, verdict_series(by_verdict),
+              label: "Contact messages per #{bucket.per}, by your verdict#{", against #{previous}" if before_totals}", y_title: "Messages", per: bucket.per,
+              previous: (aligned(before_totals, keys.size) if before_totals), previous_name: (previous.to_s if before_totals))
 
     -# Whether verdicts reach Google, since one that never arrives teaches
     -# its model nothing.

@@ -1,7 +1,5 @@
 - slug = page_view.slug
 - days = (period.from..period.to).to_a
-- dates = granularity.dates(days)
-- per = granularity.by
 - previous = period.previous
 - views_by_day = page_view.views_by_day
 - likes_by_day = page_like&.likes_by_day || {}
@@ -19,18 +17,19 @@
   %div{class: "lg:col-span-2"}
     = render layout: "shared/card", locals: {id: "period-views", title: "Views and likes in the period", icon: "activity",
       actions: chart_granularity_picker(granularity, "Views and likes")} do
-      %div{class: "space-y-4 px-4 py-3"}
-        - [[views_by_day, "Views", :line], [likes_by_day, "Likes", :bars]].each do |by_day, name, style|
-          - daily = counts.(by_day, period)
-          %div
-            %p{class: "mb-1 flex justify-between text-xs font-medium text-slate-500"}
-              %span #{name} per #{per}
-              %span
-                %span{class: "text-slate-900 tabular-nums"}= number_with_delimiter(daily.compact.sum)
-                in the period
-                = change.(daily.compact.sum, counts.(by_day, previous).compact.sum)
-            = time_chart(dates.zip(granularity.sums(days, daily)), y_title: name, label: "#{name} of #{slug} per #{per}", style: style,
-              per: granularity.per)
+      = in_place_buckets(granularity) do |bucket|
+        %div{class: "space-y-4 px-4 py-3"}
+          - [[views_by_day, "Views", :line], [likes_by_day, "Likes", :bars]].each do |by_day, name, style|
+            - daily = counts.(by_day, period)
+            %div
+              %p{class: "mb-1 flex justify-between text-xs font-medium text-slate-500"}
+                %span #{name} per #{bucket.by}
+                %span
+                  %span{class: "text-slate-900 tabular-nums"}= number_with_delimiter(daily.compact.sum)
+                  in the period
+                  = change.(daily.compact.sum, counts.(by_day, previous).compact.sum)
+              = time_chart(bucket.dates(days).zip(bucket.sums(days, daily)), y_title: name, label: "#{name} of #{slug} per #{bucket.by}", style: style,
+                per: bucket.per)
 
   %div{class: "grid gap-6"}
     = render layout: "shared/card", locals: {id: "page-search", title: "Google search", icon: "search"} do

@@ -20,8 +20,9 @@
         #{number_to_percentage(totals.engagement_rate * 100, precision: 0)} engaged
         ·
         #{number_with_delimiter(totals.key_events)} #{"goal".pluralize(totals.key_events)} reached
-      = line_chart(granularity.dates(days), [ChartsHelper::Series.new(name: "Visits", values: granularity.sums(days, assistants.daily))],
-        y_title: "Visits", per: granularity.per, label: "Visits from AI assistants per #{granularity.by}")
+      = in_place_buckets(granularity) do |bucket|
+        = line_chart(bucket.dates(days), [ChartsHelper::Series.new(name: "Visits", values: bucket.sums(days, assistants.daily))],
+          y_title: "Visits", per: bucket.per, label: "Visits from AI assistants per #{bucket.by}")
       %div{class: "mt-4"}
         = ranking_chart(assistants.by_assistant.map { |name, figures| [name, figures.sessions, "bg-slate-600", ChartsHelper::BAR_COLOR] },
           total: totals.sessions, x_title: "Visits", y_title: "Assistant", label: "Visits by AI assistant")

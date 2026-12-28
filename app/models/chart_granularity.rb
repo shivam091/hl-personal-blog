@@ -61,7 +61,7 @@ class ChartGranularity
     end
   end
 
-  attr_reader :by, :param
+  attr_reader :by, :param, :default
 
   # Its own param lets a card be switched without switching the others on
   # its page.
@@ -71,8 +71,12 @@ class ChartGranularity
     @by = params[param].presence_in(self.class.allowed(period)) || @default
   end
 
+  def on(by)
+    dup.tap { |other| other.by = by }
+  end
+
   def query
-    by == @default ? {} : {param => by}
+    by == default ? {} : {param => by}
   end
 
   def per
@@ -101,4 +105,8 @@ class ChartGranularity
   def events(events)
     events.each_with_object({}) { |(date, names), buckets| (buckets[BUCKETS.fetch(by).(date)] ||= []).concat(names) }
   end
+
+  protected
+
+  attr_writer :by
 end

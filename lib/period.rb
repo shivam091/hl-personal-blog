@@ -207,30 +207,10 @@ class Period
   end
 
   # A whole calendar year, quarter or month is compared with the one before
-  # whatever its length, so days are not counted back.
+  # whatever its length, so days are not counted back. Kept, as a chart asks
+  # for every point it reads out.
   def previous
-    return earlier(from, to, country: compare_country) if compare_countries?
-    return earlier(compare_from, compare_to) if compare_custom?
-    return earlier(from - 7, to - 7) if week_on_week?
-    return earlier(from.prev_year, to.prev_year) if year_on_year? || year_so_far?
-    return earlier(month_back(from), month_back(to)) if month_on_month?
-    # The days just before a week so far are last week's end, usually a weekend, so they aren't like for like.
-    # A single day is still read against the day before, since on a Tuesday
-    # the week so far is just yesterday, picked on its own or not.
-    return earlier(from - 7, to - 7) if preset?(:this_week) && days > 1
-
-    before = from - 1
-    {beginning_of_year: :end_of_year, beginning_of_quarter: :end_of_quarter, beginning_of_month: :end_of_month}.each do |start, finish|
-      if from == from.public_send(start) && to == from.public_send(finish)
-        return earlier(before.public_send(start), before)
-      end
-    end
-
-    # Otherwise a Monday would be read against the Sunday before it, and the
-    # two periods could differ in how many weekdays they have.
-    return earlier(from - days.ceildiv(7) * 7, to - days.ceildiv(7) * 7) if exclude == WEEKENDS
-
-    earlier(from - days, from - 1)
+    @previous ||= find_previous
   end
 
   class << self
@@ -350,9 +330,7 @@ class Period
   end
 
   def to_s
-    return country if country
-
-    [*[self, *gap].map { |days| days.from == days.to ? I18n.l(days.from) : "#{I18n.l(days.from)} – #{I18n.l(days.to)}" },
+    @name ||= country || [*[self, *gap].map { |days| days.from == days.to ? I18n.l(days.from) : "#{I18n.l(days.from)} – #{I18n.l(days.to)}" },
       *("weekends" if weekends_out?)].join(", except ")
   end
 
@@ -364,6 +342,31 @@ class Period
   end
 
   private
+
+  def find_previous
+    return earlier(from, to, country: compare_country) if compare_countries?
+    return earlier(compare_from, compare_to) if compare_custom?
+    return earlier(from - 7, to - 7) if week_on_week?
+    return earlier(from.prev_year, to.prev_year) if year_on_year? || year_so_far?
+    return earlier(month_back(from), month_back(to)) if month_on_month?
+    # The days just before a week so far are last week's end, usually a weekend, so they aren't like for like.
+    # A single day is still read against the day before, since on a Tuesday
+    # the week so far is just yesterday, picked on its own or not.
+    return earlier(from - 7, to - 7) if preset?(:this_week) && days > 1
+
+    before = from - 1
+    {beginning_of_year: :end_of_year, beginning_of_quarter: :end_of_quarter, beginning_of_month: :end_of_month}.each do |start, finish|
+      if from == from.public_send(start) && to == from.public_send(finish)
+        return earlier(before.public_send(start), before)
+      end
+    end
+
+    # Otherwise a Monday would be read against the Sunday before it, and the
+    # two periods could differ in how many weekdays they have.
+    return earlier(from - days.ceildiv(7) * 7, to - days.ceildiv(7) * 7) if exclude == WEEKENDS
+
+    earlier(from - days, from - 1)
+  end
 
   def left_out?(date)
     (weekends_out? && date.on_weekend?) || (!gap.nil? && date.between?(gap.from, gap.to))

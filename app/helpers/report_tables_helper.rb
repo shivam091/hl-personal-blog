@@ -61,9 +61,9 @@ module ReportTablesHelper
   end
 
   # Anything beside the link goes at the other end of the same line, so a card ends in one footer, not two.
-  def csv_footer(url, label = "CSV", beside: nil)
+  def csv_footer(url, label = "CSV", beside: nil, follow: nil)
     tag.p(class: beside ? card_footer_class.sub("justify-end", "items-center justify-between gap-2") : card_footer_class) do
-      safe_join([beside, link_to(url, class: export_class) { safe_join([icon("download", size: 12), label], "\n") }].compact)
+      safe_join([beside, link_to(url, class: export_class, data: {in_place_follow: follow}) { safe_join([icon("download", size: 12), label], "\n") }].compact)
     end
   end
 
