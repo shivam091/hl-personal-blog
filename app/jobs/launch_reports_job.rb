@@ -41,8 +41,15 @@ class LaunchReportsJob < ApplicationJob
   end
 
   def deliver(entry, age, today)
-    AdminMailer.launch_report(LaunchReport.new(entry, age, today: today)).message
+    report = LaunchReport.new(entry, age, today: today)
+    message = AdminMailer.launch_report(report).message
     LaunchReportDelivery.sent(entry.url, age)
+    PushSubscription.notify(
+      title: message.subject,
+      body: "Its first #{age} days against the typical entry at the same age.",
+      path: Rails.application.routes.url_helpers.page_view_path(report.path.chomp("/").presence || "/"),
+      topic: "launch_report"
+    )
     true
   end
 end
