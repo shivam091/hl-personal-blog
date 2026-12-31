@@ -46,6 +46,7 @@ Rails.application.routes.draw do
     resource :newsletter, only: :show
     resource :data_quality, only: :show, path: "data-quality", controller: "data_quality"
     resource :consent, only: :show, controller: "consent"
+    resource :festive_banner, only: :show, path: "festive-banner", controller: "festive_banner"
     resources :requests, only: :index
     resource :sync_health, only: :show, path: "sync-health", controller: "sync_health"
     resource :api_health, only: :show, path: "api-health", controller: "api_health"

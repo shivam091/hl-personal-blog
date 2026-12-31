@@ -619,10 +619,14 @@ module Mixpanel
       searches.positive? ? search_terms.sum(&:not_found).fdiv(searches) : nil
     end
 
-    def vitals(path: nil, device: nil)
+    # Dates are filtered here rather than by the caller, so days set against
+    # the rest of the period are read exactly as the Web Vitals page reads
+    # them, and the two can't disagree on what a p75 is.
+    def vitals(path: nil, device: nil, dates: nil)
       list = events(*Event::WEB_VITALS)
       list = list.select { |event| event.path == path } if path
       list = list.select { |event| event.device == device } if device
+      list = list.select { |event| dates.include?(event.date) } if dates
       by_metric = list.group_by(&:name)
       Event::WEB_VITALS.map do |metric|
         values = by_metric.fetch(metric, []).filter_map do |event|

@@ -185,6 +185,9 @@ shared:
         - label: Consent
           icon: cookie
           route: reports_consent
+        - label: Festive banner
+          icon: sparkles
+          route: reports_festive_banner
 
     - label: Monitoring
       icon: activity
