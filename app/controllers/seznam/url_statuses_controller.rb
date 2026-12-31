@@ -14,13 +14,34 @@ module Seznam
         field: :last_crawled_at,
         label: "Last crawled"
       ),
-      Filtering::DateRange.new(:indexed, field: :indexed_at, label: "Indexed")
+      Filtering::DateRange.new(
+        :indexed,
+        field: :indexed_at,
+        label: "Index processed"
+      ),
+      Filtering::DateRange.new(
+        :first_indexed,
+        field: :first_indexed_at,
+        label: "First seen indexed"
+      )
     ].freeze
+    # Without a field, so a page that has left the index can be listed
+    # beside the states Seznam gives.
     STATE_TABS = Filtering::Tabs.new(
       :state,
-      field: :state,
+      field: nil,
       label: "Filter by state",
-      choices: UrlStatus::STATES.to_h { |state, label| [state, [label, state]] }
+      choices: UrlStatus::STATES.to_h do |state, label|
+        [state, [label, {state: state}]]
+      end.merge(
+        "dropped" => [
+          "Dropped from the index",
+          {
+            :first_indexed_at.ne => nil,
+            :state.ne => "indexed"
+          }
+        ]
+      )
     )
     LIST_LAYOUT = "seznam_url_statuses"
 
@@ -35,6 +56,9 @@ module Seznam
           @pagination = @layout.pagination(statuses, params)
           @url_statuses = @pagination.records
           @tab_counts = @filtering.tab_counts(UrlStatus.all)
+          # Searched but not narrowed to a state, so the states can be
+          # compared.
+          @standing = UrlStanding.new(@filtering.searched(UrlStatus.all))
         end
         format.csv do
           send_csv UrlStatus.to_csv(statuses),

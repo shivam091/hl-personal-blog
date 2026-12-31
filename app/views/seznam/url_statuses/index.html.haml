@@ -16,6 +16,22 @@
       = icon("refresh", size: 14)
       Sync
 
+-# Following the search but not the state tab, so every state is there to
+-# compare.
+- if @standing.any?
+  %div{class: "mb-6 grid gap-6 lg:grid-cols-2"}
+    = render layout: "shared/card", locals: {id: "states", title: "Pages by state", icon: "list"} do
+      %p{class: lead_note_class}
+        How many checked pages are in each state Seznam gives.
+      %div{class: "px-4 py-3"}
+        = seznam_states_chart(@standing.states, label: "Checked pages by how they stand with Seznam")
+
+    = render layout: "shared/card", locals: {id: "crawl-ages", title: "Days since last crawl", icon: "clock"} do
+      %p{class: lead_note_class}
+        How long ago Seznam last crawled each page. A page it keeps coming back to is one it still cares about.
+      %div{class: "px-4 py-3"}
+        = seznam_crawl_ages_chart(@standing)
+
 = search_panel @filtering, keep: [@sorting, @pagination]
 = filter_tabs @filtering, counts: @tab_counts, keep: [@sorting, @pagination]
 
@@ -44,6 +60,8 @@
             %td{class: muted_cell_class}= time_or_dash(status.last_crawled_at)
           - when "indexed_at"
             %td{class: muted_cell_class}= time_or_dash(status.indexed_at)
+          - when "first_indexed_at"
+            %td{class: muted_cell_class}= time_or_dash(status.first_indexed_at)
           - when "fetched_at"
             %td{class: muted_cell_class}= time_or_dash(status.fetched_at)
 

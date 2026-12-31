@@ -28,6 +28,21 @@ RSpec.describe "Seznam URL status", type: :request do
     expect(response.body).not_to include("/post/found")
   end
 
+  it "lists pages that have dropped out of the index" do
+    Seznam::UrlStatus.find_by(url: "https://example.com/post/poor").update!(first_indexed_at: 2.days.ago)
+
+    get seznam_url_statuses_path(state: "dropped")
+
+    expect(response.body).to include("/post/poor")
+    expect(response.body).not_to include("/post/found")
+  end
+
+  it "charts how the pages stand" do
+    get seznam_url_statuses_path
+
+    expect(response.body).to include("Pages by state", "Days since last crawl")
+  end
+
   it "exports the list" do
     get seznam_url_statuses_path(format: :csv, q: "found")
 

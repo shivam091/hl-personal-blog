@@ -304,7 +304,8 @@ shared:
       title: {label: Title, sort: asc}
       description: {label: Description}
       last_crawled_at: {label: Last crawled, sort: desc}
-      indexed_at: {label: Indexed, sort: desc}
+      indexed_at: {label: Index processed, sort: desc}
+      first_indexed_at: {label: First seen indexed, sort: desc}
       fetched_at: {label: Checked, sort: desc}
   seznam_reindex_requests:
     label: Seznam reindex requests

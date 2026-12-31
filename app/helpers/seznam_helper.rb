@@ -15,6 +15,16 @@ module SeznamHelper
     "refused" => "bg-red-100 text-red-800"
   }.freeze
 
+  # In the badges' hues, so a state reads the same in the list and the
+  # charts.
+  STATE_SWATCHES = {
+    "indexed" => [ChartsHelper::SHARE_SWATCHES[2], ChartsHelper::SHARE_COLORS[2]],
+    "crawled" => [ChartsHelper::SHARE_SWATCHES[3], ChartsHelper::SHARE_COLORS[3]],
+    "redirect" => [ChartsHelper::SHARE_SWATCHES[0], ChartsHelper::SHARE_COLORS[0]],
+    "error" => [ChartsHelper::SHARE_SWATCHES[1], ChartsHelper::SHARE_COLORS[1]],
+    "unknown" => [ChartsHelper::SHARE_OTHER_SWATCH, ChartsHelper::SHARE_OTHER_COLOR]
+  }.freeze
+
   def seznam_url_status_badge(status)
     tag.span(Seznam::UrlStatus::STATES.fetch(status.state), class: "#{BingHelper::BADGE_CLASS} #{URL_STATUS_BADGES.fetch(status.state)}")
   end
@@ -23,19 +33,31 @@ module SeznamHelper
     tag.span(request.state_label, class: "#{BingHelper::BADGE_CLASS} #{REINDEX_BADGES.fetch(request.state)}")
   end
 
-  def seznam_states_chart(states)
+  STATES_CHART_LABEL = "Sitemap pages by how they stand with Seznam"
+
+  def seznam_states_chart(states, label: STATES_CHART_LABEL)
     names = Seznam::UrlStatus::STATES
     ranking_chart(
-      kind_rows(states.map do |state, count|
-        [names.fetch(state), count]
-      end),
+      states.map do |state, count|
+        [names.fetch(state), count, *STATE_SWATCHES.fetch(state)]
+      end,
       total: states.values.sum,
       x_title: "Pages",
       y_title: "State",
-      label: "Sitemap pages by how they stand with Seznam",
+      label: label,
       links: states.keys.to_h do |state|
         [names.fetch(state), seznam_url_statuses_path(state: state)]
       end
+    )
+  end
+
+  def seznam_crawl_ages_chart(standing)
+    ranking_chart(
+      graded_rows(standing.crawl_ages),
+      total: standing.total,
+      x_title: "Pages",
+      y_title: "Last crawled",
+      label: "Pages by how long ago Seznam last crawled them"
     )
   end
 

@@ -74,6 +74,11 @@ module Seznam
         last_crawled_at: crawled_at,
         indexed_at: ApiClient.parse_time(answer["indexTimestamp"])
       )
+      # The indexer's time when the page is first found in, since that run
+      # is the likeliest to have let it in.
+      if status.state == "indexed"
+        status.first_indexed_at ||= status.indexed_at || Time.current
+      end
       # The time of the check changes every run, so judged after it no page
       # would ever count as unchanged.
       outcome = if status.new_record? then :created

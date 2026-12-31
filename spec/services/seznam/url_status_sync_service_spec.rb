@@ -51,6 +51,34 @@ RSpec.describe Seznam::UrlStatusSyncService do
     expect(described_class.call(client: client).unchanged).to eq(6)
   end
 
+  it "keeps when a page was first found indexed, even after it drops out" do
+    page("a")
+    answer("a", {"isIndexed" => true, "indexTimestamp" => crawled.to_i})
+    described_class.call(client: client)
+
+    answer("a", {"isIndexed" => true, "indexTimestamp" => crawled.to_i + 3600})
+    described_class.call(client: client)
+    answer("a", {"isIndexed" => false, "indexTimestamp" => crawled.to_i + 7200})
+    described_class.call(client: client)
+
+    expect(Seznam::UrlStatus.find_by(url: "https://blog.example.com/a"))
+      .to have_attributes(state: "unknown", indexed_at: crawled + 7200, first_indexed_at: crawled)
+  end
+
+  it "leaves the first indexed time empty while a page is only processed" do
+    page("a")
+    answer("a", {
+      "isIndexed" => false,
+      "downloadTimestamp" => crawled.to_i,
+      "indexTimestamp" => crawled.to_i
+    })
+
+    described_class.call(client: client)
+
+    expect(Seznam::UrlStatus.find_by(url: "https://blog.example.com/a"))
+      .to have_attributes(state: "crawled", indexed_at: crawled, first_indexed_at: nil)
+  end
+
   it "asks about no page while Seznam has no data" do
     page("a")
     allow(client).to receive(:get).with("web/documents").and_return(nil)
