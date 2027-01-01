@@ -10,7 +10,7 @@
   %div
     %h1{class: page_title_class} Content report
     %p{class: subtitle_class}
-      Posts, tutorials, snippets and series: what each kind earns, where entries drop out, and what's worth refreshing.
+      Posts, tutorials, snippets, series, projects and goodies: what each kind earns, where entries drop out, and what's worth refreshing.
     = last_sync_status("feed")
   = link_to list_url(@period, @filtering, format: :csv),
     class: outline_button_class do
@@ -192,7 +192,9 @@
       - if points.empty? || points.all? { |point| point.item.views.zero? }
         %p{class: empty_note_class} No entry in its first #{decay_months} months was read in this period.
       - else
-        - colors = FeedEntry::TYPES.zip(ChartsHelper::SHARE_COLORS).to_h
+        -# Wide, as there are more types than share colours, and a type
+        -# without one would drop out of the key.
+        - colors = FeedEntry::TYPES.zip(ChartsHelper::WIDE_SHARE_COLORS).to_h
         -# Always the whole span, so entries of the same age sit in the same
         -# place whichever period is picked.
         - x_max = decay_months

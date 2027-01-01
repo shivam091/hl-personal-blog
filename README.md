@@ -480,7 +480,7 @@ Each feed `<entry>` maps to:
 | `<id>` | `_id` (the URL, also `url`) |
 | `<title>` | `name` |
 | `<content>` (or `<summary>`) | `description` |
-| `<category scheme="urn:taxonomy:type">` | `type`: `post`, `tutorial`, `snippet`, or `series` |
+| `<category scheme="urn:taxonomy:type">` | `type`: `post`, `tutorial`, `snippet`, `series`, `project`, or `goodie` |
 | `<category scheme="urn:taxonomy:tag">` | `tags` |
 | `<category scheme="urn:taxonomy:category">` | `categories` |
 | `<published>` | `published_at` |

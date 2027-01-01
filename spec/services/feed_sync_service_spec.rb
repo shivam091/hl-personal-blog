@@ -68,7 +68,10 @@ RSpec.describe FeedSyncService do
     result = sync
 
     expect(result.created).to eq(1)
-    expect(result.errors).to eq(["https://blog.example.com/post/css/z-index: Type must be one of post, tutorial, snippet, series"])
+    expect(result.errors).to eq([
+      "https://blog.example.com/post/css/z-index: Type must be one of " \
+      "post, tutorial, snippet, series, project, goodie"
+    ])
   end
 
   it "reports an unreachable or malformed feed instead of raising" do

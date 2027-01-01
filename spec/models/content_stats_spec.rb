@@ -257,7 +257,14 @@ RSpec.describe ContentStats do
     expect(months.size).to eq(12)
     expect(months.last).to eq([
       Date.new(2026, 10, 1),
-      {"post" => 1, "tutorial" => 0, "snippet" => 0, "series" => 0}
+      {
+        "post" => 1,
+        "tutorial" => 0,
+        "snippet" => 0,
+        "series" => 0,
+        "project" => 0,
+        "goodie" => 0
+      }
     ])
   end
 

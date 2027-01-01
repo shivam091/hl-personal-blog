@@ -9,7 +9,7 @@ Hi there! A new <%= @type %> just went live, and I think you'll enjoy it.
 <%= @entry.description %>
 <% end %>
 
-Read the <%= @type %>: <%= campaign_url(@entry.url, "text") %>
+<%= @action %> the <%= @type %>: <%= campaign_url(@entry.url, "text") %>
 
 Thanks for reading,
 <%= blog_name %>

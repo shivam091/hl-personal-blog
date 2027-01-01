@@ -1,7 +1,16 @@
 # encoding: UTF-8
 
 class NewsletterMailer < ApplicationMailer
-  TYPE_EMOJIS = {"tutorial" => "📘", "snippet" => "✂️", "series" => "📚"}.freeze
+  TYPE_EMOJIS = {
+    "tutorial" => "📘",
+    "snippet" => "✂️",
+    "series" => "📚",
+    "project" => "🛠️",
+    "goodie" => "🎁"
+  }.freeze
+  # A goodie is a tool to use and a project work to look over, so asking
+  # the reader to read one would promise the wrong thing.
+  TYPE_ACTIONS = {"project" => "See", "goodie" => "Try"}.freeze
   # Without these a mail client's click reaches the blog with no referrer,
   # and reads as a direct visit.
   CAMPAIGN = {
@@ -18,6 +27,7 @@ class NewsletterMailer < ApplicationMailer
     deliver_with_logging(__method__) do
       @entry = entry
       @type = entry.type.presence_in(FeedEntry::TYPES) || "post"
+      @action = TYPE_ACTIONS.fetch(@type, "Read")
       @campaign = campaign_for(entry)
       @home_url = campaign_url(blog_url, "header")
       add_unsubscribe_links(subscriber)

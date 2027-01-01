@@ -64,7 +64,16 @@ RSpec.describe FeedEntry, type: :model do
     end
 
     it "only accepts the blog's content types" do
-      expect(errors_for(type: "page")).to eq({type: ["Type must be one of post, tutorial, snippet, series"]})
+      expect(errors_for(type: "page")).to eq({
+        type: [
+          "Type must be one of post, tutorial, snippet, series, project, goodie"
+        ]
+      })
+    end
+
+    it "accepts projects and goodies" do
+      expect(errors_for(type: "project")).to eq({})
+      expect(errors_for(type: "goodie")).to eq({})
     end
   end
 
@@ -101,7 +110,8 @@ RSpec.describe FeedEntry, type: :model do
       expect(result.created).to eq(1)
       expect(result.errors).to eq([
         "ftp://example.com/x: URL must be an http(s) URL",
-        "https://example.com/a: Type must be one of post, tutorial, snippet, series"
+        "https://example.com/a: Type must be one of post, tutorial, snippet, " \
+        "series, project, goodie"
       ])
     end
 

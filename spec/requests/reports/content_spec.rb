@@ -178,7 +178,15 @@ RSpec.describe "Content report", type: :request do
     expect(page.css("#calendar-type option").map do |option|
       [option.text, option["selected"].present?]
     end)
-      .to eq([["All entries", false], ["Posts", false], ["Tutorials", false], ["Snippets", true], ["Series", false]])
+      .to eq([
+        ["All entries", false],
+        ["Posts", false],
+        ["Tutorials", false],
+        ["Snippets", true],
+        ["Series", false],
+        ["Projects", false],
+        ["Goodies", false]
+      ])
     titles = calendar.css("[data-tip]").map do |cell|
       JSON.parse(cell["data-tip"])
     end.reject { |day| day["rows"].first["value"] == "0" }.map do |day|
@@ -240,7 +248,15 @@ RSpec.describe "Content report", type: :request do
     expect(page.css("#gaps-type option").map do |option|
       [option.text, option["selected"].present?]
     end)
-      .to eq([["All entries", false], ["Posts", false], ["Tutorials", false], ["Snippets", true], ["Series", false]])
+      .to eq([
+        ["All entries", false],
+        ["Posts", false],
+        ["Tutorials", false],
+        ["Snippets", true],
+        ["Series", false],
+        ["Projects", false],
+        ["Goodies", false]
+      ])
     expect(card.at_css("dl > div dd").text.squish).to eq("7 days")
     expect(card.text.squish).to include("No two publishing days in the last year", "Only snippets, whatever the period.")
 

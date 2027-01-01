@@ -9,7 +9,7 @@ class FeedEntry
   include Mongoid::Document
   include StripAttribute
 
-  TYPES = %w[post tutorial snippet series].freeze
+  TYPES = %w[post tutorial snippet series project goodie].freeze
   CSV_HEADERS = ["#", "URL", "Title", "Description", "Type", "Published", "Updated", "Tags", "Categories"].freeze
   # Commas rather than another character; no tag or category on the blog
   # contains one.

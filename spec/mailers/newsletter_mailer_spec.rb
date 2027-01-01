@@ -69,6 +69,17 @@ RSpec.describe NewsletterMailer, type: :mailer do
     expect(html).to include(%(href="https://blog.example.com/unsubscribe/#{subscriber.unsubscribe_token}"))
   end
 
+  it "asks for a goodie to be tried rather than read" do
+    entry.update!(type: "goodie")
+
+    message = described_class.new_entry(entry, subscriber).message
+
+    expect(message.subject).to eq("New goodie: Mastering <Grid>")
+    expect(message.html_part.body.to_s)
+      .to include("🎁 New goodie just published", "Try the goodie →")
+    expect(message.text_part.body.to_s).to include("Try the goodie: ")
+  end
+
   # Brevo hands the tag back on the events it posts for the mail.
   it "tags the mail with the entry's URL" do
     message = described_class.new_entry(entry, subscriber).message

@@ -130,7 +130,8 @@ class MonthAndYearReview
       Figure.new(
         label: "Entries published",
         icon: "rss",
-        hint: "Posts, tutorials, snippets and series the feed dates to the span.",
+        hint: "Posts, tutorials, snippets, series, projects and goodies the " \
+              "feed dates to the span.",
         current: published.size,
         previous: published(previous).size
       ),

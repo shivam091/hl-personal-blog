@@ -43,7 +43,9 @@ class FeedEntriesController < ApplicationController
       "post" => ["Posts", "post"],
       "tutorial" => ["Tutorials", "tutorial"],
       "snippet" => ["Snippets", "snippet"],
-      "series" => ["Series", "series"]
+      "series" => ["Series", "series"],
+      "project" => ["Projects", "project"],
+      "goodie" => ["Goodies", "goodie"]
     }
   )
   SORT_COLUMNS = {
