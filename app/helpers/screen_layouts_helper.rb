@@ -23,8 +23,14 @@ module ScreenLayoutsHelper
   end
 
   def layout_period_summary(layout)
-    [Period.preset_label(layout.default_period), Period::COMPARES.fetch(layout.default_compare).downcase_first,
-     ("excluding #{Period::EXCLUDES.fetch(layout.default_exclude).downcase_first}" if layout.default_exclude)].compact.join(", ")
+    summary = [
+      Period.preset_label(layout.default_period),
+      Period::COMPARES.fetch(layout.default_compare).downcase_first
+    ]
+    if layout.default_exclude
+      summary << "excluding #{Period::EXCLUDES.fetch(layout.default_exclude).downcase_first}"
+    end
+    summary.join(", ")
   end
 
   def layout_tab_label(layout)
@@ -36,7 +42,10 @@ module ScreenLayoutsHelper
   end
 
   def layout_display_summary(layout)
-    [layout.density.capitalize, ("row numbers" if layout.row_numbers?), ("fixed header" if layout.sticky_header?)].compact.join(", ")
+    summary = [layout.density.capitalize]
+    summary << "row numbers" if layout.row_numbers?
+    summary << "fixed header" if layout.sticky_header?
+    summary.join(", ")
   end
 
   def layout_sort_options(layout)

@@ -25,8 +25,11 @@ module Reports
           exports = SearchOpportunities::EXPORTS
           export = params[:export].presence_in(exports.keys) ||
                      exports.keys.first
+          name_parts = ["ranking-opportunities"]
+          name_parts << @engine.key unless @engine.google?
+          name_parts << export
           send_csv @opportunities.to_csv(export),
-                   filename: "#{["ranking-opportunities", (@engine.key unless @engine.google?), export].compact.join("-")}-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv",
+                   filename: "#{name_parts.join("-")}-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv",
                    detail: "#{@engine.label}: #{exports[export]}, #{@period}"
         end
       end

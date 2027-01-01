@@ -9,11 +9,12 @@
   - if pages.empty?
     %p{class: empty_note_class} No views in this period.
   - else
-    = report_table([card_th("Page", edge: true),
-      card_th("Views"),
-      (card_th("Engaged", title: engaged_views_hint) if engaged_pages),
-      card_th("Likes"),
-      card_th("Trend", edge: true)].compact) do
+    - heads = [card_th("Page", edge: true), card_th("Views")]
+    - if engaged_pages
+      - heads << card_th("Engaged", title: engaged_views_hint)
+    - heads << card_th("Likes")
+    - heads << card_th("Trend", edge: true)
+    = report_table(heads) do
       - pages.each do |slug, count|
         - liked = likes.fetch(slug, 0)
         %tr{class: table_row_class}

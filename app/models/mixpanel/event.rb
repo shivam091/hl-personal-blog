@@ -336,7 +336,15 @@ module Mixpanel
     def detail
       case name
       when PAGE_VIEW then page_title
-      when PAGE_LEAVE then [("#{prop(:engaged_seconds)}s engaged" if prop(:engaged_seconds)), ("#{prop(:max_scroll_percent)}% down" if prop(:max_scroll_percent)), prop(:last_heading).presence && "at ##{prop(:last_heading)}", EngagedViews::STEPS[engagement_step]&.downcase].compact.join(", ")
+      when PAGE_LEAVE
+        shown = []
+        shown << "#{prop(:engaged_seconds)}s engaged" if prop(:engaged_seconds)
+        if prop(:max_scroll_percent)
+          shown << "#{prop(:max_scroll_percent)}% down"
+        end
+        shown << (prop(:last_heading).presence && "at ##{prop(:last_heading)}")
+        shown << EngagedViews::STEPS[engagement_step]&.downcase
+        shown.compact.join(", ")
       when SCROLL_DEPTH then "#{prop(:scroll_percent)}%#{" at ##{prop(:last_heading)}" if prop(:last_heading).present?}"
       when *WEB_VITALS then "#{prop(:metric_value)} (#{prop(:metric_rating)})"
       when RAGE_CLICK, DEAD_CLICK then [prop(:element), prop(:href)].compact.join(" → ")

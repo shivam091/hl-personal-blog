@@ -126,7 +126,9 @@ module MixpanelHelper
   # A figure with its change from the period compared with stacked under it, as on the list pages. The change is
   # left out without an earlier period holding data, so a first period doesn't read as everything new.
   def mixpanel_figure(shown, current, previous, measure, compared:)
-    safe_join([shown, (row_change(current, previous, measure) if compared)].compact)
+    parts = [shown]
+    parts << row_change(current, previous, measure) if compared
+    safe_join(parts)
   end
 
   # Rates are much of the section's figures, so each is shown and compared one way throughout.
@@ -150,7 +152,9 @@ module MixpanelHelper
     space = numbered ? "py-2" : "py-1.5"
     cells = [:label, *cells] unless cells.include?(:label)
     tag.tr(class: "bg-white text-slate-900") do
-      safe_join([(tag.td if row_numbers), *cells.map do |cell|
+      parts = []
+      parts << tag.td if row_numbers
+      parts.concat(cells.map do |cell|
         next tag.th(label, scope: "row", class: "px-3 #{space} text-left font-semibold") if cell == :label
         next tag.td if cell.nil?
 
@@ -159,7 +163,8 @@ module MixpanelHelper
           mixpanel_figure(tag.span(shown, class: "font-semibold"), current, previous, measure, compared: compared),
           class: numbered ? "px-3 py-2 whitespace-nowrap tabular-nums" : cell_class
         )
-      end].compact)
+      end)
+      safe_join(parts)
     end
   end
 
@@ -275,7 +280,10 @@ module MixpanelHelper
     issues = issues.select { |_, count| count.positive? }.map do |label, count|
       "#{count} #{label}"
     end.join(", ").presence
-    system = [("dark" if session.prefers_dark), ("reduced motion" if session.prefers_reduced_motion)].compact.join(", ").presence
+    preferences = []
+    preferences << "dark" if session.prefers_dark
+    preferences << "reduced motion" if session.prefers_reduced_motion
+    system = preferences.join(", ").presence
     utm = session.utm.map { |key, value| "#{key}=#{value}" }.join(", ").presence
     {
       "Landed on" => session.landing_path,

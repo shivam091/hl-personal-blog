@@ -232,25 +232,28 @@ module ChartsHelper
     end
 
     events = events.slice(*keys)
-    safe_join([
-      (swatch_legend([[legend, BAR_COLOR]], dotted: (previous_name if previous)) if legend || previous),
-      (event_legend(event_name) if events.any?),
-      chart_frame(
-        keys,
-        [*points.map(&:last), *previous].compact.max,
-        label,
-        x_title: x_title,
-        y_title: y_title,
-        per: per,
-        zoom: zoom,
-        overlay: (->(_) { event_markers(keys, events, lines: false) } if events.any?)
-      ) do |max|
-        safe_join([
-          bar_marks(points, max, unit, per, events, event_name, unsettled: unsettled, previous: previous, previous_name: previous_name, metric: y_title, zoom: zoom),
-          (previous_bars_line(keys, previous, max) if previous)
-        ].compact)
-      end
-    ].compact)
+    parts = []
+    if legend || previous
+      parts << swatch_legend([[legend, BAR_COLOR]], dotted: (previous_name if previous))
+    end
+    parts << event_legend(event_name) if events.any?
+    parts << chart_frame(
+      keys,
+      [*points.map(&:last), *previous].compact.max,
+      label,
+      x_title: x_title,
+      y_title: y_title,
+      per: per,
+      zoom: zoom,
+      overlay: (->(_) { event_markers(keys, events, lines: false) } if events.any?)
+    ) do |max|
+      marks = [
+        bar_marks(points, max, unit, per, events, event_name, unsettled: unsettled, previous: previous, previous_name: previous_name, metric: y_title, zoom: zoom)
+      ]
+      marks << previous_bars_line(keys, previous, max) if previous
+      safe_join(marks)
+    end
+    safe_join(parts)
   end
 
   # The rest grouped as :other always takes the grey, so it reads as left
@@ -272,44 +275,47 @@ module ChartsHelper
   def breakdown_series(chart)
     with_total = chart.plotting.total
     rows = chart.rows.zip(SHARE_COLORS, ROW_MARKERS)
-    series = [
-      (Series.new(
+    series = []
+    if with_total
+      series << Series.new(
         name: "Total",
         values: chart.total,
         dotted: true,
         marker: TOTAL_MARKER
-      ) if with_total),
-      *rows.map do |row, color, marker|
-        Series.new(
-          name: row.label,
-          values: row.daily,
-          color: color,
-          marker: marker
-        )
-      end
-    ].compact
+      )
+    end
+    series.concat(rows.map do |row, color, marker|
+      Series.new(
+        name: row.label,
+        values: row.daily,
+        color: color,
+        marker: marker
+      )
+    end)
     return series unless chart.previous_name
 
     offset = with_total ? 1 : 0
-    series + [
-      (Series.new(
+    earlier = []
+    if with_total
+      earlier << Series.new(
         name: "Total, #{chart.previous_name}",
         values: chart.previous_total,
         dotted: true,
         marker: TOTAL_MARKER,
         against: series.first
-      ) if with_total),
-      *rows.each_with_index.map do |(row, color, marker), index|
-        Series.new(
-          name: "#{row.label}, #{chart.previous_name}",
-          values: row.previous_daily,
-          color: color,
-          marker: marker,
-          dotted: true,
-          against: series[index + offset]
-        )
-      end
-    ].compact
+      )
+    end
+    earlier.concat(rows.each_with_index.map do |(row, color, marker), index|
+      Series.new(
+        name: "#{row.label}, #{chart.previous_name}",
+        values: row.previous_daily,
+        color: color,
+        marker: marker,
+        dotted: true,
+        against: series[index + offset]
+      )
+    end)
+    series + earlier
   end
 
   def breakdown_ranking_rows(chart)
@@ -372,7 +378,7 @@ module ChartsHelper
         left: series.any?,
         right: (measure_axis(line, line_top, side: :right, outer: false, tall: false) if line)
       ) do |max|
-        safe_join([
+        marks = [
           stacked_marks(
             keys,
             series,
@@ -385,10 +391,11 @@ module ChartsHelper
             line: line,
             line_top: line_top,
             total_name: total_name
-          ),
-          (previous_bars_line(keys, previous, max) if previous),
-          (measure_line(keys, line, line_top) if line)
-        ].compact)
+          )
+        ]
+        marks << previous_bars_line(keys, previous, max) if previous
+        marks << measure_line(keys, line, line_top) if line
+        safe_join(marks)
       end
     ])
   end
@@ -404,7 +411,9 @@ module ChartsHelper
     joins = gap_joins(measure.values).map do |points|
       tag.polyline(
         id: chart_mark_id(measure.name, "join", keys, points),
-        points: points.map { |value, index| "#{point_x(index, keys.size)},#{at.(value)}" }.join(" "),
+        points: points.map do |value, index|
+          "#{point_x(index, keys.size)},#{at.(value)}"
+        end.join(" "),
         fill: "none",
         stroke: measure.color,
         "stroke-width": 2,
@@ -459,24 +468,24 @@ module ChartsHelper
     # isn't there.
     joined = series.any? { |line| gap_joins(line.values).any? }
     legend = chart_legend(series, selectable: selectable, events: (event_name if events.any?), joined: joined)
-    safe_join([
-      (legend if series.size > 1 || events.any? || joined),
-      chart_frame(
-        keys,
-        max,
-        label,
-        x_title: x_title,
-        y_title: y_title,
-        crosshair: true,
-        lines: true,
-        per: per,
-        overlay: ->(top) {
-          safe_join([line_end_markers(keys, series, top, per), event_markers(keys, events)])
-        }
-      ) do |top|
-        line_marks(keys, series, top, unit, per, events, event_name, unsettled: unsettled, y_title: y_title, precision: precision)
-      end
-    ].compact)
+    parts = []
+    parts << legend if series.size > 1 || events.any? || joined
+    parts << chart_frame(
+      keys,
+      max,
+      label,
+      x_title: x_title,
+      y_title: y_title,
+      crosshair: true,
+      lines: true,
+      per: per,
+      overlay: ->(top) {
+        safe_join([line_end_markers(keys, series, top, per), event_markers(keys, events)])
+      }
+    ) do |top|
+      line_marks(keys, series, top, unit, per, events, event_name, unsettled: unsettled, y_title: y_title, precision: precision)
+    end
+    safe_join(parts)
   end
 
   # An axis per figure in its line's colour, so a line is read against the
@@ -653,7 +662,9 @@ module ChartsHelper
     # Under the chart, where shared/trend puts its dotted key, so both keys
     # are found in one place.
     key = if joins.any?
-      tag.p(class: "mt-2 flex justify-end text-xs text-slate-500") { join_key(:span) }
+      tag.p(class: "mt-2 flex justify-end text-xs text-slate-500") do
+        join_key(:span)
+      end
     end
     tag.figure(class: "min-w-0") do
       chart = chart_tooltip(label: label, crosshair: true, class: "grid grid-cols-[auto_minmax(0,1fr)_auto]") do
@@ -922,37 +933,37 @@ module ChartsHelper
       )
     end
     tag.figure(class: "min-w-0", data: ({controller: "series-highlight"} if key.any?)) do
-      safe_join([
-        (swatch_legend(key, selectable: true) if key.any?),
-        chart_tooltip(label: label) do
-          tag.div(class: "flex") do
-            safe_join([
-              y_axis_block(y_title, [y_tick.(y_top), y_tick.(y_min + y_span / 2.0), y_tick.(y_min)], tall: true),
-              tag.div(class: "relative min-w-0 flex-1") do
-                safe_join([
-                  tag.svg(
-                    viewBox: "0 0 #{CHART_WIDTH} #{CHART_HEIGHT}",
-                    preserveAspectRatio: "none",
-                    role: "img",
-                    aria: {label: label},
-                    class: "block h-56 w-full overflow-visible"
-                  ) do
-                      safe_join([grid_lines, *levels, line].compact)
-                    end,
-                  *dots
-                ])
-              end
-            ])
-          end
-        end,
-        tag.div(class: "relative ml-14 h-5.5 border-t border-slate-300 text-xs text-slate-400", aria: {hidden: true}) do
-          safe_join(x_ticks.flat_map do |tick|
-            [tag.span(x_tick.(tick), style: "left: #{left.(tick)}%", class: ["absolute top-1.5 whitespace-nowrap tabular-nums", ("-translate-x-1/2" unless tick == x_min)]),
-             tag.span(class: "absolute top-0 h-1 w-px bg-slate-300", style: "left: #{left.(tick)}%")]
-          end)
-        end,
-        axis_title(x_title, class: "mt-1 ml-14 text-center")
-      ].compact)
+      parts = []
+      parts << swatch_legend(key, selectable: true) if key.any?
+      parts << chart_tooltip(label: label) do
+        tag.div(class: "flex") do
+          safe_join([
+            y_axis_block(y_title, [y_tick.(y_top), y_tick.(y_min + y_span / 2.0), y_tick.(y_min)], tall: true),
+            tag.div(class: "relative min-w-0 flex-1") do
+              safe_join([
+                tag.svg(
+                  viewBox: "0 0 #{CHART_WIDTH} #{CHART_HEIGHT}",
+                  preserveAspectRatio: "none",
+                  role: "img",
+                  aria: {label: label},
+                  class: "block h-56 w-full overflow-visible"
+                ) do
+                    safe_join([grid_lines, *levels, line].compact)
+                  end,
+                *dots
+              ])
+            end
+          ])
+        end
+      end
+      parts << tag.div(class: "relative ml-14 h-5.5 border-t border-slate-300 text-xs text-slate-400", aria: {hidden: true}) do
+        safe_join(x_ticks.flat_map do |tick|
+          [tag.span(x_tick.(tick), style: "left: #{left.(tick)}%", class: ["absolute top-1.5 whitespace-nowrap tabular-nums", ("-translate-x-1/2" unless tick == x_min)]),
+           tag.span(class: "absolute top-0 h-1 w-px bg-slate-300", style: "left: #{left.(tick)}%")]
+        end)
+      end
+      parts << axis_title(x_title, class: "mt-1 ml-14 text-center")
+      safe_join(parts)
     end
   end
 
@@ -980,16 +991,17 @@ module ChartsHelper
           "focus->chart-tooltip#focus blur->chart-tooltip#hide keydown->chart-tooltip#key"
       }
     ) do
-      safe_join([
-        capture(&block),
-        (tag.span(hidden: true, class: "pointer-events-none absolute w-px bg-slate-400", data: {chart_tooltip_target: "crosshair"}) if crosshair),
-        tag.div(
-          hidden: true,
-          role: "status",
-          class: "pointer-events-none fixed z-50 max-w-xs rounded-md border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg",
-          data: {chart_tooltip_target: "tooltip"}
-        )
-      ].compact)
+      parts = [capture(&block)]
+      if crosshair
+        parts << tag.span(hidden: true, class: "pointer-events-none absolute w-px bg-slate-400", data: {chart_tooltip_target: "crosshair"})
+      end
+      parts << tag.div(
+        hidden: true,
+        role: "status",
+        class: "pointer-events-none fixed z-50 max-w-xs rounded-md border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg",
+        data: {chart_tooltip_target: "tooltip"}
+      )
+      safe_join(parts)
     end
   end
 
@@ -1035,7 +1047,7 @@ module ChartsHelper
       controller: "map-view",
       action: "map-zoom:move->map-view#zoomed globe:spin->map-view#spun"
     }) do
-      safe_join([
+      parts = [
         map_view_toolbar,
         # Hidden until the browser picks it, since the globe is shown first.
         tag.div(hidden: true, data: {map_view_target: "flat"}) do
@@ -1100,17 +1112,20 @@ module ChartsHelper
           unit: unit,
           focus: counts.select { |_, count| count.positive? }.max_by(&:last)&.first,
           counted: counted
-        ),
-        (map_legend(max, unit, compared: previous.present?) if counted),
-        (tag.figcaption(class: "mt-1 text-xs text-slate-500") do
+        )
+      ]
+      parts << map_legend(max, unit, compared: previous.present?) if counted
+      if off_map.any?
+        parts << tag.figcaption(class: "mt-1 text-xs text-slate-500") do
           "Too small for the map: " + off_map.sort_by { |code, count|
             [-count, code]
           }
             .map { |code, count|
               "#{country_label(code)} #{number_with_delimiter(count)}"
             }.join(", ")
-        end if off_map.any?)
-      ].compact)
+        end
+      end
+      safe_join(parts)
     end
   end
 
@@ -1511,26 +1526,28 @@ module ChartsHelper
             name: "Lost since #{steps[from].first.downcase}"
           } if lost
           tag.li(class: "grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_6rem] items-center sm:grid-cols-[minmax(0,9rem)_1fr_6rem] gap-3 rounded px-1 transition-colors has-data-active:bg-slate-100") do
-            safe_join(
-              [
-                (tag.span(group, class: "col-span-full pt-2 pb-0.5 text-xs font-medium text-slate-500") if group && groups[index - 1] != group),
-                tag.span(name, class: ["truncate font-medium", ("pl-3" if group)]),
-                tag.div(class: "relative flex h-6 justify-center", data: chart_tip([group, name].compact.join(": "), readings)) do
-                  safe_join([
-                    tag.span(class: "absolute inset-0 rounded-sm bg-slate-200"),
-                    tag.span(class: "chart-spread relative h-full origin-center rounded-sm bg-slate-600", style: "width: #{width.(count)}%")
-                  ])
-                end,
-                tag.span(class: "text-right whitespace-nowrap tabular-nums") do
-                  safe_join([
-                    short_count(count),
-                    (tag.span(" −#{number_to_percentage(lost * 100.0 / before, precision: 0)}", class: "text-xs text-red-700") if lost),
-                    (row_change(count, earlier, CompareHelper::MORE_IS_BETTER) if earlier)
-                  ].compact)
-                end
-              ].compact,
-              " "
-            )
+            parts = []
+            if group && groups[index - 1] != group
+              parts << tag.span(group, class: "col-span-full pt-2 pb-0.5 text-xs font-medium text-slate-500")
+            end
+            parts << tag.span(name, class: ["truncate font-medium", ("pl-3" if group)])
+            parts << tag.div(class: "relative flex h-6 justify-center", data: chart_tip([group, name].compact.join(": "), readings)) do
+              safe_join([
+                tag.span(class: "absolute inset-0 rounded-sm bg-slate-200"),
+                tag.span(class: "chart-spread relative h-full origin-center rounded-sm bg-slate-600", style: "width: #{width.(count)}%")
+              ])
+            end
+            parts << tag.span(class: "text-right whitespace-nowrap tabular-nums") do
+              figures = [short_count(count)]
+              if lost
+                figures << tag.span(" −#{number_to_percentage(lost * 100.0 / before, precision: 0)}", class: "text-xs text-red-700")
+              end
+              if earlier
+                figures << row_change(count, earlier, CompareHelper::MORE_IS_BETTER)
+              end
+              safe_join(figures)
+            end
+            safe_join(parts, " ")
           end
         end)
       end
@@ -1681,24 +1698,26 @@ module ChartsHelper
       safe_join([
         chart_tooltip(label: label, crosshair: crosshair) do
           tag.div(class: "flex") do
-            safe_join([
-              (y_axis_block(y_title, [compact_number(max), compact_number(max / 2.0), "0"]) if left),
-              tag.div(class: ["relative min-w-0 flex-1", (zoom_cursor(keys, per) if zoom)], data: ({controller: "chart-motion"} if lines)) do
-                safe_join([
-                  tag.svg(
-                    viewBox: "0 0 #{CHART_WIDTH} #{CHART_HEIGHT}",
-                    preserveAspectRatio: "none",
-                    role: "img",
-                    aria: {label: label},
-                    class: "block h-32 w-full overflow-visible"
-                  ) do
-                      safe_join([grid_lines, yield(max)])
-                    end,
-                  overlay&.call(max)
-                ].compact)
-              end,
-              right
-            ].compact)
+            parts = []
+            if left
+              parts << y_axis_block(y_title, [compact_number(max), compact_number(max / 2.0), "0"])
+            end
+            parts << tag.div(class: ["relative min-w-0 flex-1", (zoom_cursor(keys, per) if zoom)], data: ({controller: "chart-motion"} if lines)) do
+              safe_join([
+                tag.svg(
+                  viewBox: "0 0 #{CHART_WIDTH} #{CHART_HEIGHT}",
+                  preserveAspectRatio: "none",
+                  role: "img",
+                  aria: {label: label},
+                  class: "block h-32 w-full overflow-visible"
+                ) do
+                    safe_join([grid_lines, yield(max)])
+                  end,
+                overlay&.call(max)
+              ].compact)
+            end
+            parts << right
+            safe_join(parts)
           end
         end,
         x_axis(keys, format: DATE_AXIS_FORMATS[per], lines: lines, per: per, inset: [(left ? "ml-14" : "ml-0"), ("mr-14" if right)]),
@@ -1723,7 +1742,9 @@ module ChartsHelper
     digest = Digest::MD5.hexdigest(parts.to_json).first(12)
     @chart_mark_ids ||= Hash.new(0)
     repeat = @chart_mark_ids[digest] += 1
-    ["chart", digest, (repeat if repeat > 1)].compact.join("-")
+    id_parts = ["chart", digest]
+    id_parts << repeat if repeat > 1
+    id_parts.join("-")
   end
 
   # Where low is better the scale starts at the top, so a line rising from the
@@ -1851,42 +1872,47 @@ module ChartsHelper
       event_key = tag.li(class: "inline-flex items-center gap-1.5") do
         safe_join([marker_svg(EVENT_MARKER, EVENT_COLOR, size: 10), events])
       end if events
-      safe_join([*series.each_with_index.map do |line, index|
-        swatch =
-          if line.marker
-            marker_svg(line.marker, line.color || LINE_COLORS.fetch(index, LINE_COLORS.last), size: 10, opacity: (EARLIER_OPACITY if line.against))
-          else
-            tag.svg(width: 18, height: 6, aria: {hidden: true}, class: (line_class(index) unless line.color), style: ("opacity: #{EARLIER_OPACITY}" if line.against)) do
-              tag.line(
-                x1: 0,
-                x2: 18,
-                y1: 3,
-                y2: 3,
-                stroke: line.color || "currentColor",
-                "stroke-width": 2,
-                "stroke-dasharray": line.dasharray,
-                "stroke-linecap": ("round" if line.dotted)
-              )
+      parts = [
+        *series.each_with_index.map do |line, index|
+          swatch =
+            if line.marker
+              marker_svg(line.marker, line.color || LINE_COLORS.fetch(index, LINE_COLORS.last), size: 10, opacity: (EARLIER_OPACITY if line.against))
+            else
+              tag.svg(width: 18, height: 6, aria: {hidden: true}, class: (line_class(index) unless line.color), style: ("opacity: #{EARLIER_OPACITY}" if line.against)) do
+                tag.line(
+                  x1: 0,
+                  x2: 18,
+                  y1: 3,
+                  y2: 3,
+                  stroke: line.color || "currentColor",
+                  "stroke-width": 2,
+                  "stroke-dasharray": line.dasharray,
+                  "stroke-linecap": ("round" if line.dotted)
+                )
+              end
             end
-          end
-        key = safe_join([swatch, line.name])
-        tag.li(class: "inline-flex items-center gap-1.5") do
-          next key unless selectable
+          key = safe_join([swatch, line.name])
+          tag.li(class: "inline-flex items-center gap-1.5") do
+            next key unless selectable
 
-          tag.button(
-            key,
-            type: "button",
-            title: "Pick out #{line.name}; pick others to compare",
-            aria: {pressed: false},
-            class: "inline-flex items-center gap-1.5 rounded transition-opacity hover:text-slate-900 aria-pressed:font-semibold aria-pressed:text-slate-900",
-            data: {
-              series: index,
-              series_highlight_target: "toggle",
-              action: "click->series-highlight#toggle mouseenter->series-highlight#preview mouseleave->series-highlight#restore"
-            }
-          )
+            tag.button(
+              key,
+              type: "button",
+              title: "Pick out #{line.name}; pick others to compare",
+              aria: {pressed: false},
+              class: "inline-flex items-center gap-1.5 rounded transition-opacity hover:text-slate-900 aria-pressed:font-semibold aria-pressed:text-slate-900",
+              data: {
+                series: index,
+                series_highlight_target: "toggle",
+                action: "click->series-highlight#toggle mouseenter->series-highlight#preview mouseleave->series-highlight#restore"
+              }
+            )
+          end
         end
-      end, (join_key if joined), event_key].compact)
+      ]
+      parts << join_key if joined
+      parts << event_key
+      safe_join(parts)
     end
   end
 
@@ -2046,7 +2072,11 @@ module ChartsHelper
     # chart says where it starts and where it ends.
     narrow = if ticks.size <= 3 then ticks
     elsif ticks.size.odd? then ticks.each_slice(2).map(&:first)
-    else [ticks.first, (ticks[ticks.size / 2 - 1] if ticks.size > 4), ticks.last].compact
+    else
+      shown_ticks = [ticks.first]
+      shown_ticks << ticks[ticks.size / 2 - 1] if ticks.size > 4
+      shown_ticks << ticks.last
+      shown_ticks
     end
     tag.div(class: ["relative h-5.5 border-t border-slate-300 text-xs text-slate-400", inset], aria: {hidden: true}) do
       safe_join(ticks.flat_map do |index|
@@ -2309,7 +2339,7 @@ module ChartsHelper
       end
     end
     tag.ul(class: "mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600") do
-      safe_join([
+      parts = [
         *entries.each_with_index.map do |(name, color, line), index|
           swatch = if line
             tag.svg(width: 18, height: 6, aria: {hidden: true}) do
@@ -2335,10 +2365,11 @@ module ChartsHelper
               }
             )
           end
-        end,
-        (join_key if joined),
-        dotted_key
-      ].compact)
+        end
+      ]
+      parts << join_key if joined
+      parts << dotted_key
+      safe_join(parts)
     end
   end
 

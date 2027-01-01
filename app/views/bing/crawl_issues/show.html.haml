@@ -17,7 +17,9 @@
   = render "shared/empty_state", icon: "inbox", message: "No crawl issues synced yet. Sync to fetch them from Bing."
 - else
   %div{class: "mb-6"}
-    = render layout: "shared/card", locals: {id: "crawl-issues", title: ["Pages with crawl issues", (l(@date) if @date)].compact.join(" · "), icon: "alert-triangle"} do
+    - card_title = ["Pages with crawl issues"]
+    - card_title << l(@date) if @date
+    = render layout: "shared/card", locals: {id: "crawl-issues", title: card_title.join(" · "), icon: "alert-triangle"} do
       - if @issues.empty?
         - problems = @crawl_day&.problems
         - if problems.present?
@@ -70,7 +72,9 @@
     = render "shared/details", id: "crawl-settings", title: "Crawl settings", icon: "sliders",
       rows: bing_crawl_setting_rows(@setting), empty: "Not synced yet."
 
-  = render layout: "shared/card", locals: {id: "blocked-urls", title: ["Blocked URLs", (l(@blocked_date) if @blocked_date)].compact.join(" · "), icon: "eye-off"} do
+  - blocked_title = ["Blocked URLs"]
+  - blocked_title << l(@blocked_date) if @blocked_date
+  = render layout: "shared/card", locals: {id: "blocked-urls", title: blocked_title.join(" · "), icon: "eye-off"} do
     - if @blocked_urls.empty?
       %p{class: empty_note_class} Nothing is blocked from Bing's results.
     - else

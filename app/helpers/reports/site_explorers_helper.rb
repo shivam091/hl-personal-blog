@@ -108,8 +108,14 @@ module Reports
     def site_explorer_page_rows(page)
       inspection = page.inspection
       info = page.bing
+      google_status = [site_explorer_status_badge(page.status)]
+      if inspection&.coverage_state.present?
+        google_status << " #{inspection.coverage_state}"
+      end
+      yandex_status = [site_explorer_yandex_badge(page)]
+      yandex_status << " #{page.yandex.reason}" if page.yandex&.reason
       [
-        ["Google", safe_join([site_explorer_status_badge(page.status), (" #{inspection.coverage_state}" if inspection&.coverage_state.present?)].compact)],
+        ["Google", safe_join(google_status)],
         ["Google last crawled", time_or_dash(page.google_crawled_at)],
         *([["Google's canonical", inspection.google_canonical]] if inspection&.canonical_mismatch?),
         ["Robots.txt", humanize_state(inspection&.robots_txt_state)],
@@ -120,7 +126,7 @@ module Reports
         ["Bing discovered", time_or_dash(info&.discovered_at)],
         ["Document size", info&.document_size ? number_to_human_size(info.document_size) : "—"],
         ["Anchors", info&.anchor_count ? number_with_delimiter(info.anchor_count) : "—"],
-        ["Yandex", safe_join([site_explorer_yandex_badge(page), (" #{page.yandex.reason}" if page.yandex&.reason)].compact)],
+        ["Yandex", safe_join(yandex_status)],
         ["Yandex last crawled", time_or_dash(page.yandex_crawled_at)],
         ["Last changed", time_or_dash(page.sitemap_page.last_modified_at)],
         ["Google clicks", number_with_delimiter(page.google_clicks)],

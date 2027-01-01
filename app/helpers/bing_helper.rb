@@ -77,7 +77,11 @@ module BingHelper
   def url_info_badge(info)
     state = info.state
     tag.span(class: "#{BADGE_CLASS} #{URL_INFO_BADGES.fetch(state)}", title: info.error) do
-      safe_join([Bing::UrlInfo::STATES.fetch(state).first, (tag.span(info.http_status, class: "tabular-nums") if info.http_status)].compact, "\n")
+      parts = [Bing::UrlInfo::STATES.fetch(state).first]
+      if info.http_status
+        parts << tag.span(info.http_status, class: "tabular-nums")
+      end
+      safe_join(parts, "\n")
     end
   end
 

@@ -20,13 +20,11 @@ module Reports
     end
 
     def review_count(count, before)
-      safe_join(
-        [
-          number_with_delimiter(count),
-          (row_change(count, before, DashboardHelper::HIGHER_IS_BETTER) if before)
-        ].compact,
-        "\n"
-      )
+      parts = [number_with_delimiter(count)]
+      if before
+        parts << row_change(count, before, DashboardHelper::HIGHER_IS_BETTER)
+      end
+      safe_join(parts.compact, "\n")
     end
 
     # One scale for the risers and the fallers, so the two cards can be read

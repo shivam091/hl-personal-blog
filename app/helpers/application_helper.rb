@@ -57,10 +57,13 @@ module ApplicationHelper
     live_url = blog_live_url(live)
     text_class = "#{truncate ? "truncate" : "whitespace-nowrap"} min-w-6 font-medium text-slate-900 hover:underline"
     tag.span(class: ["flex items-center gap-1.5", truncate && "max-w-full min-w-0"]) do
-      safe_join([
-        path ? link_to(text, path, class: text_class, title: title) : tag.span(text, class: text_class.sub(" hover:underline", ""), title: title),
-        (external_link(live_url, label: "Open #{text} on the blog") if live_url)
-      ].compact)
+      parts = [
+        path ? link_to(text, path, class: text_class, title: title) : tag.span(text, class: text_class.sub(" hover:underline", ""), title: title)
+      ]
+      if live_url
+        parts << external_link(live_url, label: "Open #{text} on the blog")
+      end
+      safe_join(parts)
     end
   end
 

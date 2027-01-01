@@ -11,9 +11,10 @@
 -# Empty before counting began, as a zero would read as nobody reading.
 - engaged = ->(within) { within.map_days { |date| engaged_by_day[date.iso8601].to_i if engaged_since && date >= engaged_since } }
 - engaged_compared = engaged_since && [period.from, previous.from].min >= engaged_since
-- charts = [["Views", counts.(views_by_day, period), counts.(views_by_day, previous).compact.sum, :line],
-  (["Engaged views", engaged.(period), (engaged.(previous).compact.sum if engaged_compared), :line] if engaged.(period).any?),
-  ["Likes", counts.(likes_by_day, period), counts.(likes_by_day, previous).compact.sum, :bars]].compact
+- charts = [["Views", counts.(views_by_day, period), counts.(views_by_day, previous).compact.sum, :line]]
+- if engaged.(period).any?
+  - charts << ["Engaged views", engaged.(period), (engaged.(previous).compact.sum if engaged_compared), :line]
+- charts << ["Likes", counts.(likes_by_day, period), counts.(likes_by_day, previous).compact.sum, :bars]
 - search_totals = search.page_totals(slug)
 - search_before = search.page_totals(slug, previous) if search.previous_synced?
 - figures = mixpanel_page.current

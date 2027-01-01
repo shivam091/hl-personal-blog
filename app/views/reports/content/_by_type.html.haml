@@ -1,9 +1,11 @@
 -# Google's totals over the latest upload's range, not the period's,
 -# so the range is given where they're headed.
-= report_table([report_th("Type"), report_th("Entries"), report_th("New", title: "Published in the period"),
+- heads = [report_th("Type"), report_th("Entries"), report_th("New", title: "Published in the period"),
   report_th("Views"), report_th("Per entry", title: "Views in the period per entry"), report_th("Likes"), report_th("Google clicks"),
-  *content.engines.map { |engine| report_th("#{engine.class::NAME} clicks") },
-  (report_th("AI impressions", title: "Google's total for #{l(ai.covered.begin)} – #{l(ai.covered.end)}, from the latest Generative AI upload") if ai.covered)].compact) do
+  *content.engines.map { |engine| report_th("#{engine.class::NAME} clicks") }]
+- if ai.covered
+  - heads << report_th("AI impressions", title: "Google's total for #{l(ai.covered.begin)} – #{l(ai.covered.end)}, from the latest Generative AI upload")
+= report_table(heads) do
   - rows.each do |row|
     - earlier = previous&.[](row[:type])
     %tr{class: table_row_class}

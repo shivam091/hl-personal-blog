@@ -89,13 +89,13 @@ module Reports
     def mail_rate(rate, before)
       return unless rate
 
-      safe_join(
-        [
-          tag.span(metric_value(rate, :percent), class: "block text-xs text-slate-500"),
-          (row_change(rate, before, DashboardHelper::HIGHER_IS_BETTER) if before)
-        ].compact,
-        "\n"
-      )
+      parts = [
+        tag.span(metric_value(rate, :percent), class: "block text-xs text-slate-500")
+      ]
+      if before
+        parts << row_change(rate, before, DashboardHelper::HIGHER_IS_BETTER)
+      end
+      safe_join(parts, "\n")
     end
 
     def unreported_mail_note(count)

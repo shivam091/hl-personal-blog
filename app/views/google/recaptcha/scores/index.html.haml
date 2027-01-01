@@ -35,8 +35,12 @@
   %div{class: "mb-6 grid gap-4 lg:grid-cols-2"}
     -# Only with actions to pick, since Google doesn't always split them out
     -# and overall traffic alone is no choice.
+    - request_actions = []
+    - request_actions << shown if report.actions.any?
+    - if report.requests.positive?
+      - request_actions << chart_granularity_picker(@requests_by, "Requests", "requests-by", param: @requests_by.param)
     = render layout: "shared/card", locals: {id: "recaptcha-requests", title: "Number of requests", icon: "bar-chart",
-      actions: tag.div(safe_join([(shown if report.actions.any?), (chart_granularity_picker(@requests_by, "Requests", "requests-by", param: @requests_by.param) if report.requests.positive?)].compact),
+      actions: tag.div(safe_join(request_actions),
         class: "flex items-center gap-2")} do
       %div{class: "px-4 py-3"}
         - if report.requests.positive?
@@ -72,11 +76,16 @@
     - if report.challenged?
       - challenges = report.daily_challenges
       - pass_rate = report.challenge_pass_rate
+      - challenge_actions = []
+      - if pass_rate
+        - pass_parts = ["#{metric_value(pass_rate, :percent)} of challenges passed"]
+        - if report.previous_challenge_pass_rate
+          - pass_parts << row_change(pass_rate, report.previous_challenge_pass_rate, DailyReport::Metric.new(format: :percent))
+        - challenge_actions << tag.span(safe_join(pass_parts, " "),
+          class: "text-right text-xs font-medium text-slate-600")
+      - challenge_actions << chart_granularity_picker(@challenges_by, "Challenges", "challenges-by", param: @challenges_by.param)
       = render layout: "shared/card", locals: {id: "recaptcha-challenges", title: "Challenges", icon: "shield-check", class: "lg:col-span-2",
-        actions: safe_join([(tag.span(safe_join(["#{metric_value(pass_rate, :percent)} of challenges passed",
-          (row_change(pass_rate, report.previous_challenge_pass_rate, DailyReport::Metric.new(format: :percent)) if report.previous_challenge_pass_rate)].compact, " "),
-          class: "text-right text-xs font-medium text-slate-600") if pass_rate),
-          chart_granularity_picker(@challenges_by, "Challenges", "challenges-by", param: @challenges_by.param)].compact)} do
+        actions: safe_join(challenge_actions)} do
         %div{class: "px-4 py-3"}
           - days = challenges.map(&:first)
           - buckets = @challenges_by.dates(days)

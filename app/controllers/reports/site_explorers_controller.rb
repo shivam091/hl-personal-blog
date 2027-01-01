@@ -30,7 +30,12 @@ module Reports
           @selected = @explorer.page(params[:path])
         end
         format.csv do
-          name = ["site-explorer", @explorer.folder.path.tr("/", "-").presence, (@explorer.issue unless @explorer.issue == "all")].compact.join("-")
+          name_parts = [
+            "site-explorer",
+            @explorer.folder.path.tr("/", "-").presence
+          ]
+          name_parts << @explorer.issue unless @explorer.issue == "all"
+          name = name_parts.compact.join("-")
           send_csv @explorer.to_csv(sorted(@explorer.matching_pages)),
                    filename: "#{name}-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv",
                    detail: "#{SiteExplorer::ISSUES.fetch(@explorer.issue)} in /#{@explorer.folder.path}, #{@period}"

@@ -28,7 +28,10 @@ module IconHelper
       **accessibility,
       **options
     ) do
-      safe_join([(tag.title(label) if label), tag.use(href: "#{asset_path("icons.svg")}##{name}")].compact)
+      parts = []
+      parts << tag.title(label) if label
+      parts << tag.use(href: "#{asset_path("icons.svg")}##{name}")
+      safe_join(parts)
     end
   end
 end

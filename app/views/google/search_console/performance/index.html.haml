@@ -2,9 +2,12 @@
 
 - hours = @breakdown_charts&.fetch(:kind) == :hours
 - country_links = @country_map&.first&.second.to_h.keys.to_h { |code| [code, google_search_console_performance_breakdown_path("days", **@period.query, country: code)] }
+- extra = [render("compare_type")]
+- if @country_map
+  - extra << render("shared/country_map", links: country_links,
+    note: "Search Console leaves out countries with too few searches to share, so these can add up to less than the totals above.")
+- extra << render(hours ? "hours_heatmap" : "shared/breakdown_cards") if @breakdown_charts
 = render "shared/report", title: "Search performance",
   description: "Clicks and impressions in Google search. Search Console is still collecting the last two to three days, so their figures can change.",
   actions: (render("clear_hours", clearance: @hour_clearance) if @hour_clearance),
-  extra: safe_join([render("compare_type"), (render("shared/country_map", links: country_links,
-    note: "Search Console leaves out countries with too few searches to share, so these can add up to less than the totals above.") if @country_map),
-    (render(hours ? "hours_heatmap" : "shared/breakdown_cards") if @breakdown_charts)].compact)
+  extra: safe_join(extra)

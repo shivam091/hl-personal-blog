@@ -33,10 +33,14 @@ class Filtering
     end
 
     def chips(values)
-      [
-        (["#{label} from #{I18n.l(values[from_param])}", from_param] if values[from_param]),
-        (["#{label} to #{I18n.l(values[to_param])}", to_param] if values[to_param])
-      ].compact
+      picked = []
+      if values[from_param]
+        picked << ["#{label} from #{I18n.l(values[from_param])}", from_param]
+      end
+      if values[to_param]
+        picked << ["#{label} to #{I18n.l(values[to_param])}", to_param]
+      end
+      picked
     end
 
     def to_partial_path

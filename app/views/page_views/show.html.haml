@@ -31,9 +31,11 @@
       - else
         Too few other entries with a full first #{LaunchCurve::DAYS} days to show a typical one yet.
     %div{class: "px-4 py-3"}
+      - launch_series = [ChartsHelper::Series.new(name: "This entry", values: @launch_curve.views)]
+      - if typical
+        - launch_series << ChartsHelper::Series.new(name: "Typical entry", values: typical, dashed: true)
       = line_chart(@launch_curve.dates,
-        [ChartsHelper::Series.new(name: "This entry", values: @launch_curve.views),
-         (ChartsHelper::Series.new(name: "Typical entry", values: typical, dashed: true) if typical)].compact,
+        launch_series,
         y_title: "Views so far", label: "Running total of views of #{page_view.slug} over its first #{LaunchCurve::DAYS} days, beside the typical entry's")
 
 %div{class: "grid items-start gap-6 lg:grid-cols-2"}

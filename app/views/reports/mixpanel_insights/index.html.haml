@@ -233,7 +233,10 @@
                 %td{class: cell_class}= metric_value(row.engagement_rate, :rate)
                 %td{class: cell_class}= metric_value(row.seconds_per_read_view, :duration)
                 %td{class: cell_class}= metric_value(row.read_rate, :percent)
-        = mixpanel_csv_links([(["Tags as CSV", "tags"] if grouping == :content_category), ["CSV", id]].compact)
+        - csv_links = []
+        - csv_links << ["Tags as CSV", "tags"] if grouping == :content_category
+        - csv_links << ["CSV", id]
+        = mixpanel_csv_links(csv_links)
 
   %div{class: "mb-6"}
     = render layout: "shared/card", locals: {id: "reading-times", title: "When readers come", icon: "calendar"} do

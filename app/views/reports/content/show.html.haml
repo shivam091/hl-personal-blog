@@ -57,9 +57,13 @@
         - if rows.empty?
           %p{class: empty_note_class} Every entry was shown in search in this period.
         - else
-          = report_table([report_th("Entry"), report_th("Why"),
-            (report_th("Before", title: "Search impressions in #{vs}") if content.previous_search?),
-            (report_th("Shown in", title: "Other engines that showed it in the period") if content.engines.any?), report_th("Published")].compact) do
+          - heads = [report_th("Entry"), report_th("Why")]
+          - if content.previous_search?
+            - heads << report_th("Before", title: "Search impressions in #{vs}")
+          - if content.engines.any?
+            - heads << report_th("Shown in", title: "Other engines that showed it in the period")
+          - heads << report_th("Published")
+          = report_table(heads) do
             - rows.each do |item|
               %tr{class: table_row_class}
                 %td{class: title_cell_class}
@@ -119,8 +123,10 @@
         Feed entries only, most viewed first; the blog's own views, not Mixpanel's. Top #{rows.size} of #{pluralize(content.items.size, "entry")}.
       - engaged_pages = content.engaged.by_page if content.engaged.any?
       - engaged_before = content.engaged.previous&.by_page
-      = report_table([report_th("Entry"), report_th("Type"), report_th("Views"),
-        (report_th("Engaged", title: engaged_views_hint) if engaged_pages), report_th("Likes")].compact) do
+      - heads = [report_th("Entry"), report_th("Type"), report_th("Views")]
+      - heads << report_th("Engaged", title: engaged_views_hint) if engaged_pages
+      - heads << report_th("Likes")
+      = report_table(heads) do
         - rows.each do |item|
           %tr{class: table_row_class}
             %td{class: title_cell_class}

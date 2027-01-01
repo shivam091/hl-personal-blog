@@ -68,7 +68,11 @@ module YandexHelper
   # A code with a column of its own would otherwise show twice.
   def yandex_url_status_badge(status, code: true)
     tag.span(class: "#{BingHelper::BADGE_CLASS} #{URL_STATUS_BADGES.fetch(status.state)}") do
-      safe_join([Yandex::UrlStatus::STATES.fetch(status.state), (tag.span(status.http_status, class: "tabular-nums") if code && status.http_status)].compact, "\n")
+      parts = [Yandex::UrlStatus::STATES.fetch(status.state)]
+      if code && status.http_status
+        parts << tag.span(status.http_status, class: "tabular-nums")
+      end
+      safe_join(parts, "\n")
     end
   end
 

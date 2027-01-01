@@ -496,8 +496,14 @@ RSpec.describe ChartsHelper, type: :helper do
       chart = html(helper.line_chart(
         days,
         [
-          ChartsHelper::Series.new(name: "Views", values: [1, 1, 1, 1, 1, 1, 1]),
-          ChartsHelper::Series.new(name: "Share", values: [nil, 2, nil, nil, 4, 2, nil])
+          ChartsHelper::Series.new(
+            name: "Views",
+            values: [1, 1, 1, 1, 1, 1, 1]
+          ),
+          ChartsHelper::Series.new(
+            name: "Share",
+            values: [nil, 2, nil, nil, 4, 2, nil]
+          )
         ],
         y_title: "Views",
         label: "Views"

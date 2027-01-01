@@ -35,5 +35,7 @@
                 - average = known.sum.to_f / known.size if known.any?
                 - known_before = weeks_before&.filter_map { |days| days[index] }
                 %td{class: "pl-2 tabular-nums text-slate-600 whitespace-nowrap"}<
-                  = safe_join([(number_with_precision(average, precision: 1) if average) || "—",
-                    (row_change(average, known_before.sum.to_f / known_before.size, metrics.fetch(:clicks), stacked: false) if average && known_before&.any?)].compact, " ")
+                  - figures = [(number_with_precision(average, precision: 1) if average) || "—"]
+                  - if average && known_before&.any?
+                    - figures << row_change(average, known_before.sum.to_f / known_before.size, metrics.fetch(:clicks), stacked: false)
+                  = safe_join(figures, " ")

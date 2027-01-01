@@ -48,7 +48,11 @@ module Reports
 
     def country_figure(row, metric, previous)
       value = row.public_send(metric)
-      safe_join([number_with_delimiter(value), (row_change(value, previous[metric][row.country], DashboardHelper::HIGHER_IS_BETTER) if previous)].compact, " ")
+      parts = [number_with_delimiter(value)]
+      if previous
+        parts << row_change(value, previous[metric][row.country], DashboardHelper::HIGHER_IS_BETTER)
+      end
+      safe_join(parts.compact, " ")
     end
 
     def no_banner_dash

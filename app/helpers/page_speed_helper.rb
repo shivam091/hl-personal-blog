@@ -85,7 +85,9 @@ module PageSpeedHelper
     ) do
       next no_field_data unless value
 
-      safe_join([web_vital_value(metric, value), (tag.span("site", class: "text-xs text-slate-500") if site)].compact, "\n")
+      parts = [web_vital_value(metric, value)]
+      parts << tag.span("site", class: "text-xs text-slate-500") if site
+      safe_join(parts.compact, "\n")
     end
   end
 

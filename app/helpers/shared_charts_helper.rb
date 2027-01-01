@@ -67,10 +67,11 @@ module SharedChartsHelper
     counts, previous = [counts, previous].map do |figures|
       figures&.transform_keys { |name| name.to_s.humanize }
     end
-    safe_join([
-      donut_chart(counts, label: label, unit: unit, empty: empty),
-      (donut_comparison(counts, previous, unit: unit, previous_name: previous_name) if previous)
-    ].compact)
+    parts = [donut_chart(counts, label: label, unit: unit, empty: empty)]
+    if previous
+      parts << donut_comparison(counts, previous, unit: unit, previous_name: previous_name)
+    end
+    safe_join(parts)
   end
 
   private

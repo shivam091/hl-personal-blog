@@ -675,15 +675,25 @@ class ContentStats
         item.engine_rows[name]&.public_send(field).to_i.positive?
       end if engine_covered?(engine)
     }
-    [
-      (FunnelStep.new(
+    steps = []
+    if engine.checked?
+      steps << FunnelStep.new(
         name: engine.class::FOUND_STEP,
         count: items.count { |item| engine.found_paths.include?(item.path) },
         group: name
-      ) if engine.checked?),
-      FunnelStep.new(name: "Shown", count: reached.(:impressions), group: name),
-      FunnelStep.new(name: "Clicked", count: reached.(:clicks), group: name)
-    ].compact
+      )
+    end
+    steps << FunnelStep.new(
+      name: "Shown",
+      count: reached.(:impressions),
+      group: name
+    )
+    steps << FunnelStep.new(
+      name: "Clicked",
+      count: reached.(:clicks),
+      group: name
+    )
+    steps
   end
 
   def yes_no(value)

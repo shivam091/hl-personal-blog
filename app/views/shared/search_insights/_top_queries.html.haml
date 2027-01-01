@@ -5,9 +5,11 @@
     - if rows.empty?
       %p{class: empty_note_class} No queries in this period.
     - else
-      = report_table([report_th("Query"), report_th("Clicks"), report_th("Impressions"), report_th("CTR"),
-        report_th("Position"),
-        (report_th("Change", title: "Change in average position from #{compared}") if @period.compare?)].compact, head_class: table_head_class) do
+      - heads = [report_th("Query"), report_th("Clicks"), report_th("Impressions"), report_th("CTR"),
+        report_th("Position")]
+      - if @period.compare?
+        - heads << report_th("Change", title: "Change in average position from #{compared}")
+      = report_table(heads, head_class: table_head_class) do
         - rows.each do |row|
           %tr{class: "border-t border-slate-100"}
             %td{class: name_cell_class}= row[:query]

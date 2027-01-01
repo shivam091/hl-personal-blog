@@ -88,12 +88,16 @@ module Reports
         name: "This period",
         values: scale.(insights.trend(tab.field, dates))
       )
-      [now, (ChartsHelper::Series.new(
-        name: before.to_s,
-        values: scale.(insights.trend(tab.field, before_dates, before)).first(dates.size),
-        dashed: true,
-        against: now
-      ) if before)].compact
+      series = [now]
+      if before
+        series << ChartsHelper::Series.new(
+          name: before.to_s,
+          values: scale.(insights.trend(tab.field, before_dates, before)).first(dates.size),
+          dashed: true,
+          against: now
+        )
+      end
+      series
     end
 
     # Says why a comparison list is empty, as it's either waiting on a choice or on older figures.

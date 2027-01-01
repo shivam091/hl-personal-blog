@@ -61,9 +61,12 @@ class MonthAndYearReview
         compare: "month"
       )
       months.unshift(this_month) if last_full_day >= this_month.from
+      listed_years = []
+      listed_years << this_year if last_full_day >= this_year.from
+      listed_years.concat(years)
       {
         months: months,
-        years: [(this_year if last_full_day >= this_year.from), *years].compact
+        years: listed_years
       }
     end
 

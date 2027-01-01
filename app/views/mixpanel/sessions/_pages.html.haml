@@ -41,7 +41,9 @@
                   = icon("chevron-down", size: 12, class: "transition-transform group-aria-expanded:rotate-180")
                   = pluralize(shown.size, "event")
                 %span{class: "text-xs text-slate-500"}
-                  = [*named.map { |name, count| "#{name} ×#{count}" }, ("+#{rest} more" if rest.positive?)].compact.join(", ")
+                  - listed = named.map { |name, count| "#{name} ×#{count}" }
+                  - listed << "+#{rest} more" if rest.positive?
+                  = listed.join(", ")
         - if shown.any?
           %tr{id: panel_id, hidden: true, data: {disclosure_target: "panel", page_events: page["path"]}}
             %td

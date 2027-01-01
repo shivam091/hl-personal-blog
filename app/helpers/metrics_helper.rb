@@ -100,7 +100,9 @@ module MetricsHelper
   # The change is left out without an earlier period holding data, so a first
   # period doesn't read as everything new.
   def count_figure(current, previous, compared:, measure: CompareHelper::MORE_IS_BETTER)
-    safe_join([number_with_delimiter(current), (row_change(current, previous, measure) if compared)].compact)
+    parts = [number_with_delimiter(current)]
+    parts << row_change(current, previous, measure) if compared
+    safe_join(parts)
   end
 
   # Coloured by whether the change is good rather than by its sign, since a

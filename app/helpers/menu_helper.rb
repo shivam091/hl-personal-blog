@@ -27,7 +27,9 @@ module MenuHelper
   # The check, as well as aria-current, so the choice in effect shows at a glance.
   def menu_link(url, current, extra: nil, **options, &label)
     link_to url, aria: {current: (current ? "true" : nil)}, **options, class: [MENU_LINK_CLASS, extra, menu_item_class(current)] do
-      safe_join([capture(&label), (icon("check", size: 14, class: "text-slate-500") if current)].compact)
+      parts = [capture(&label)]
+      parts << icon("check", size: 14, class: "text-slate-500") if current
+      safe_join(parts)
     end
   end
 end

@@ -160,7 +160,11 @@ module Google
         rows.each do |row|
           series[top.include?(row[:appearance]) ? row[:appearance] : :other][row.date] += row.clicks
         end
-        [*top, (:other if series.key?(:other) && series[:other].values.sum.positive?)].compact.to_h do |key|
+        keys = [*top]
+        if series.key?(:other) && series[:other].values.sum.positive?
+          keys << :other
+        end
+        keys.compact.to_h do |key|
           [
             key,
             (within.from..within.to).map do |date|

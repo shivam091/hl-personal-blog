@@ -24,20 +24,24 @@
     change: metric_change(messages.total, messages.total(previous), DashboardHelper::HIGHER_IS_BETTER), compared_with: previous
   = render "dashboard/tile", label: "Waiting for a verdict", tile_icon: "inbox", value: short_count(messages.unmarked),
     hint: "Messages not yet marked genuine or spam. Each verdict also teaches Google's model, once reported.", change: nil
+  - spam_change = [metric_change(messages.count("spam"), before&.count("spam"), DashboardHelper::LOWER_IS_BETTER)]
+  - if messages.spam_share
+    - spam_change << "#{share_or_dash(messages.spam_share)} of marked"
   = render "dashboard/tile", label: "Spam", tile_icon: "alert-triangle", value: short_count(messages.count("spam")),
     hint: "Messages marked as spam. The share beside it is of the messages marked either way, not of every message.",
     compared_with: previous,
-    change: safe_join([metric_change(messages.count("spam"), before&.count("spam"), DashboardHelper::LOWER_IS_BETTER),
-      ("#{share_or_dash(messages.spam_share)} of marked" if messages.spam_share)].compact, " · ")
+    change: safe_join(spam_change.compact, " · ")
   = render "dashboard/tile", label: "Average score", tile_icon: "shield", value: score_or_dash(messages.average_score),
     hint: "reCAPTCHA's score for messages that got through: 1 is likely a person, 0 likely a bot. The form turns away anything under #{MessageStats::FORM_THRESHOLD}.",
     change: metric_change(messages.average_score, before&.average_score, DashboardHelper::HIGHER_IS_BETTER, format: :score), compared_with: previous
+  - coverage_change = [metric_change(messages.assessed_share, before&.assessed_share, DashboardHelper::HIGHER_IS_BETTER, format: :percent)]
+  - if messages.any?
+    - coverage_change << "#{number_with_delimiter(messages.assessed)} of #{number_with_delimiter(messages.total)}"
   = render "dashboard/tile", label: "Enterprise coverage", tile_icon: "shield-check",
     value: share_or_dash(messages.assessed_share),
     hint: "Share of messages checked through reCAPTCHA Enterprise, so a verdict on them can be reported to Google.",
     compared_with: previous,
-    change: safe_join([metric_change(messages.assessed_share, before&.assessed_share, DashboardHelper::HIGHER_IS_BETTER, format: :percent),
-      ("#{number_with_delimiter(messages.assessed)} of #{number_with_delimiter(messages.total)}" if messages.any?)].compact, " · ")
+    change: safe_join(coverage_change.compact, " · ")
 
 - if !messages.any?
   = render "shared/empty_state", message: "No messages in #{@period}.", icon: "inbox"

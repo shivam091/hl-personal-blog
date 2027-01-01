@@ -7,10 +7,10 @@ module Reports
     def index
       load_engine(all: true)
       @period = Period.new(params)
-      @filtering = Filtering.new(
-        params,
-        fields: [(country_field if @engine.google?), impressions_field].compact
-      )
+      filter_fields = []
+      filter_fields << country_field if @engine.google?
+      filter_fields << impressions_field
+      @filtering = Filtering.new(params, fields: filter_fields)
       country = @filtering.values[:country]
       @gaps = TopicGaps.new(
         @period,
@@ -26,8 +26,11 @@ module Reports
                      TopicGaps::EXPORTS.keys.first
           # The blog's own search has nothing to do with the engine picked.
           engine = @engine if export == "queries"
+          name_parts = ["topic-gaps"]
+          name_parts << engine.key if engine && !engine.google?
+          name_parts << export
           send_csv @gaps.to_csv(export),
-                   filename: "#{["topic-gaps", (engine.key if engine && !engine.google?), export].compact.join("-")}-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv",
+                   filename: "#{name_parts.join("-")}-#{@period.from.iso8601}-to-#{@period.to.iso8601}.csv",
                    detail: [engine&.label, TopicGaps::EXPORTS[export], @period, *@filtering.chips.map(&:first)].compact.join(", ")
         end
       end
